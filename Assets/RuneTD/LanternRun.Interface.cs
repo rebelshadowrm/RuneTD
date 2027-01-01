@@ -218,7 +218,7 @@ namespace RuneTD
                 Text(R(351,654,830,49),line == 0 ? "Innkeeper" : "Pell, the miner",30,Gold,true,-1);
                 Text(R(352,708,880,93),line == 0
                     ? "Pell lost his glowstone in the old mine. If the lamps go out,\nour night shift won't find the way home."
-                    : "Beetles! Set the Arrow beside the trail while I dig.\nKeep them away from the cart.",26,Cream,false,-1);
+                    : "Beetles! Place the Arrow on the trail or ridge while I dig.\nKeep them away from the cart.",26,Cream,false,-1);
                 Button(R(1216,676,205,61),line == 0 ? "Next" : "To Battle",Primary,true);
                 Button(R(1216,754,205,52),"Skip",Begin);
             }

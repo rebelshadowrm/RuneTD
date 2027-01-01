@@ -27,7 +27,7 @@ namespace RuneTD
             new Point(460,309),new Point(545,363),new Point(628,434),new Point(731,474),
             new Point(826,473),new Point(904,447),new Point(988,396),new Point(1081,367),new Point(1191,363)
         };
-        // Convex ledges in clockwise screen order. Rendering and footprint validation share the vertices.
+        // Convex ledges in clockwise screen order. Rendering and elevation classification share the vertices.
         public static readonly Point[][] Ledges = {
             new[] {new Point(234,451), new Point(298,395), new Point(421,389), new Point(505,441),
                    new Point(525,503), new Point(471,543), new Point(312,549), new Point(235,509)},
@@ -71,15 +71,14 @@ namespace RuneTD
             if (Danger==Hazard.Eclipse && (p.Y<237 || p.Y>578)) return "Leave the vault walls clear";
             if (Danger==Hazard.Surge && (p.Y<211 || p.Y>557)) return "Keep clear of the water";
             if (p.Distance(Road[reversed ? 0 : 12]) < 110) return "Leave room for the cart";
-            for (int i=1;i<Road.Length;i++)
-                if (p.ToSegment(Road[i-1],Road[i]) < 78) return "Keep the trail clear";
+            // Towers do not obstruct travel. Only the center of the base decides
+            // elevation, including when the sprite overlaps a road or a cliff.
             foreach (var ledge in Ledges)
             {
                 bool inside = true;
                 for (int i=0;i<ledge.Length;i++)
                 {
                     Point a=ledge[i], b=ledge[(i+1)%ledge.Length];
-                    if (p.ToSegment(a,b) < MineMap.Footprint) return "Move away from the cliff edge";
                     if ((b.X-a.X)*(p.Y-a.Y) < (b.Y-a.Y)*(p.X-a.X)) inside=false;
                 }
                 if (inside) surface=Surface.Ridge;

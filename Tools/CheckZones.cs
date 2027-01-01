@@ -32,7 +32,9 @@ static class CheckZones
                 new[]{new Point(873,354),new Point(323,568),new Point(645,408),
                 new Point(1060,516),new Point(944,303)};
             Check(g.Map.Danger==(flood ? Hazard.Surge : Hazard.Eclipse) &&
-                g.Map.Road.All(p=>g.Map.Check(p,out _,g.Reversed)!=null),"protected trail");
+                g.Map.Check(g.Cart,out _,g.Reversed)!=null &&
+                g.Map.Road.Skip(2).Take(9).All(p=>g.Map.Check(p,out var elevation,g.Reversed)==null &&
+                    elevation==Surface.Floor),"buildable trail with protected objective");
             for(int i=0;i<team.Length;i++)
             {
                 var t=g.Pack.towers.First(item=>item.family==team[i]);
