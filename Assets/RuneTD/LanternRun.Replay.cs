@@ -271,12 +271,64 @@ namespace RuneTD
             Capture("trace");
             Tap(776,725); yield return null;
             Tap(1000,666); yield return null;
+            roster=LoadRoster();
+            Tap(990,838); yield return null;
+            Check(page==Page.Contracts && roster.oren.Has(Gift.Volley),"Return from rescued profile");
+            Capture("contracts");
+            Tap(1080,682); yield return null;
+            Check(run.Mission==Contract.Hoist && run.Count==0 && run.Level(run.Pack.FindTower(arrow.id))==1 &&
+                run.Pack.Equipped(arrow.id,Socket.Type)?.id==burst.id,"Fresh map and saved gear");
+            var bases=new[]{TowerBase.Arrow,TowerBase.Cannon,TowerBase.Bounce,TowerBase.Vanguard};
+            int[] px={450,976,560,710}, py={473,510,245,584};
+            for(int wave=1;wave<=10;wave++)
+            {
+                if (wave<=2)
+                {
+                    for(int i=wave==1 ? 0 : 3;i<(wave==1 ? 3 : 4);i++)
+                    {
+                        if (!packOpen) { Tap(1400,740); yield return null; }
+                        int index=run.Pack.towers.FindIndex(t=>t.family==bases[i]);
+                        Check(index>=0,"Owned "+bases[i]);
+                        ScrollPack(index/PageSize-packPage); yield return null;
+                        Tap(150,173+53*(index%PageSize)); yield return null;
+                        Tap(220,632); yield return null;
+                        Tap(px[i],py[i]); yield return null;
+                        Check(run.Count==i+1,"Hoist placement "+i);
+                    }
+                }
+                if (wave==4)
+                {
+                    Tap(120,807); yield return null;
+                    Tap(1400,740); yield return null;
+                    int index=run.Pack.towers.Count+run.Pack.runes.FindIndex(r=>r.family==RuneBase.Haste);
+                    ScrollPack(index/PageSize-packPage); yield return null;
+                    Tap(150,173+53*(index%PageSize)); yield return null;
+                    Tap(220,632); yield return null;
+                    Tap(951,563); yield return null;
+                    Check(run.Pack.Equipped(arrow.id,Socket.Augment)?.family==RuneBase.Haste,"Haste");
+                }
+                Tap(1410,801); yield return null;
+                if (wave==5)
+                {
+                    Until(118); yield return null;
+                    Check(run.Enemies.Exists(e=>e.Boss && e.Reverse),"Mid-boss");
+                    Capture("hoist");
+                }
+                Until(); yield return null;
+                Check(run.Phase==Phase.Report && run.Cargo>0 && LoadRoster().oren.xp==50+wave*5+wave/5*5,
+                    "Hoist clear "+wave);
+                Tap(1000,666); yield return null;
+            }
+            roster=LoadRoster();
+            Check(page==Page.Builders && roster.oren.Progress(Contract.Hoist).runs==1 &&
+                roster.oren.Level==3 && roster.oren.Points==1 && roster.oren.Has(Gift.Volley),"Hoist persisted");
             // Take a second builder through a fresh socket-free rescue and a full replay.
             Tap(1240,474); yield return null;
             Check(builder==Builder.Hag && roster.hag.pack.towers.Count==0,"Fresh Hag");
             for (int attempt=0;attempt<2;attempt++)
             {
                 Tap(990,838); yield return null;
+                if (attempt>0) { Tap(513,684); yield return null; }
                 Tap(1300,779); yield return null;
                 Check(run.Count==0 && run.Level(candidate)==1,"No retained field levels");
                 Tap(220,632); yield return null;

@@ -1,0 +1,74 @@
+using System;
+using System.Linq;
+using RuneTD;
+
+static class CheckContracts
+{
+    static void Check(bool pass,string reason)
+    {
+        if (!pass) throw new Exception("Contracts: "+reason);
+    }
+
+    static void Formation(MineDefense g)
+    {
+        Check(g.Place(g.Pack.towers[0],new Point(450,473)) &&
+            g.Place(g.Pack.towers[1],new Point(976,510)) &&
+            g.Place(g.Pack.towers[2],new Point(560,245)), "Hoist positions");
+    }
+
+    public static void Run(Builder who)
+    {
+        var roster=new Roster();
+        var m=roster.For(who);
+        Check(!m.CanEnter(Contract.Hoist),"Early access");
+        m.clears=1;
+        Check(m.ClaimRescue() && m.Learn(who,Guild.Region(who)*4),"Entry");
+        var arrow=m.pack.Add(TowerBase.Arrow);
+        m.pack.Add(TowerBase.Cannon);
+        m.pack.Add(TowerBase.Bounce);
+        var fire=m.pack.Add(RuneBase.Fireburst);
+        Check(m.pack.Preview(fire.id,arrow.id).Confirm(),"Gear");
+        var g=new MineDefense(who,m,false,Contract.Hoist);
+        Check(g.Count==0 && g.Level(arrow)==1 && g.Cart.X==MineMap.Road[0].X,"New approach");
+        Formation(g);
+        g.Start();
+        g.Tick();
+        Check(g.Enemies.Single().Reverse && g.Enemies.Single().Position.X>1100,"Right entry");
+        for(int i=0;i<450;i++) g.Tick();
+        Check(g.Cargo>0 && m.xp==55 && m.Progress(Contract.Hoist).paid==1 && m.paidThrough==0,"First reward");
+        int count=m.pack.towers.Count;
+        var replay=new MineDefense(who,m,false,Contract.Hoist);
+        Formation(replay);
+        replay.Start();
+        for(int i=0;i<450;i++) replay.Tick();
+        Check(m.xp==55 && replay.BuilderXP==0 && m.pack.towers.Count==count,"Restart cannot pay twice");
+        replay.Prepare();
+        var tank=m.pack.towers.First(t=>t.family==TowerBase.Vanguard);
+        Check(replay.Place(tank,new Point(710,584)),"Fourth base");
+        for(int wave=2;wave<=10;wave++)
+        {
+            int xp=m.xp;
+            replay.Start();
+            bool boss=false;
+            for (int i=0;i<500;i++)
+            {
+                replay.Tick();
+                boss|=replay.Enemies.Any(e=>e.Boss);
+            }
+            if (replay.Cargo==0) Console.WriteLine("Loss with "+replay.Kills+" kills and HP "+string.Join("/",replay.Records.Select(d=>d.HP)));
+            Check(replay.Cargo>0 && replay.Phase==Phase.Report,"Hoist "+who+" wave "+wave);
+            Check(boss==(wave%5==0) && m.xp==xp+(boss ? 10 : 5),"Boss and XP");
+            if (wave==3)
+            {
+                var haste=m.pack.runes.First(r=>r.family==RuneBase.Haste);
+                int old=replay.Stats(arrow).Interval;
+                Check(m.pack.Preview(haste.id,arrow.id).Confirm() && replay.Stats(arrow).Interval<old &&
+                    m.pack.Equipped(arrow.id,Socket.Type)==fire,"Separate Augment");
+            }
+            replay.Prepare();
+        }
+        Check(replay.Finished && m.xp==110 && m.clears==1 && m.Progress(Contract.Hoist).runs==1 &&
+            m.Progress(Contract.Hoist).paid==0 && roster.IsValid(),"Persistent outcome");
+        Console.WriteLine(who+" East Hoist clear, "+m.xp+" XP");
+    }
+}

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace RuneTD
 {
@@ -41,12 +41,12 @@ namespace RuneTD
             return Road[step].Between(Road[step+1],progress-step);
         }
 
-        public static string Check(Point p, out Surface surface)
+        public static string Check(Point p, out Surface surface, bool reversed=false)
         {
             surface = Surface.Floor;
             if (!(p.X>=92 && p.X<=1180 && p.Y>=192 && p.Y<=612) ||
                 (p.Y>551 && (p.X<254 || p.X>1030))) return "Outside the buildable mine floor";
-            if (p.Distance(Road[12]) < 110) return "Leave room for the cart";
+            if (p.Distance(Road[reversed ? 0 : 12]) < 110) return "Leave room for the cart";
             for (int i=1;i<Road.Length;i++)
                 if (p.ToSegment(Road[i-1],Road[i]) < 78) return "Keep the trail clear";
             foreach (var ledge in Ledges)

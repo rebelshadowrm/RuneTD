@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+
+namespace RuneTD
+{
+    public enum Contract { Rescue, Hoist }
+
+    [Serializable]
+    public sealed class ContractRecord
+    {
+        public Contract contract;
+        public int runs, paid;
+    }
+
+    public sealed partial class Mastery
+    {
+        public List<ContractRecord> contracts=new List<ContractRecord>();
+        public ContractRecord Progress(Contract id) => contracts.Find(p=>p.contract==id);
+        public bool CanEnter(Contract id) => id==Contract.Rescue || id==Contract.Hoist && rescued;
+
+        public bool ValidContracts()
+        {
+            if (contracts==null) return false;
+            var ids=new HashSet<Contract>();
+            foreach (var p in contracts)
+                if (p==null || p.contract==Contract.Rescue || !CanEnter(p.contract) || !ids.Add(p.contract) ||
+                    p.runs<0 || p.paid<0 || p.paid>=MineDefense.LastWave) return false;
+            return true;
+        }
+    }
+
+    public sealed partial class MineDefense
+    {
+        public readonly Contract Mission;
+        readonly int cycle;
+        public bool Returning => Mission!=Contract.Rescue;
+        public bool Reversed => Mission==Contract.Hoist;
+        public bool BossWave => !Drill && (Wave==LastWave || (Returning && Wave==5));
+        public string BossName => !Returning ? "Quarry King" : Wave==5 ? "Chainbreaker" : "Iron Maw";
+        public string Location => Drill ? "Threat practice" : Returning ? "East Hoist" : "Glowstone Mine";
+        public int BuilderXP { get; private set; }
+        public Point Cart => MineMap.Road[Reversed ? 0 : 12];
+
+        // Resuming starts with an empty field. Clear rewards remain tied to the
+        // individual contract and cycle even if the player visits another map.
+        void SettleWave()
+        {
+            if (Drill) return;
+            var record=Mastery.Progress(Mission);
+            int paid=Returning ? record?.paid ?? 0 : Mastery.paidThrough;
+            int completed=Returning ? record?.runs ?? 0 : Mastery.clears;
+            if (Wave<=paid || completed!=cycle)
+            {
+                Drops.Pending.Clear();
+                Reward="Already collected on an earlier visit";
+                return;
+            }
+            Reward=Drops.Bank(Pack,Wave);
+            if (Returning)
+            {
+                if (record==null)
+                {
+                    record=new ContractRecord { contract=Mission };
+                    Mastery.contracts.Add(record);
+                }
+                BuilderXP=BossWave ? 10 : 5;
+                Mastery.xp+=BuilderXP;
+                record.paid=Wave;
+                if (Wave==LastWave) { record.paid=0; record.runs++; }
+            }
+            else
+            {
+                Mastery.paidThrough=Wave;
+                if (Wave==LastWave) { Mastery.clears++; Mastery.paidThrough=0; }
+            }
+        }
+
+        Crawler Spawn()
+        {
+            bool boss=BossWave && Spawned==Size-1;
+            int hp=Drill ? 23 : boss ? 86 : Wave<=2 ? 8 : Wave==3 ? 10 : 15+2*(Wave-4);
+            Attack attack=Drill ? (Spawned%2==0 ? Attack.Slash : Attack.Spit) :
+                boss || (Wave>=7 && Spawned%5==2) ? Attack.Spit :
+                Wave>=4 && Spawned%3==0 ? Attack.Slash : Attack.None;
+            bool sapper=Returning && !boss && Spawned%4==2;
+            if (Returning)
+            {
+                hp=boss ? (Wave==5 ? 62 : 104) : 13+Wave*2+(sapper ? 4 : 0);
+                attack=boss || sapper ? Attack.Spit : Spawned%3==0 ? Attack.Slash : Attack.None;
+            }
+            return new Crawler { Health=hp,MaxHealth=hp,Number=Spawned+1,Boss=boss,Reverse=Reversed,
+                Sapper=sapper,Attack=attack,Hateful=Drill || Wave>=8 || sapper || boss };
+        }
+    }
+}

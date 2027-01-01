@@ -113,7 +113,11 @@ namespace RuneTD
             if (run.Drill) hint=run.Phase==Phase.Plan
                 ? "Practice only   •   Place all four towers. Use Vanguard to draw fire and Chime to protect nearby allies."
                 : "Red targets first threat. Purple targets second. Melee cannot reach ledges. Select Vanguard to taunt.";
-            if (!run.Drill && run.Phase==Phase.Plan && run.Count>0)
+            if (run.Returning && run.Phase==Phase.Plan)
+                hint=run.BossWave ? $"{run.BossName} approaches from the east. Stop the boss before it reaches the cart." :
+                    run.Wave==2 ? "Deploy Vanguard near the front. Sappers fire at two targets and can hit a ridge." :
+                    "Defend the west cart. Enemies enter from the right. Haste shortens the time between shots.";
+            if (!run.Returning && !run.Drill && run.Phase==Phase.Plan && run.Count>0)
             {
                 switch(run.Wave)
                 {
@@ -160,9 +164,9 @@ namespace RuneTD
                     }
                 }
             }
-            var cart=ScreenPoint(MineMap.Road[12]);
+            var cart=ScreenPoint(run.Cart);
             Cell(sheet,2,Square(cart-Vector2.up*21,144));
-            if (breachAge<1.5f) Text(R(1040,223,230,40),impact,22,Red,true);
+            if (breachAge<1.5f) Text(R(run.Reversed ? 18 : 1040,223,230,40),impact,22,Red,true);
             foreach(var e in run.Enemies)
             {
                 var pos=ScreenPoint(e.Position);
@@ -173,10 +177,10 @@ namespace RuneTD
                 }
                 if (e.Boss) GUI.color=Gold;
                 else if (e.Attack==Attack.Spit) GUI.color=Ice;
-                Cell(sheet,3,Square(pos-Vector2.up*(12+2*Mathf.Sin(e.Age)),e.Boss ? 143 : 89),true);
+                Cell(sheet,3,Square(pos-Vector2.up*(12+2*Mathf.Sin(e.Age)),e.Boss ? 143 : 89),!e.Reverse);
                 GUI.color=Color.white;
                 if (e.Attack!=Attack.None) Text(R(pos.x-69,pos.y-84,138,30),
-                    e.Boss ? "Quarry King" : $"#{e.Number}  {e.Attack}",16,e.Attack==Attack.Spit ? Ice : Cream,false,0,true);
+                    e.Boss ? run.BossName : e.Sapper ? $"#{e.Number} Sapper" : $"#{e.Number}  {e.Attack}",16,e.Attack==Attack.Spit ? Ice : Cream,false,0,true);
                 Bar(R(pos.x-31,pos.y-54,62,10),(float)e.Health/e.MaxHealth,e.Ticks>0 ? Gold : Red);
             }
             for (int i=0;i<5;i++)
@@ -231,7 +235,7 @@ namespace RuneTD
                      Fade(hit.Direct ? Cream : Red,1-hit.Age),true);
             }
             Frame(R(0,0,1600,67),Copper,Ink);
-            Text(R(24,6,301,53),run.Drill ? "Threat practice" : "Glowstone Mine",28,Cream,true,-1);
+            Text(R(24,6,301,53),run.Location,28,Cream,true,-1);
             Text(R(308,6,190,53),run.Drill ? "DRILL" : $"WAVE   {run.Wave} / {MineDefense.LastWave}",21,Gold,false,0,true);
             Cell(sheet,3,R(506,0,64,64));
             Text(R(574,6,170,53),$"{run.Kills} / {run.Size} slain",21,Cream,false,-1);
@@ -322,7 +326,7 @@ namespace RuneTD
         {
             bool won=run.Cargo>0;
             Frame(R(350,166,900,568),Copper,Ink);
-            Text(R(370,199,860,70),!won ? "Cart overrun" : run.Drill ? "Line held" : run.Finished ? "Glowstone recovered" : $"Wave {run.Wave} cleared",42,won ? Cream : Red,true);
+            Text(R(370,199,860,70),!won ? "Cart overrun" : run.Drill ? "Line held" : run.Finished ? (run.Returning ? "Hoist secured" : "Glowstone recovered") : $"Wave {run.Wave} cleared",42,won ? Cream : Red,true);
             Text(R(386,276,828,45),$"{run.Kills} beetles slain    ·    {run.Cargo} crystals safe    ·    {run.Clock*.1f:0.0} seconds",22,Muted);
             Flourish(800,341,735);
             if (run.Trace.Count==0) Cell(won ? gear : sheet,3,R(732,365,136,136));
@@ -332,8 +336,9 @@ namespace RuneTD
                 Text(R(391,358,818,53),down!=null ? $"{Label(down.Item)} fell to {down.LastHit}" : "Your towers survived.",22,down!=null ? Red : Mint);
                 Button(R(590,429,420,61),"Review attacks",()=>{reviewing=true; tracePage=0;});
             }
-            Text(R(385,506,830,77),!won && run.Wave==10 && run.Enemies.Count==0 ? "The Quarry King reached the cart. Cover a longer stretch of trail." : !won ? "Move your towers to cover more of the trail.\nRetry keeps your gear and resets this wave's XP."
+            Text(R(385,506,830,77),!won && run.BossWave && run.Enemies.Count==0 ? $"{run.BossName} reached the cart. Cover a longer stretch of trail." : !won ? "Move your towers to cover more of the trail.\nRetry keeps your gear and resets this wave's XP."
                 : run.Drill ? "Practice complete. Temporary towers stay here."
+                : run.Returning ? (run.BuilderXP>0 ? $"+{run.BuilderXP} builder XP    ·    Level {run.Mastery.Level}    ·    {run.Mastery.Points} points available\n" : "")+run.Reward
                 : run.Finished ? "Quarry King defeated   •   Cadence fits an Augment socket.\n"+run.Reward
                 : run.Reward!="" ? "Added to inventory\n"+run.Reward : "Towers earned experience. Inspect their new stats before the next wave.",21,Gold);
             Button(R(417,632,332,65),run.Finished && !run.Mastery.AwaitingPell ? "Replay" : "Change Builder",run.Finished && !run.Mastery.AwaitingPell ? Restart : ()=>Show(Page.Builders));

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STAMP = r"\d{8}-\d{6}-\d{3}"
 PASS = r"PASS  [a-f0-9]{32}"
 CAPTURES = {name + ".png" for name in
-            "battle1 battle2 builders craft placement rescue stats title training victory warning inventory comparison transfer spit slash fallen trace chain boss attunement rescueStory noSockets".split()}
+            "battle1 battle2 builders craft placement rescue stats title training victory warning inventory comparison transfer spit slash fallen trace chain boss attunement rescueStory noSockets contracts hoist".split()}
 PAYLOAD = CAPTURES | {"builders.json", "builders.json.bak", "player.log"}
 ASSEMBLY = "RuneTD_Data/Managed/Assembly-CSharp.dll"
 SUMMARY = {"run.json", "result.txt"}

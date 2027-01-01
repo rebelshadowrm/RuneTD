@@ -200,8 +200,9 @@ namespace RuneTD
                 Button(R(446,809,150,66),"Back",Back);
                 int points = roster.For(builder).Points;
                 Button(R(608,809,232,66),points > 0 ? $"Talents  (+{points})" : "Talents",OpenTraining);
-                Button(R(852,809,302,66),roster.For(builder).AwaitingPell ? "Speak to Pell" : "Enter the Mine",Primary,true,24);
+                Button(R(852,809,302,66),roster.For(builder).AwaitingPell ? "Speak to Pell" : roster.For(builder).rescued ? "Contracts" : "Enter the Mine",Primary,true,24);
             }
+            else if (page==Page.Contracts) Contracts();
             else if (page==Page.Homecoming) Homecoming();
             else
             {

@@ -8,7 +8,7 @@ namespace RuneTD
 {
     public sealed partial class LanternRun : MonoBehaviour
     {
-        enum Page { Title, Builders, Story, Field, Homecoming }
+        enum Page { Title, Builders, Story, Field, Homecoming, Contracts }
         Page page;
         Builder builder;
         Roster roster;
@@ -99,6 +99,15 @@ namespace RuneTD
                         loaded.fletch=new Mastery();
                         loaded.hag=new Mastery();
                         loaded.cantor=new Mastery();
+                        loaded.version=2;
+                    }
+                    if (loaded.version==2)
+                    {
+                        foreach (var who in Guild.Order)
+                        {
+                            var m=loaded.For(who);
+                            if (m!=null) m.contracts=new List<ContractRecord>();
+                        }
                         loaded.version=Roster.Version;
                     }
                     if (!loaded.IsValid()) continue;
@@ -142,11 +151,11 @@ namespace RuneTD
         }
 
         void Begin() => EnterMine(false);
-        void Restart() => EnterMine(run.Drill);
-        void EnterMine(bool practice)
+        void Restart() => EnterMine(run.Drill,run.Mission);
+        void EnterMine(bool practice, Contract mission=Contract.Rescue)
         {
             Show(Page.Field);
-            run = new MineDefense(builder, roster.For(builder),practice);
+            run = new MineDefense(builder, roster.For(builder),practice,mission);
             run.Impact += (e,d,damage,hateful) =>
             {
                 strikes.Add(new Strike { From=e.Position, To=d.Position, Damage=-damage, Direct=hateful });
@@ -241,7 +250,8 @@ namespace RuneTD
             {
                 case Page.Title: Show(Page.Builders); break;
                 case Page.Builders:
-                    if (!talents) Show(roster.For(builder).AwaitingPell ? Page.Homecoming : Page.Story);
+                    if (!talents) Show(roster.For(builder).AwaitingPell ? Page.Homecoming :
+                        roster.For(builder).rescued ? Page.Contracts : Page.Story);
                     break;
                 case Page.Homecoming:
                     if (++line>1) CloseRescue();
@@ -262,7 +272,7 @@ namespace RuneTD
             else if (talents) talents = false;
             else if (paused) paused = false;
             else if (page == Page.Builders) Show(Page.Title);
-            else if (page==Page.Story || page==Page.Homecoming) Show(Page.Builders);
+            else if (page==Page.Story || page==Page.Homecoming || page==Page.Contracts) Show(Page.Builders);
             else if (page == Page.Field)
             {
                 if (placing != null) placing = null;

@@ -31,6 +31,7 @@ namespace RuneTD
             {
                 case RuneBase.Ignite: return "Burn for 2 each second over 3 seconds.";
                 case RuneBase.Chain: return "Each primary hit arcs up to twice.";
+                case RuneBase.Haste: return "Reduce time between shots by about 20%.";
                 case RuneBase.Cadence: return "Double the rate of periodic ticks.";
                 default: return "Add 2.30 m splash at half hit damage.";
             }
@@ -203,8 +204,12 @@ namespace RuneTD
             {
                 bool type=transfer.Rune.Slot==Socket.Type;
                 var after=new Weapon(target,type ? transfer.Rune : run.Pack.Equipped(target.id,Socket.Type),
-                    run.Level(target),builder==Builder.Oren,!type || run.Pack.Equipped(target.id,Socket.Augment)!=null,run.Mastery);
-                Text(R(460,401,680,39),!type && builder==Builder.Hag ? "Hag echoes and stagger payments tick twice as fast." :
+                    run.Level(target),builder==Builder.Oren,
+                    (type ? run.Pack.Equipped(target.id,Socket.Augment) : transfer.Rune)?.family==RuneBase.Cadence,run.Mastery,
+                    (type ? run.Pack.Equipped(target.id,Socket.Augment) : transfer.Rune)?.family==RuneBase.Haste);
+                Text(R(460,401,680,39),transfer.Rune.family==RuneBase.Haste ?
+                    $"Shot interval   {run.Stats(target).Interval/10f:0.0} s   →   {after.Interval/10f:0.0} s" :
+                    !type && builder==Builder.Hag ? "Hag echoes and stagger payments tick twice as fast." :
                     !type && after.Burn==0 ? "Inactive until this tower gains a periodic effect." :
                     FocusEffect(run.Stats(target))+"   →   "+FocusEffect(after),19,Gold);
             }

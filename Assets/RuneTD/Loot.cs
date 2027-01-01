@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace RuneTD
 {
-    public enum Find { Fireburst, Cannon, Ignite, Bounce, Chain, Cadence }
+    public enum Find { Fireburst, Cannon, Ignite, Bounce, Chain, Cadence, Vanguard, Haste }
 
     // Roll per slain monster. Pending loot is never in the saved collection.
     public sealed class Loot
@@ -12,10 +12,12 @@ namespace RuneTD
         public int Rolls { get; private set; }
         public readonly List<Find> Guarantees=new List<Find>();
         readonly int seed;
+        readonly Contract mission;
 
-        public Loot(string id,int expedition=0)
+        public Loot(string id,int expedition=0,Contract contract=Contract.Rescue)
         {
-            seed=Convert.ToInt32(id.Substring(0,7),16) ^ expedition;
+            mission=contract;
+            seed=(int)contract*19861 ^ Convert.ToInt32(id.Substring(0,7),16) ^ expedition;
         }
 
         public void Reset()
@@ -35,13 +37,18 @@ namespace RuneTD
             if (wave>=5) pool.Add(Find.Chain);
             if (wave>=5) pool.Add(Find.Bounce);
             if (wave>=9) pool.Add(Find.Cadence);
+            if (mission!=Contract.Rescue)
+            {
+                pool.Add(Find.Vanguard);
+                pool.Add(Find.Haste);
+            }
             if (dice.Next(1000)<(boss ? 400 : 32)) Pending.Add(pool[dice.Next(pool.Count)]);
         }
 
-        static bool Tower(Find item) => item==Find.Cannon || item==Find.Bounce;
-        static TowerBase Base(Find item) => item==Find.Cannon ? TowerBase.Cannon : TowerBase.Bounce;
+        static bool Tower(Find item) => item==Find.Vanguard || item==Find.Cannon || item==Find.Bounce;
+        static TowerBase Base(Find item) => item==Find.Vanguard ? TowerBase.Vanguard : item==Find.Cannon ? TowerBase.Cannon : TowerBase.Bounce;
         static RuneBase Rune(Find item) => item==Find.Fireburst ? RuneBase.Fireburst :
-            item==Find.Chain ? RuneBase.Chain : item==Find.Ignite ? RuneBase.Ignite : RuneBase.Cadence;
+            item==Find.Chain ? RuneBase.Chain : item==Find.Ignite ? RuneBase.Ignite : item==Find.Haste ? RuneBase.Haste : RuneBase.Cadence;
 
         void Ensure(Inventory pack,Find item)
         {
@@ -54,20 +61,30 @@ namespace RuneTD
 
         public string Bank(Inventory pack,int wave)
         {
+            if (mission!=Contract.Rescue)
+            {
+                Ensure(pack,Find.Vanguard);
+                if (wave>=3) Ensure(pack,Find.Haste);
+            }
+            else Tutorial(pack,wave);
+            foreach (var item in Pending)
+            {
+                if (Tower(item)) pack.Add(Base(item),mission==Contract.Rescue ? 1 : 2);
+                else pack.Add(Rune(item));
+            }
+            string result=string.Join("   ·   ",Pending);
+            Pending.Clear();
+            return result;
+        }
+
+        void Tutorial(Inventory pack,int wave)
+        {
             if (wave>=2) Ensure(pack,Find.Fireburst);
             if (wave>=3) Ensure(pack,Find.Cannon);
             if (wave>=4) Ensure(pack,Find.Ignite);
             if (wave>=6) Ensure(pack,Find.Bounce);
             if (wave>=7) Ensure(pack,Find.Chain);
             if (wave>=10) Ensure(pack,Find.Cadence);
-            foreach (var item in Pending)
-            {
-                if (Tower(item)) pack.Add(Base(item));
-                else pack.Add(Rune(item));
-            }
-            string result=string.Join("   ·   ",Pending);
-            Pending.Clear();
-            return result;
         }
     }
 }
