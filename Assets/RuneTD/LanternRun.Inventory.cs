@@ -30,6 +30,7 @@ namespace RuneTD
             {
                 case RuneBase.Ignite: return "Burn for 2 each second over 3 seconds.";
                 case RuneBase.Chain: return "Each primary hit arcs up to twice.";
+                case RuneBase.Payload: return "Double hit damage. Shots take 50% longer.";
                 case RuneBase.Haste: return "Reduce time between shots by about 20%.";
                 case RuneBase.Cadence: return "Double the rate of periodic ticks.";
                 default: return "Add 2.30 m splash at half hit damage.";
@@ -179,8 +180,9 @@ namespace RuneTD
                 bool active=Slot(candidate)>0;
                 bool full=!active && run.Count>=5;
                 Button(R(275,598,143,65),TreeLabel(candidate),edit ? ()=>OpenTree(candidate) : null,false,19);
-                Button(R(34,598,238,65),!edit ? "Locked" : full ? "Recall a tower first" :
-                    active ? "Reposition" : "Place "+candidate.family,edit && !full ? ()=>Aim(candidate) : null,true,19);
+                Button(R(34,598,238,65),!edit ? "Locked" : full ? (pinned==null ? "Select a field tower" : "Swap with slot "+Slot(pinned)) :
+                    active ? "Reposition" : "Place "+candidate.family,
+                    !edit ? null : !full ? ()=>Aim(candidate) : pinned!=null ? ()=>swapping=true : null,true,19);
             }
             else
             {
@@ -195,6 +197,36 @@ namespace RuneTD
             }
         }
 
+        bool swapping;
+        void SwapDialog()
+        {
+            Frame(R(282,182,1036,523),Copper,Ink);
+            Text(R(295,212,1010,57),$"Replace tower in slot {Slot(pinned)}?",34,Cream,true);
+            for (int i=0;i<2;i++)
+            {
+                var t=i==0 ? pinned : candidate;
+                int x=320+i*491;
+                Frame(R(x,291,468,217),i==0 ? Edge : Ice,Panel);
+                Art(t,new Vector2(x+70,354),102);
+                Text(R(x+133,313,315,42),Label(t)+"    ·    Lv "+run.Level(t),24,Cream,true,-1);
+                Text(R(x+133,356,315,35),i==0 ? "Return to reserve" : "Deploy here",19,i==0 ? Muted : Ice,false,-1);
+                Text(R(x+10,404,448,40),ShotLine(run.Stats(t)),21,Gold);
+                Text(R(x+10,447,448,40),$"{SocketName(t,Socket.Type)}   /   {SocketName(t,Socket.Augment)}   /   {SocketName(t,Socket.Modification)}",18,Muted);
+            }
+            Text(R(313,526,974,51),"Each tower keeps its XP, talents and sockets. The position stays the same.",21,Cream);
+            Button(R(498,596,297,70),"Cancel",Back);
+            Button(R(804,596,297,70),"Swap",()=>{
+                if (run.Swap(pinned,candidate))
+                {
+                    var old=pinned;
+                    Pin(candidate);
+                    candidate=old;
+                    packPage=run.Pack.towers.IndexOf(candidate)/PageSize;
+                }
+                swapping=false;
+            },true);
+        }
+
         void TransferDialog()
         {
             Frame(R(445,250,710,397),Copper,Ink);
@@ -205,7 +237,9 @@ namespace RuneTD
             {
                 bool type=transfer.Rune.Slot==Socket.Type;
                 var after=run.Project(target,run.Chosen(target),transfer.Rune);
-                Text(R(460,401,680,39),transfer.Rune.family==RuneBase.Haste ?
+                Text(R(460,401,680,39),transfer.Rune.Slot==Socket.Modification ?
+                    ShotLine(run.Stats(target))+"    →    "+ShotLine(after) :
+                    transfer.Rune.family==RuneBase.Haste ?
                     $"Shot interval   {run.Stats(target).Interval/10f:0.0} s   →   {after.Interval/10f:0.0} s" :
                     !type && builder==Builder.Hag ? "Hag echoes and stagger payments tick twice as fast." :
                     !type && after.Burn==0 ? "Inactive until this tower gains a periodic effect." :

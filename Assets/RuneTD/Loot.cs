@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace RuneTD
 {
-    public enum Find { Fireburst, Cannon, Ignite, Bounce, Chain, Cadence, Vanguard, Haste }
+    public enum Find { Fireburst, Cannon, Ignite, Bounce, Chain, Cadence, Vanguard, Haste, Chime, Arrow, Payload }
 
     // Roll per slain monster. Pending loot is never in the saved collection.
     public sealed class Loot
@@ -42,18 +42,25 @@ namespace RuneTD
                 pool.Add(Find.Vanguard);
                 pool.Add(Find.Haste);
             }
+            if (mission==Contract.Sluice)
+            {
+                pool.Add(Find.Chime);
+                if (wave>=2) pool.Add(Find.Arrow);
+                if (wave>=4) pool.Add(Find.Payload);
+            }
             if (dice.Next(1000)<(boss ? 400 : 32)) Pending.Add(pool[dice.Next(pool.Count)]);
         }
 
-        static bool Tower(Find item) => item==Find.Vanguard || item==Find.Cannon || item==Find.Bounce;
-        static TowerBase Base(Find item) => item==Find.Vanguard ? TowerBase.Vanguard : item==Find.Cannon ? TowerBase.Cannon : TowerBase.Bounce;
-        static RuneBase Rune(Find item) => item==Find.Fireburst ? RuneBase.Fireburst :
+        static bool Tower(Find item) => item==Find.Chime || item==Find.Arrow || item==Find.Vanguard || item==Find.Cannon || item==Find.Bounce;
+        static TowerBase Base(Find item) => item==Find.Chime ? TowerBase.Chime :
+            item==Find.Arrow ? TowerBase.Arrow : item==Find.Vanguard ? TowerBase.Vanguard : item==Find.Cannon ? TowerBase.Cannon : TowerBase.Bounce;
+        static RuneBase Rune(Find item) => item==Find.Payload ? RuneBase.Payload : item==Find.Fireburst ? RuneBase.Fireburst :
             item==Find.Chain ? RuneBase.Chain : item==Find.Ignite ? RuneBase.Ignite : item==Find.Haste ? RuneBase.Haste : RuneBase.Cadence;
 
         void Ensure(Inventory pack,Find item)
         {
             if (Pending.Contains(item)) return;
-            if (Tower(item) ? pack.towers.Exists(t=>t.family==Base(item)) :
+            if (Tower(item) ? pack.towers.Exists(t=>t.family==Base(item) && (item!=Find.Arrow || t.itemLevel>=3)) :
                 pack.runes.Exists(r=>r.family==Rune(item))) return;
             Pending.Add(item);
             Guarantees.Add(item);
@@ -65,11 +72,17 @@ namespace RuneTD
             {
                 Ensure(pack,Find.Vanguard);
                 if (wave>=3) Ensure(pack,Find.Haste);
+                if (mission==Contract.Sluice)
+                {
+                    Ensure(pack,Find.Chime);
+                    if (wave>=3) Ensure(pack,Find.Arrow);
+                    if (wave>=5) Ensure(pack,Find.Payload);
+                }
             }
             else Tutorial(pack,wave);
             foreach (var item in Pending)
             {
-                if (Tower(item)) pack.Add(Base(item),mission==Contract.Rescue ? 1 : 2);
+                if (Tower(item)) pack.Add(Base(item),1+(int)mission);
                 else pack.Add(Rune(item));
             }
             string result=string.Join("   ·   ",Pending);

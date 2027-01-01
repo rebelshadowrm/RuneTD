@@ -154,7 +154,7 @@ namespace RuneTD
         void Show(Page next)
         {
             page = next;
-            reviewing = paused = talents = packOpen = false;
+            swapping = reviewing = paused = talents = packOpen = false;
             treeItem = pinned = candidate = placing = null;
             rune = null;
             transfer = null;
@@ -256,7 +256,7 @@ namespace RuneTD
 
         void Primary()
         {
-            if (treeItem!=null) return;
+            if (swapping || treeItem!=null) return;
             if (reviewing) { Back(); return; }
             if (transfer != null) return;
             switch (page)
@@ -280,7 +280,8 @@ namespace RuneTD
 
         void Back()
         {
-            if (treeItem!=null) treeItem=null;
+            if (swapping) swapping=false;
+            else if (treeItem!=null) treeItem=null;
             else if (reviewing) reviewing=false;
             else if (transfer != null) transfer = null;
             else if (talents) talents = false;
@@ -346,7 +347,7 @@ namespace RuneTD
                 if (placing==null || moved || mouse.leftButton.wasPressedThisFrame)
                     pointer=(p-Offset)/Scale;
                 float wheel=mouse.scroll.ReadValue().y;
-                if (packOpen && treeItem==null && !paused && transfer==null && wheel!=0) ScrollPack(wheel>0 ? -1 : 1);
+                if (packOpen && !swapping && treeItem==null && !paused && transfer==null && wheel!=0) ScrollPack(wheel>0 ? -1 : 1);
                 if (mouse.leftButton.wasPressedThisFrame) { ClickAt(pointer); return; }
                 if (mouse.rightButton.wasPressedThisFrame) { Back(); return; }
             }
@@ -388,7 +389,7 @@ namespace RuneTD
                 if (kb.upArrowKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame)
                     builder=Guild.Order[index^1];
             }
-            if (page != Page.Field || paused || treeItem!=null || transfer != null || run.Phase == Phase.Report) return;
+            if (page != Page.Field || paused || swapping || treeItem!=null || transfer != null || run.Phase == Phase.Report) return;
             if (kb.iKey.wasPressedThisFrame) { TogglePack(); return; }
             for (int i = 0; i < 5; i++)
                 if (kb[Key.Digit1 + i].wasPressedThisFrame && run.At(i) != null)

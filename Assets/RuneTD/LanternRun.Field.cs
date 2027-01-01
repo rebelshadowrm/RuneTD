@@ -117,10 +117,18 @@ namespace RuneTD
                 hint=run.BossWave ? $"{run.BossName} approaches from the east. Stop the boss before it reaches the cart." :
                     run.Wave==2 ? "Deploy Vanguard near the front. Sappers fire at two targets and can hit a ridge." :
                     "Defend the west cart. Enemies enter from the right. Haste shortens the time between shots.";
+            if (run.Mission==Contract.Sluice && run.Phase==Phase.Plan)
+                hint=run.Wave==1 ? "Protect the east gate. Sappers strike in every third position. Keep a Vanguard near the front." :
+                    run.Wave==2 ? "Place Chime near your front line. Its ward and healing reach allies within 4.8 m." :
+                    run.Wave==4 ? "With five deployed, select a field tower, then a reserve in Inventory to compare and swap." :
+                    run.Wave==6 ? "Payload fills the third socket. It doubles hit damage but takes longer to fire." :
+                    run.BossWave ? $"{run.BossName} arrives from the west. Keep the gate secure." :
+                    "Check your tower trees for unspent points. Swapping keeps XP and runes on each item.";
             if (!run.Returning && !run.Drill && run.Phase==Phase.Plan && run.Count>0)
             {
                 switch(run.Wave)
                 {
+                    case 2: hint="Select your Arrow and open Tree to spend a point. Tower talents reset on the next map."; break;
                     case 3: hint="Try Fireburst   •   Select a tower, press I, then select the Type rune to preview splash damage."; break;
                     case 4: hint="Cannon has built-in splash. Place it from Inventory to catch beetles past your Arrow."; break;
                     case 5: hint="Ignite burns for 3 seconds. Try it on either base or keep your current setup."; break;
@@ -326,7 +334,7 @@ namespace RuneTD
         {
             bool won=run.Cargo>0;
             Frame(R(350,166,900,568),Copper,Ink);
-            Text(R(370,199,860,70),!won ? "Cart overrun" : run.Drill ? "Line held" : run.Finished ? (run.Returning ? "Hoist secured" : "Glowstone recovered") : $"Wave {run.Wave} cleared",42,won ? Cream : Red,true);
+            Text(R(370,199,860,70),!won ? "Cart overrun" : run.Drill ? "Line held" : run.Finished ? (run.Returning ? run.Location+" secured" : "Glowstone recovered") : $"Wave {run.Wave} cleared",42,won ? Cream : Red,true);
             Text(R(386,276,828,45),$"{run.Kills} beetles slain    ·    {run.Cargo} crystals safe    ·    {run.Clock*.1f:0.0} seconds",22,Muted);
             Flourish(800,341,735);
             if (run.Trace.Count==0) Cell(won ? gear : sheet,3,R(732,365,136,136));
