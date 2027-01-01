@@ -260,7 +260,7 @@ namespace RuneTD
                 {
                     Bar(R(p.x-37,p.y-103,74,11),(float)d.HP/d.MaxHP,Mint);
                     if (d.Ward>0) Bar(R(p.x-37,p.y-110,74,8),d.Ward/3f,Ice);
-                    if (d.Tank) Ring(p,220,Fade(Gold,.45f*(1-run.Clock%8/8f)));
+                    if (d.Tank) Ring(p,220,Fade(Gold,.45f*(1-run.Clock%run.PulseTicks/(float)run.PulseTicks)));
                 }
                 Frame(R(p.x-15,p.y+10,30,30),selected ? Ice : Copper,Ink);
                 Text(R(p.x-15,p.y+10,30,30),$"{i+1}",17,selected ? Ice : Gold,false,0,true);
@@ -402,8 +402,9 @@ namespace RuneTD
                 : run.Returning ? (run.BuilderXP>0 ? $"+{run.BuilderXP} builder XP    ·    Level {run.Mastery.Level}    ·    {run.Mastery.Points} points available\n" : "")+run.Reward
                 : run.Finished ? "Quarry King defeated   •   Cadence fits an Augment socket.\n"+run.Reward
                 : run.Reward!="" ? "Added to inventory\n"+run.Reward : "Towers earned experience. Inspect their new stats before the next wave.",21,Gold);
-            Button(R(417,632,332,65),run.Finished && !run.Mastery.AwaitingPell ? "Replay" : "Change Builder",run.Finished && !run.Mastery.AwaitingPell ? Restart : ()=>Show(Page.Builders));
-            Button(R(760,632,418,65),run.Mastery.AwaitingPell ? "Speak to Pell" : run.Finished ? "Return to Tavern" : won ? "Prepare Next Wave" : "Retry Wave",Next,true,23);
+            bool replay=run.Finished && PendingStory(run.Mastery,Page.Builders)==Page.Builders;
+            Button(R(417,632,332,65),replay ? "Replay" : "Change Builder",replay ? Restart : ()=>Show(Page.Builders));
+            Button(R(760,632,418,65),run.Finished ? (replay ? "Return to Tavern" : StoryLabel(run.Mastery)) : won ? "Prepare Next Wave" : "Retry Wave",Next,true,23);
         }
     }
 }

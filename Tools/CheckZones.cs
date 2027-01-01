@@ -62,6 +62,8 @@ static class CheckZones
                 g.Prepare();
             }
             Check(g.Finished && roster.IsValid() && m.Progress(mission).runs==1 && m.xp==(flood ? 290 : 350),"payout");
+            if (flood) Check(m.Specialize(who,0) && !m.ReturnCargo(),"ledger reward");
+            else Check(m.ReturnCargo() && !m.ReturnCargo() && m.ExpeditionsUnlocked && roster.IsValid(),"ending");
             Console.WriteLine(who+" "+mission+" clear");
         }
     }

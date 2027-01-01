@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 
 namespace RuneTD
@@ -39,7 +39,8 @@ namespace RuneTD
             Text(R(x+130,y+12,337,44),Guild.Titles[(int)who],24,active ? tint : Cream,true,-1);
             Text(R(x+131,y+57,336,58),Guild.Perks[(int)who],18,Muted,false,-1);
             Text(R(x+21,y+119,340,30),$"Lv {m.Level}   ·   {m.xp%50}/50 XP   ·   {m.pack.towers.Count} towers",16,Muted,false,-1);
-            if (active) Text(R(x+312,y+119,146,30),"SELECTED",16,tint,false,1,true);
+            if (active || m.discipline!=Discipline.None)
+                Text(R(x+312,y+119,146,30),m.discipline==Discipline.None ? "SELECTED" : Quests.Title(m.discipline),16,tint,false,1,true);
             Bar(R(x+18,y+149,444,10),m.xp%50/50f,tint);
         }
 
@@ -64,7 +65,9 @@ namespace RuneTD
             Frame(R(48,41,1504,816),Copper,Ink);
             Emblem(builder,R(89,72,98,98));
             Text(R(212,73,770,57),$"{Guild.Titles[(int)builder]}    ·    Level {m.Level}",34,Cream,true,-1);
-            Text(R(214,127,840,44),$"Start in {Guild.Regions[start]}   ·   Learn a marked gift or follow a connected path.",19,Muted,false,-1);
+            Text(R(214,127,1200,44),m.discipline!=Discipline.None ?
+                Quests.Title(m.discipline)+"    ·    "+Quests.Lesson(m.discipline) :
+                $"Start in {Guild.Regions[start]}   ·   Learn a marked gift or follow a connected path.",19,Muted,false,-1);
             Text(R(1035,82,458,77),$"{m.Points} passive point{(m.Points==1 ? "" : "s")}",30,Gold,true,1);
             Flourish(800,189,1404);
             for (int i=0;i<3;i++)

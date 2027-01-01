@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace RuneTD
@@ -37,7 +37,10 @@ namespace RuneTD
             foreach (var enemy in Enemies)
                 if (enemy.Position.Distance(target.Position)<250) enemy.AddThreat(source,restored);
             if (!periodic && Builder==Builder.Hag && (restored>0 || ward>0))
-                Repeat(new Echo { Source=source, Ally=target, Heal=restored>0 ? 1 : 0, Ward=ward>0 ? 1 : 0 });
+            {
+                int amount=Mastery.Has(Discipline.Mending) ? 3 : 1;
+                Repeat(new Echo { Source=source, Ally=target, Heal=restored>0 ? amount : 0, Ward=ward>0 ? amount : 0 });
+            }
         }
 
         void Wound(Crawler e,Defender d,int amount,bool secondary,bool stagger)
@@ -58,7 +61,7 @@ namespace RuneTD
                 for(int i=0;i<Expedition.Capacity;i++)
                 {
                     var d=At(i);
-                    if (d!=null && d.HP>0) d.HP=Math.Min(d.MaxHP,d.HP+2);
+                    if (d!=null && d.HP>0) d.HP=Math.Min(d.MaxHP,d.HP+(Mastery.Has(Discipline.Hymn) ? 5 : 2));
                 }
 
             // Fixed-duration boons gain ticks. Stagger instead pays a fixed debt

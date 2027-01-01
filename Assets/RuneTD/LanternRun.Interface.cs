@@ -191,7 +191,7 @@ namespace RuneTD
                 Text(R(0,31,1600,44),"T H E",27,Gold,true);
                 Text(R(0,58,1600,111),"Lantern Run",84,Cream,true);
                 Flourish(800,181,420);
-                Button(R(555,809,302,69),"New Game",()=>Show(Page.Builders),true,28);
+                Button(R(555,809,302,69),Array.Exists(Guild.Order,b=>roster.For(b).pack.towers.Count>0) ? "Continue" : "New Game",()=>Show(Page.Builders),true,28);
                 Button(R(873,809,172,69),"Quit",Quit,false,23);
             }
             else if (page == Page.Builders)
@@ -203,10 +203,12 @@ namespace RuneTD
                 Button(R(446,809,150,66),"Back",Back);
                 int points = roster.For(builder).Points;
                 Button(R(608,809,232,66),points > 0 ? $"Talents  (+{points})" : "Talents",OpenTraining);
-                Button(R(852,809,302,66),roster.For(builder).AwaitingPell ? "Speak to Pell" : roster.For(builder).rescued ? "Contracts" : "Enter the Mine",Primary,true,24);
+                Button(R(852,809,302,66),StoryLabel(roster.For(builder)),Primary,true,24);
             }
             else if (page==Page.Contracts) Contracts();
             else if (page==Page.Homecoming) Homecoming();
+            else if (page==Page.Ledger) Ledger();
+            else if (page==Page.Ending) Ending();
             else
             {
                 Frame(R(140,631,1320,220),Copper,Ink);
