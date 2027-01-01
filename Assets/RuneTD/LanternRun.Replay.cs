@@ -83,7 +83,16 @@ namespace RuneTD
             Check(speaker.mute,"Game audio must start muted");
             Capture("title");
             Tap(710,844); yield return null;
-            Tap(1300,660); yield return null;
+            for(int choice=0;choice<6;choice++)
+            {
+                Tap(260+500*(choice/2),490+186*(choice%2)); yield return null;
+                Check(builder==Guild.Order[choice],"Select builder "+choice);
+                Tap(703,837); yield return null;
+                Check(talents && inspected==Guild.Region(builder)*4,"Passive start");
+                if (builder==Builder.Hag) Capture("attunement");
+                Tap(1339,714); yield return null;
+            }
+            Tap(810,490); yield return null;
             Capture("builders");
             Tap(990,838); yield return null;
             Tap(1300,779); yield return null;
@@ -214,6 +223,22 @@ namespace RuneTD
             Check(speaker.mute,"Game audio must remain muted through combat");
             Capture("victory");
             Tap(1000,666); yield return null;
+            Check(page==Page.Homecoming && LoadRoster().oren.AwaitingPell,"Rescue pending");
+            Capture("rescueStory");
+            Back(); yield return null;
+            roster=LoadRoster();
+            Tap(990,838); yield return null;
+            Check(page==Page.Homecoming,"Resume dialogue");
+            Tap(1295,694); yield return null;
+            Tap(1295,694); yield return null;
+            Check(page==Page.Builders && talents && roster.oren.Level==2 && roster.oren.Points==1,"First point");
+            Tap(800,295); yield return null;
+            Capture("training");
+            Tap(1092,709); yield return null;
+            var trained=LoadRoster().oren;
+            Check(trained.Has(Gift.Volley) && trained.Points==0 && trained.xp==50 &&
+                  !trained.ClaimRescue() && trained.pack.FindTower(arrow.id)!=null,"Persistent passive");
+            Tap(1339,714); yield return null;
             string before=File.ReadAllText(profile);
             Tap(1320,845); yield return null;
             Check(run.Drill && run.Count==0,"Start drill");
@@ -246,7 +271,51 @@ namespace RuneTD
             Capture("trace");
             Tap(776,725); yield return null;
             Tap(1000,666); yield return null;
-            Tap(294,628); yield return null;
+            // Take a second builder through a fresh socket-free rescue and a full replay.
+            Tap(1240,474); yield return null;
+            Check(builder==Builder.Hag && roster.hag.pack.towers.Count==0,"Fresh Hag");
+            for (int attempt=0;attempt<2;attempt++)
+            {
+                Tap(990,838); yield return null;
+                Tap(1300,779); yield return null;
+                Check(run.Count==0 && run.Level(candidate)==1,"No retained field levels");
+                Tap(220,632); yield return null;
+                Tap(560,245); yield return null;
+                for(int wave=1;wave<=MineDefense.LastWave;wave++)
+                {
+                    if (wave==4 || wave==7)
+                    {
+                        var family=wave==4 ? TowerBase.Cannon : TowerBase.Bounce;
+                        int index=run.Pack.towers.FindIndex(t=>t.family==family);
+                        Tap(1400,740); yield return null;
+                        ScrollPack(index/PageSize-packPage); yield return null;
+                        Tap(150,173+53*(index%PageSize)); yield return null;
+                        Tap(220,632); yield return null;
+                        if (wave==4) Tap(976,510); else Tap(450,473);
+                        yield return null;
+                    }
+                    Tap(1410,801); yield return null;
+                    if (wave==10 && attempt==0)
+                    {
+                        Until(173); yield return null;
+                        Capture("noSockets");
+                    }
+                    Until(); yield return null;
+                    Check(run.Phase==Phase.Report && run.Cargo>0 && run.Mastery.xp==attempt*50 &&
+                          run.Pack.runes.TrueForAll(r=>string.IsNullOrEmpty(r.towerId)),"Hag wave "+wave);
+                    Tap(1000,666); yield return null;
+                }
+                if (attempt==0)
+                {
+                    Tap(1295,758); yield return null;
+                    Check(talents && roster.hag.Points==1,"Skip and claim");
+                    Tap(1339,714); yield return null;
+                }
+                var again=LoadRoster();
+                Check(page==Page.Builders && again.hag.clears==attempt+1 && again.hag.xp==50 &&
+                      again.hag.Points==1 && again.oren.Has(Gift.Volley),"One level across repeats");
+            }
+            Tap(294,476); yield return null;
             Tap(990,838); yield return null;
             Tap(1300,703); yield return null;
             Tap(1300,703); yield return null;
@@ -287,6 +356,11 @@ namespace RuneTD
                 roster.mara.pack.towers.Count == 0, "Legacy import");
             Save();
             Check(saved && File.ReadAllText(legacyProfile) == legacy, "Preserve legacy file");
+            File.WriteAllText(profile,"{\"version\":1,\"mara\":"+JsonUtility.ToJson(roster.mara)+
+                ",\"oren\":"+JsonUtility.ToJson(roster.oren)+"}");
+            roster=LoadRoster();
+            Check(roster.IsValid() && roster.mara.force==1 && roster.oren.xp==10 &&
+                roster.hag.pack.towers.Count==0 && roster.cantor.Points==0,"Upgrade two-builder roster");
             const string future = "{\"version\":999}";
             File.WriteAllText(profile,future);
             roster = LoadRoster();

@@ -6,7 +6,7 @@ namespace RuneTD
     public readonly struct Weapon
     {
         public readonly int Hit, Interval, Radius, Splash, Burn, Bounces, Chains, Period;
-        public Weapon(TowerItem item, RuneItem type, int level, bool survey, bool cadence=false)
+        public Weapon(TowerItem item, RuneItem type, int level, bool survey, bool cadence=false, Mastery skills=null)
         {
             bool cannon = item.family == TowerBase.Cannon;
             Hit = (cannon ? 7 : 4) + level - 1;
@@ -20,6 +20,14 @@ namespace RuneTD
             Period=cadence ? 5 : 10;
             if (Bounces>0) { Hit=level+2; Interval=12; }
             Burn = type?.family == RuneBase.Ignite ? 2 : 0;
+            if (skills!=null)
+            {
+                Hit+=skills.Bonus(Gift.Powder)+skills.Bonus(Gift.Bastion)+(type!=null ? skills.Bonus(Gift.Inscription,2) : 0);
+                Radius+=skills.Bonus(Gift.Reach,12);
+                Interval-=skills.Bonus(Gift.Draw);
+                if (Burn>0) Burn+=skills.Bonus(Gift.Kindle);
+                if (skills.Has(Gift.Rhythm)) Period=cadence ? 3 : 6;
+            }
         }
     }
 
@@ -105,11 +113,11 @@ namespace RuneTD
         }
 
         public Defender Record(string id) => id != null && records.TryGetValue(id, out var d) ? d : null;
-        public int XP(string id) => Line.XP(id) + (Record(id)?.WaveCredit(Mastery.insight) ?? 0);
+        public int XP(string id) => Line.XP(id) + (Record(id)?.WaveCredit(Mastery.Insight) ?? 0);
         public Weapon Stats(TowerItem item, bool raw = false) =>
             new Weapon(item, raw ? null : Pack.Equipped(item.id, Socket.Type),
                        raw ? 1 : Level(item), !raw && Builder==Builder.Oren,
-                       !raw && Pack.Equipped(item.id,Socket.Augment)?.family==RuneBase.Cadence);
+                       !raw && Pack.Equipped(item.id,Socket.Augment)?.family==RuneBase.Cadence,raw ? null : Mastery);
 
         public string CheckPlacement(TowerItem item, Point p, out Surface surface)
         {
@@ -138,6 +146,7 @@ namespace RuneTD
             }
             var unit=Record(item.id) ?? new Defender(item);
             records[item.id]=unit;
+            unit.ExtraHP=(Builder==Builder.Warden ? 10 : 0)+Mastery.Bonus(Gift.Hearth,6)+(unit.Tank ? Mastery.Bonus(Gift.Bastion,10) : 0);
             unit.Restore();
             unit.Position=p;
             unit.Surface=surface;
@@ -167,12 +176,13 @@ namespace RuneTD
             Enemies.Clear();
             Reward="";
             Trace.Clear();
+            echoes.Clear();
             Drops.Reset();
             Contacts.Clear();
             foreach (var d in Records) d.Restore();
         }
 
-        void Damage(Defender d, Crawler e, int amount, bool beam)
+        void Damage(Defender d, Crawler e, int amount, bool beam, bool periodic=false)
         {
             if (e.Health<=0) return;
             amount=Math.Min(e.Health,amount);
@@ -185,6 +195,8 @@ namespace RuneTD
                 Kills++;
                 if (!Drill) Drops.Roll(Wave,e.Number,e.Boss);
             }
+            if (!periodic && Builder==Builder.Hag && e.Health>0)
+                Repeat(new Echo { Source=d, Enemy=e, Damage=Math.Max(1,amount/5)+Mastery.Bonus(Gift.Kindle) });
             Hit?.Invoke(d,e.Position,amount,beam);
         }
 
@@ -210,7 +222,7 @@ namespace RuneTD
         {
             foreach (var d in Records)
             {
-                Line.Credit(d.Item.id,d.WaveCredit(Mastery.insight));
+                Line.Credit(d.Item.id,d.WaveCredit(Mastery.Insight));
                 d.Damage+=d.WaveDamage;
                 d.Kills+=d.WaveKills;
                 d.Taken+=d.WaveTaken;
@@ -249,12 +261,13 @@ namespace RuneTD
                     Hateful=Drill || Wave>=8 });
                 Spawned++;
             }
+            PulseEffects();
             foreach (var e in Enemies)
             {
                 if (e.Ticks<=0) continue;
                 e.Ticks--;
                 if (--e.NextTick>0) continue;
-                Damage(e.IgnitedBy,e,e.Burn,false);
+                Damage(e.IgnitedBy,e,e.Burn,false,true);
                 e.NextTick=e.Period;
             }
             for (int i=0;i<Expedition.Capacity;i++)

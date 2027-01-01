@@ -202,8 +202,8 @@ static class CheckExpedition
     {
         CheckThreat.Run();
         CheckLoot.Run();
-        MineRules(Builder.Mara);
-        MineRules(Builder.Oren);
+        CheckBuilders.Run();
+        foreach (var who in Guild.Order) MineRules(who);
         InventoryRules();
         OpeningMatrix();
         Run(Builder.Mara);

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace RuneTD
@@ -7,7 +7,8 @@ namespace RuneTD
     {
         public bool Tank => Item.family==TowerBase.Vanguard;
         public bool Support => Item.family==TowerBase.Chime;
-        public int MaxHP => Tank ? 68 : Support ? 25 : 32;
+        public int ExtraHP, Debt;
+        public int MaxHP => ExtraHP+(Tank ? 68 : Support ? 25 : 32);
         public int HP, Ward, Taken, Aid, WaveTaken, WaveAid, TauntCooldown;
         public Defender Protector;
         public string LastHit;
@@ -15,7 +16,7 @@ namespace RuneTD
         public void Restore()
         {
             HP=MaxHP;
-            Ward=WaveTaken=WaveAid=Cooldown=Shots=WaveDamage=WaveKills=TauntCooldown=0;
+            Debt=Ward=WaveTaken=WaveAid=Cooldown=Shots=WaveDamage=WaveKills=TauntCooldown=0;
             Protector=null;
             LastHit=null;
         }
@@ -111,19 +112,10 @@ namespace RuneTD
                 if (ally==null || other.MaxHP-other.HP>ally.MaxHP-ally.HP) ally=other;
             }
             if (ally==null) return;
-            int healed=Math.Min(4,ally.MaxHP-ally.HP);
-            ally.HP+=healed;
-            d.WaveAid+=healed;
-            if (ally.Ward==0)
-            {
-                ally.Ward=3;
-                ally.Protector=d;
-            }
-            foreach (var enemy in Enemies)
-                if (enemy.Position.Distance(ally.Position)<250) enemy.AddThreat(d,healed);
+            ApplyAid(d,ally,4+Mastery.Bonus(Gift.Salve,2),ally.Ward==0 ? 3 : 0);
         }
 
-        void Strike(Crawler e,Defender d,bool secondary)
+        internal void Strike(Crawler e,Defender d,bool secondary)
         {
             if (d==null) return;
             if (!e.Reaches(d)) { Log(e,"Missed "+Name(d)); return; }
@@ -131,12 +123,14 @@ namespace RuneTD
             int absorbed=Math.Min(d.Ward,damage);
             d.Ward-=absorbed;
             if (absorbed>0) d.Protector.WaveAid+=absorbed;
-            int taken=Math.Min(d.HP,damage-absorbed);
-            d.WaveTaken+=taken;
-            d.HP-=taken;
-            d.LastHit=$"#{e.Number} {e.Attack}"+(secondary ? " • hateful" : "")+$"  −{taken}";
-            Log(e,(secondary ? "Hateful " : "")+Name(d)+$" −{taken} HP"+(d.HP==0 ? " destroyed" : ""));
-            Impact?.Invoke(e,d,taken,secondary);
+            int net=Math.Max(0,damage-absorbed-Mastery.Bonus(Gift.Plate));
+            int debt=Builder==Builder.Hag ? net/2 : 0;
+            if (debt>0)
+            {
+                d.Debt+=debt;
+                Repeat(new Echo { Source=d, Ally=d, Enemy=e, Debt=debt, Secondary=secondary });
+            }
+            Wound(e,d,net-debt,secondary,false);
         }
 
         // A wind-up stops movement. Each enemy commits at most twice, so even

@@ -8,7 +8,7 @@ namespace RuneTD
 {
     public sealed partial class LanternRun : MonoBehaviour
     {
-        enum Page { Title, Builders, Story, Field }
+        enum Page { Title, Builders, Story, Field, Homecoming }
         Page page;
         Builder builder;
         Roster roster;
@@ -80,7 +80,7 @@ namespace RuneTD
                 try
                 {
                     var data = File.ReadAllText(path);
-                    var loaded = new Roster { version = 0, mara = null, oren = null };
+                    var loaded = new Roster { version=0, mara=null, oren=null, hag=null, warden=null, fletch=null, cantor=null };
                     JsonUtility.FromJsonOverwrite(data, loaded);
                     if (loaded.version > Roster.Version)
                     {
@@ -89,9 +89,17 @@ namespace RuneTD
                     }
                     if (migrate && loaded.mara != null && loaded.oren != null)
                     {
-                        loaded.version = Roster.Version;
+                        loaded.version=1;
                         loaded.mara.pack = new Inventory();
                         loaded.oren.pack = new Inventory();
+                    }
+                    if (loaded.version==1)
+                    {
+                        loaded.warden=new Mastery();
+                        loaded.fletch=new Mastery();
+                        loaded.hag=new Mastery();
+                        loaded.cantor=new Mastery();
+                        loaded.version=Roster.Version;
                     }
                     if (!loaded.IsValid()) continue;
                     recoveredBackup = !migrate && path != source;
@@ -221,7 +229,7 @@ namespace RuneTD
 
         void Next()
         {
-            if (run.Finished) Show(Page.Builders);
+            if (run.Finished) Show(run.Mastery.AwaitingPell ? Page.Homecoming : Page.Builders);
             else { run.Prepare(); ResetField(); }
         }
 
@@ -232,7 +240,12 @@ namespace RuneTD
             switch (page)
             {
                 case Page.Title: Show(Page.Builders); break;
-                case Page.Builders: if (!talents) Show(Page.Story); break;
+                case Page.Builders:
+                    if (!talents) Show(roster.For(builder).AwaitingPell ? Page.Homecoming : Page.Story);
+                    break;
+                case Page.Homecoming:
+                    if (++line>1) CloseRescue();
+                    break;
                 case Page.Story: if (++line > 1) Begin(); break;
                 case Page.Field:
                     if (run.Phase == Phase.Report) Next();
@@ -249,7 +262,7 @@ namespace RuneTD
             else if (talents) talents = false;
             else if (paused) paused = false;
             else if (page == Page.Builders) Show(Page.Title);
-            else if (page == Page.Story) Show(Page.Builders);
+            else if (page==Page.Story || page==Page.Homecoming) Show(Page.Builders);
             else if (page == Page.Field)
             {
                 if (placing != null) placing = null;
@@ -345,8 +358,11 @@ namespace RuneTD
             if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) { Primary(); return; }
             if (page == Page.Builders && !talents)
             {
-                if (kb.leftArrowKey.wasPressedThisFrame) builder = Builder.Mara;
-                if (kb.rightArrowKey.wasPressedThisFrame) builder = Builder.Oren;
+                int index=Array.IndexOf(Guild.Order,builder);
+                if (kb.leftArrowKey.wasPressedThisFrame) builder=Guild.Order[(index+4)%6];
+                if (kb.rightArrowKey.wasPressedThisFrame) builder=Guild.Order[(index+2)%6];
+                if (kb.upArrowKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame)
+                    builder=Guild.Order[index^1];
             }
             if (page != Page.Field || paused || transfer != null || run.Phase == Phase.Report) return;
             if (kb.iKey.wasPressedThisFrame) { TogglePack(); return; }

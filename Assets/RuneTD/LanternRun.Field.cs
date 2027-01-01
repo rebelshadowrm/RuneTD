@@ -336,8 +336,8 @@ namespace RuneTD
                 : run.Drill ? "Practice complete. Temporary towers stay here."
                 : run.Finished ? "Quarry King defeated   •   Cadence fits an Augment socket.\n"+run.Reward
                 : run.Reward!="" ? "Added to inventory\n"+run.Reward : "Towers earned experience. Inspect their new stats before the next wave.",21,Gold);
-            Button(R(417,632,332,65),run.Finished ? "Replay" : "Change Builder",run.Finished ? Restart : ()=>Show(Page.Builders));
-            Button(R(760,632,418,65),run.Finished ? "Return to Tavern" : won ? "Prepare Next Wave" : "Retry Wave",Next,true,23);
+            Button(R(417,632,332,65),run.Finished && !run.Mastery.AwaitingPell ? "Replay" : "Change Builder",run.Finished && !run.Mastery.AwaitingPell ? Restart : ()=>Show(Page.Builders));
+            Button(R(760,632,418,65),run.Mastery.AwaitingPell ? "Speak to Pell" : run.Finished ? "Return to Tavern" : won ? "Prepare Next Wave" : "Retry Wave",Next,true,23);
         }
     }
 }

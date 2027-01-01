@@ -1,0 +1,102 @@
+using System;
+
+namespace RuneTD
+{
+    public static class Guild
+    {
+        public static readonly Builder[] Order={Builder.Mara,Builder.Warden,Builder.Oren,Builder.Fletch,Builder.Hag,Builder.Cantor};
+        public static readonly string[] Regions={"Command","Survey","Attunement"};
+        public static int Region(Builder b) => Array.IndexOf(Order,b)/2;
+        public static readonly string[] Titles={"Mara the Mason","Oren the Surveyor","Warden","Fletch","The Hag","Cantor"};
+        public static readonly string[] Perks={
+            "Block the first breach of each wave.",
+            "Give all towers 0.5 m more reach.",
+            "Give every tower 10 extra health.",
+            "First shot each wave deals +4 damage.",
+            "Hits, heals and wards echo over time.\nStagger half of incoming damage.",
+            "Every 3 seconds, restore 2 health\nto each surviving tower."
+        };
+        public static readonly string[] Replies={
+            "I set those stones myself. That tunnel was sealed.\nWe should check the hoist.",
+            "That stamp belongs to the upper survey crew.\nTheir shaft was empty last spring.",
+            "Someone got through the night watch.\nI'll cover you to the next station.",
+            "I know a shortcut past the old sluice.\nTake the cart. I'll go ahead.",
+            "Hear that? A second heartbeat in the stone.\nFollow it back to the hoist.",
+            "That note is coming from the upper galleries.\nThere's another seam up there."
+        };
+    }
+
+    // Four nodes per region. Two entry choices, a diamond, then links between regions.
+    public enum Gift { Hearth, Salve, Plate, Bastion, Reach, Volley, Draw, Powder, Kindle, Rhythm, Study, Inscription }
+
+    public static class Grid
+    {
+        public static readonly string[] Names={"Hearth","Salve","Plate","Bastion","Far sight","Volley","Quick draw",
+            "Powder","Kindle","Rhythm","Study","Inscription"};
+        public static readonly string[] Effects={"+6 tower health","+2 healing from Chime","Take 1 less damage per strike",
+            "+10 Vanguard health and +1 hit for all towers","+0.24 m tower range","+2 damage on every fourth shot",
+            "Fire 0.1 seconds sooner","+1 hit damage","+1 Ignite and Hag tick damage",
+            "Periodic effects tick every 0.6 s before Cadence","+1 XP per unit of useful contribution",
+            "+2 hit damage with a Type rune"};
+        public static bool Linked(int a,int b)
+        {
+            if (a>b) return Linked(b,a);
+            if (a/4!=b/4) return b==a+1 && a%4==3;
+            return (a%4==0 && (b%4==1 || b%4==2)) || (b%4==3 && (a%4==1 || a%4==2));
+        }
+
+        public static bool Open(Builder who,int mask,int node)
+        {
+            if (node<0 || node>=Names.Length || (mask&(1<<node))!=0) return false;
+            if (node/4==Guild.Region(who) && node%4<2) return true;
+            for(int i=0;i<Names.Length;i++)
+                if ((mask&(1<<i))!=0 && Linked(node,i)) return true;
+            return false;
+        }
+
+        public static bool Connected(Builder who,int mask)
+        {
+            int reached=0, old;
+            do
+            {
+                old=reached;
+                for(int i=0;i<Names.Length;i++)
+                    if ((mask&(1<<i))!=0 && Open(who,reached,i)) reached|=1<<i;
+            } while (old!=reached);
+            return reached==mask;
+        }
+    }
+
+    public sealed partial class Mastery
+    {
+        public bool rescued;
+        public int passives;
+        public bool AwaitingPell => clears>0 && !rescued;
+        public bool ClaimRescue()
+        {
+            if (!AwaitingPell) return false;
+            rescued=true;
+            xp+=50;
+            return true;
+        }
+        public int Spent
+        {
+            get
+            {
+                int count=0;
+                for(int i=0;i<Grid.Names.Length;i++) if ((passives&(1<<i))!=0) count++;
+                return count;
+            }
+        }
+        public bool Has(Gift gift) => (passives&(1<<(int)gift))!=0;
+        public int Bonus(Gift gift,int amount=1) => Has(gift) ? amount : 0;
+        public int Insight => insight+Bonus(Gift.Study);
+        public int Fourth => force+Bonus(Gift.Volley,2);
+        public bool Learn(Builder who,int node)
+        {
+            if (Points<=0 || !Grid.Open(who,passives,node)) return false;
+            passives|=1<<node;
+            return true;
+        }
+    }
+}
