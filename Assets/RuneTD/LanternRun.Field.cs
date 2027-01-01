@@ -1,308 +1,220 @@
 using System;
-using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace RuneTD
 {
     public sealed partial class LanternRun
     {
-        static readonly Vector2[] Road = {
-            new(61,420),new(161,402),new(247,331),new(356,290),new(460,309),
-            new(545,363),new(628,434),new(731,474),new(826,473),new(904,447),
-            new(988,396),new(1081,367),new(1191,363)
-        };
-        static readonly Vector2[] Sites = { new(233,207),new(590,552),new(1090,228),new(414,453),new(790,306) };
-        static readonly string[] Metrics = {"Damage","Blocks","Aid","XP"};
-        static readonly string[] MetricsHelp = {"Effective damage this run","Hits absorbed by armor","Assisted damage + repairs","Tower XP this run"};
-        static readonly string[] Roles = {"Watchtower","Vanguard","Chime"};
-        static readonly string[] Details = {"3x XP for damage","3x XP for blocks","3x XP for aid"};
-        static readonly string[] Abilities = {"Steady ranged damage","Stops a beetle for 1s","Marks foes, repairs armor"};
-        static Color Tint(Role role) => role == Role.Vanguard ? Red : role == Role.Chime ? Mint : Gold;
-        readonly List<Tower> ranking = new List<Tower>(5);
+        static Vector2 ScreenPoint(Point p) => new Vector2(p.X,p.Y);
+        static readonly Rect Mine = R(0,64,1280,640);
+        Texture2D cliffs;
+
+        // Cache bands of broken rock under the actual build polygons. Sample the painted
+        // floor in the top face so the strata keep the same texture as the mine.
+        void DrawCliffs()
+        {
+            if (!cliffs)
+            {
+                cliffs = new Texture2D(1280,640,TextureFormat.RGBA32,false);
+                var pixels = new Color32[1280*640];
+                foreach (var ledge in MineMap.Ledges)
+                {
+                    int min=(int)ledge.Min(p=>p.Y), max=(int)ledge.Max(p=>p.Y);
+                    for (int y=min; y<=max; y++)
+                    {
+                        float left=1280, right=0;
+                        for (int i=0;i<ledge.Length;i++)
+                        {
+                            Point a=ledge[i], b=ledge[(i+1)%ledge.Length];
+                            if ((a.Y>y)==(b.Y>y)) continue;
+                            float x=a.Between(b,(y-a.Y)/(b.Y-a.Y)).X;
+                            left=Mathf.Min(left,x);
+                            right=Mathf.Max(right,x);
+                        }
+                        for (int x=(int)left;x<right;x++)
+                        {
+                            int index=(703-y)*1280+x;
+                            int column=x+Mathf.RoundToInt(3*Mathf.Sin(x*.31f)+y*.15f);
+                            // Sloped rock faces. Break the side into independent blocks,
+                            // with a narrow lit lip and dark seams below the top face.
+                            int relief=22+(int)(9*Mathf.PerlinNoise(.12f*x,.1f*y));
+                            for(int depth=relief+6;depth>0;depth--)
+                            {
+                                int u=column+depth/4;
+                                float grain=Mathf.PerlinNoise(.042f*u,.071f*depth+.003f*y);
+                                int seam=(u+(int)(grain*16))%27;
+                                float light=grain+.14f-depth*.014f;
+                                if (seam<3 || depth>relief) light*=.23f;
+                                else if (seam<6 || depth<4) light+=.27f;
+                                var rock=Color.Lerp(RGB(0x0b1024),RGB(0x6e8cbc),light);
+                                if (depth>relief) rock.a=.5f;
+                                pixels[index-1280*depth]=rock;
+                            }
+                            pixels[index]=new Color(.48f,.59f,.71f,.14f);
+                        }
+                    }
+                }
+                cliffs.SetPixels32(pixels);
+                cliffs.Apply(false,true);
+            }
+            GUI.DrawTexture(Mine,cliffs);
+            foreach (var ledge in MineMap.Ledges)
+                for(int i=0;i<ledge.Length;i++)
+                    Beam(ScreenPoint(ledge[i]),ScreenPoint(ledge[(i+1)%ledge.Length]),2,
+                         placing==null ? RGB(0x8596ad) : Ice);
+        }
+
+        static void Ring(Vector2 center, float radius, Color color)
+        {
+            Vector2 last=center + Vector2.right*radius;
+            for (int i=1;i<=64;i++)
+            {
+                float t=i*Mathf.PI/32;
+                Vector2 next=center + new Vector2(Mathf.Cos(t),Mathf.Sin(t))*radius;
+                Beam(last,next,2,color);
+                last=next;
+            }
+        }
+
+        void Art(TowerItem item, Vector2 center, float size)
+        {
+            bool cannon=item.family==TowerBase.Cannon;
+            TowerArt(Role.Watch,center,size,cannon);
+            if (!cannon) return;
+            Vector2 b=center+new Vector2(.02f,-.05f)*size, tip=b+new Vector2(.28f,-.08f)*size;
+            Beam(b,tip,.155f*size,Ink);
+            Beam(b,tip,.11f*size,Copper);
+            Beam(b,tip,.065f*size,Panel);
+            Beam(Vector2.Lerp(b,tip,.81f),tip,.168f*size,Gold);
+            Beam(Vector2.Lerp(b,tip,.93f),tip,.127f*size,Ink);
+        }
 
         void Field()
         {
-            GUI.DrawTexture(R(0,64,1280,640),mine);
-            Fill(R(0,750,1600,150),Ink);
-            bool planning = run.Phase == Phase.Plan;
-            int preview = selectedSite;
-            for (int i = 0; i < 5; i++)
+            GUI.DrawTexture(Mine,mine);
+            DrawCliffs();
+            string hint = run.Phase==Phase.Fight ? "Select a tower to inspect it.   •   Gear and placement unlock between waves."
+                : run.Count==0 ? "Choose a tower in your inventory, then place it beside the trail.   •   Stop the beetles before they reach the cart."
+                : "Protect the cart. Three breaches lose the wave.   •   Select a tower to move it or inspect its gear.";
+            TowerItem preview = placing ?? pinned;
+            if (preview!=null)
             {
-                int site = i;
-                if (Card(i,planning)) preview = i;
-                if (run.Index == 0 && i > 2) continue;
-                if (!planning && run.At(i) == null) continue;
-                if (Hot(R(Sites[i].x-69,Sites[i].y-90,138,180),()=>SelectSite(site))) preview = i;
-            }
-            if (preview >= 0 || planning)
-            {
-                int site = preview >= 0 ? preview : run.Ready ? run.Lit.Site : 0;
-                for (int i = 0; i < 12; i++)
+                bool ghost=placing!=null;
+                var p=ghost ? CursorPoint : run.Record(preview.id).Position;
+                var weapon=run.Stats(preview);
+                Color tint=Ice;
+                if (ghost)
                 {
-                    bool covered = run.Covers(site,i,run.At(site)?.Rune ?? Rune.None);
-                    Gem(Road[i],covered ? 17 : 10,covered ? Ice : Edge);
+                    Hot(Mine,Place);
+                    string reason=run.CheckPlacement(preview,p,out var surface);
+                    tint=reason!=null ? Red : Mint;
+                    bool covers=false;
+                    for (int i=1;i<MineMap.Road.Length;i++)
+                        covers |= p.ToSegment(MineMap.Road[i-1],MineMap.Road[i])<=weapon.Radius;
+                    hint = (reason ?? $"{surface}   •   Click to place {preview.family}") +
+                        (reason==null && !covers ? "   •   Out of reach of the trail!" : "") + "   •   Arrows to adjust   •   Esc cancels";
+                }
+                if (!ghost || Mine.Contains(pointer))
+                {
+                    Ring(ScreenPoint(p),weapon.Radius,Fade(tint,.80f));
+                    for(int i=0;i<=48;i++)
+                    {
+                        var step=MineMap.Trail(i*.25f);
+                        if (step.Distance(p)<=weapon.Radius) Gem(ScreenPoint(step),11,tint);
+                    }
+                    if (ghost)
+                    {
+                        Ring(pointer,MineMap.Footprint,tint);
+                        GUI.color=Fade(tint,.84f);
+                        Art(placing,pointer-Vector2.up*40,121);
+                        GUI.color=Color.white;
+                    }
                 }
             }
-            for (int i = 0; i < 5; i++)
+            var cart=ScreenPoint(MineMap.Road[12]);
+            Cell(sheet,2,Square(cart-Vector2.up*21,144));
+            if (breachAge<1.5f) Text(R(1040,223,230,40),impact,22,Red,true);
+            foreach(var e in run.Enemies)
             {
-                if (run.Index == 0 && i > 2) continue;
-                Tower t = run.At(i);
-                if (t == null && !planning) continue;
-                DrawSite(i,t,preview == i);
+                var pos=ScreenPoint(e.Position);
+                Cell(sheet,3,Square(pos-Vector2.up*(12+2*Mathf.Sin(e.Age)),89),true);
+                Bar(R(pos.x-31,pos.y-54,62,10),(float)e.Health/e.MaxHealth,e.Ticks>0 ? Gold : Red);
             }
-            DrawCart();
-            if (!planning) Battle();
-            DrawHeader();
-            Sidebar(planning);
-            CommandStrip(planning,preview);
-        }
-
-        void DrawSite(int i, Tower t, bool hot)
-        {
-            Vector2 p = Sites[i];
-            bool lit = t != null && t == run.Lit;
-            Color trim = hot ? Cream : lit ? Ice : Copper;
-            if (t == null)
+            for (int i=0;i<5;i++)
             {
-                Gem(p,68,trim);
-                Gem(p,59,Panel);
-                Text(Square(p,70),"+",46,hot ? Cream : Gold,true);
-            }
-            else
-            {
-                TowerArt(t.Role,p,138,lit);
-                if (lit)
-                {
-                    float a = Mathf.Clamp01(transferAge/.39f);
-                    var light = Vector2.Lerp(transferFrom,p,a);
-                    light.y -= 77 + Mathf.Sin(a*Mathf.PI)*Mathf.Min(90,light.y-185) + Mathf.Sin(time*3)*3;
-                    Cell(gear,2,Square(light,53));
-                }
-                if (t.Role == Role.Vanguard)
-                    Bar(R(p.x-42,p.y+51,84,9),t.Armor/(float)t.MaxArmor,Red);
-            }
-            var label = R(p.x-68,p.y+61,136,34);
-            Frame(label,trim,Ink);
-            Text(label,$"{i+1}   {Expedition.Sites[i]}",17,hot ? Cream : lit ? Ice : Gold,false,0,true);
-        }
-
-        void DrawCart()
-        {
-            var cart = Road[12];
-            Cell(sheet,2,Square(cart + new Vector2(breachAge < .28f ? Mathf.Sin(breachAge*80)*7 : 0,-10),148));
-            Frame(R(1134,409,114,42),Edge,Ink);
-            for (int i = 0; i < 3; i++) Gem(new Vector2(1160+31*i,430),19,i < run.Cargo ? Ice : Edge);
-            if (run.Brace) Text(R(1132,450,120,38),"BRACED",18,Gold,false,0,true);
-            if (breachAge < 1.6f) Text(R(1016,483-breachAge*20,264,40),impact,24,Red,false,0,true);
-        }
-
-        void Battle()
-        {
-            int until = -1;
-            foreach (int s in run.Wave.Side)
-                if (s >= run.Second) { until = s - run.Second + 1; break; }
-            if (until > 0 && until <= 5)
-            {
-                int x = 736 + (int)(3*Mathf.Sin(time*34));
-                Beam(Road[7],new Vector2(x+34,531),5,Red);
-                Gem(Road[7],23,Red);
-                Frame(R(x-38,528,256,48),Red,Ink);
-                Text(R(x-38,528,256,48),$"Side tunnel in {until}s!",21,Red,false,0,true);
-            }
-            int n = 0;
-            foreach (var e in run.Enemies)
-            {
-                Vector2 p = Vector2.Lerp(Road[e.PreviousStep],Road[e.Step],clock);
-                p.y += 3*Mathf.Sin(time*19 + n++) - 7;
-                float size = e.MaxHp >= 20 ? 103 : 85;
-                Cell(sheet,3,Square(p,size),true);
-                Bar(R(p.x-30,p.y-size*.42f,60,10),e.Hp/(float)e.MaxHp,e.Mark != null ? Mint : Red);
+                var d=run.At(i);
+                if (d==null || d.Item==placing) continue;
+                Vector2 p=ScreenPoint(d.Position);
+                bool hover=placing==null && Hot(R(p.x-42,p.y-100,84,132),()=>Pin(d.Item));
+                bool selected=d.Item==pinned;
+                Ring(p,35,selected ? Ice : hover ? Cream : Edge);
+                Art(d.Item,p-Vector2.up*40,121);
+                Frame(R(p.x-15,p.y+10,30,30),selected ? Ice : Copper,Ink);
+                Text(R(p.x-15,p.y+10,30,30),$"{i+1}",17,selected ? Ice : Gold,false,0,true);
             }
             foreach (var hit in strikes)
             {
-                var start = Sites[hit.From.Site] + Vector2.down*22;
-                var end = Road[hit.Step];
-                Color color = hit.From == run.Lit ? Ice : Tint(hit.From.Role);
-                if (hit.Age < .26f)
+                Vector2 end=ScreenPoint(hit.To);
+                if (hit.Direct && hit.Age<.22f)
+                    Beam(ScreenPoint(hit.From)-Vector2.up*64,end,4,Fade(Gold,1-hit.Age/.22f));
+                Text(R(end.x-36,end.y-67-hit.Age*55,72,33),hit.Damage.ToString(),24,
+                     Fade(hit.Direct ? Cream : Red,1-hit.Age),true);
+            }
+            Frame(R(0,0,1600,67),Copper,Ink);
+            Text(R(24,6,301,53),"Glowstone Mine",28,Cream,true,-1);
+            Text(R(308,6,190,53),$"WAVE   {run.Wave} / {MineDefense.LastWave}",21,Gold,false,0,true);
+            Cell(sheet,3,R(506,0,64,64));
+            Text(R(574,6,170,53),$"{run.Kills} / {run.Size} slain",21,Cream,false,-1);
+            Text(R(748,6,172,53),run.Brace ? "Cart  +  Brace" : "Cart",21,Ice,false,1,true);
+            for (int i=0;i<3;i++) Gem(new Vector2(950+35*i,33),20,run.Cargo>i ? Ice : Edge);
+            Text(R(1043,6,235,53),$"{builder}   ·   Lv {run.Mastery.Level}",20,Gold,true);
+            Button(R(1292,8,108,49),speed+"×",()=>speed=speed==1 ? 2 : 1);
+            Button(R(1406,8,182,49),"Pause   Esc",()=>paused=true);
+            Frame(R(1278,64,322,642),Edge,Panel);
+            Inspector();
+            Fill(R(0,702,1600,198),Ink);
+            Text(R(21,705,1240,43),hint,19,placing!=null ? Cream : Gold,false,-1);
+            for (int i=0;i<5;i++)
+            {
+                int x=13+i*252;
+                var d=run.At(i);
+                Rect r=R(x,752,245,135);
+                if (d==null)
                 {
-                    Beam(start,end,5,Fade(color,.7f));
-                    Beam(start,end,2,Cream);
-                    Gem(end,17,Cream);
+                    Button(r,$"{i+1}     Empty",()=>{packOpen=true; placing=null;},false,19);
+                    continue;
                 }
-                Text(R(end.x-38+(hit.From.Site-2)*21,end.y-73-hit.Age*46,76,43),$"{hit.Damage}",26,color,true);
+                bool over=Hot(r,()=>Pin(d.Item));
+                bool chosen=d.Item==pinned;
+                Frame(r,chosen ? Ice : over ? Cream : Edge,Panel);
+                Art(d.Item,new Vector2(x+46,809),93);
+                Text(R(x+84,764,150,30),$"{i+1}   {d.Item.family}",20,chosen ? Ice : Cream,true,-1);
+                int xp=run.Line.XP(d.Item.id);
+                Text(R(x+84,797,150,25),$"Lv {1+xp/MineDefense.LevelXP}   ·   {d.Surface}",17,Muted,false,-1);
+                Text(R(x+84,824,150,25),run.Pack.Equipped(d.Item.id,Socket.Type)?.family.ToString() ?? "Open Type",17,Gold,false,-1);
+                Bar(R(x+15,858,215,13),xp%MineDefense.LevelXP/(float)MineDefense.LevelXP,Ice);
             }
-        }
-
-        void DrawHeader()
-        {
-            Frame(R(-3,-3,1606,70),Copper,Ink);
-            Text(R(25,0,314,64),"Glowstone Mine",28,Cream,true,-1);
-            Text(R(327,0,171,64),$"WAVE   {run.Index+1} / 3",21,Gold,false,-1,true);
-            Cell(sheet,3,R(511,4,58,56));
-            Text(R(577,0,200,64),$"{run.Kills} / {run.Wave.Count} slain",20,Cream,false,-1);
-            Text(R(790,0,290,64),$"Cargo   {run.Cargo} / 3",22,Ice,false,-1,true);
-            for (int i = 0; i < 3; i++) Gem(new Vector2(956+i*32,32),20,i<run.Cargo ? Ice : Edge);
-            Text(R(1104,0,136,64),$"0:{run.Second:00}",23,Muted,false,1);
-            Button(R(1294,8,107,48),$"{speed}x",()=>speed=speed==1?2:1);
-            Button(R(1410,8,176,48),"Pause   Esc",()=>paused=true,false,19);
-        }
-
-        int Amount(Tower t) => metric switch {0=>t.Damage,1=>t.Guarded,2=>t.Aid,_=>t.XP};
-
-        void Sidebar(bool plan)
-        {
-            Frame(R(1278,63,325,644),Edge,Panel);
-            Portrait(builder,R(1298,84,81,81));
-            Text(R(1392,82,194,43),$"{builder}  ·  Lv {run.Mastery.Level}",22,Cream,true,-1);
-            Text(R(1393,123,190,36),builder == Builder.Mara ? run.Brace ? "Brace ready" : "Brace spent" : "+1 tower reach",18,Gold,false,-1);
-            Flourish(1440,185,270);
-            Text(R(1299,201,285,43),"Combat log",26,Cream,true,-1);
-            for (int i = 0; i < 4; i++)
-            {
-                int m = i;
-                float x = new[]{1296,1391,1473,1532}[i];
-                Rect r = R(x,253,new[]{93,80,57,53}[i],37);
-                bool hot = Hot(r,()=>metric=m);
-                Fill(r,hot ? Edge : metric == i ? RGB(0x594029) : Ink);
-                Text(r,Metrics[i],16,metric == i ? Gold : Cream,false,0,true);
-            }
-            ranking.Clear();
-            ranking.AddRange(run.Towers);
-            ranking.Sort((a,b)=>Amount(b).CompareTo(Amount(a)));
-            for (int i = 0; i < ranking.Count; i++)
-            {
-                var t = ranking[i];
-                float y = 300+i*38;
-                Color color = Tint(t.Role);
-                Fill(R(1298,y,283,34),Ink);
-                Fill(R(1298,y,283*Amount(t)/(float)Math.Max(1,Amount(ranking[0])),34),Fade(color,.31f));
-                Text(R(1307,y,202,34),$"{t.Site+1}   {Roles[(int)t.Role]}",18,Cream,false,-1,true);
-                Text(R(1504,y,68,34),Amount(t).ToString(),18,color,false,1,true);
-            }
-            Text(R(1294,490,292,37),MetricsHelp[metric],17,Muted);
-            Flourish(1440,541,270);
-            Tower lit = run.Lit;
-            if (plan && run.Index > 0)
-            {
-                Text(R(1295,550,289,38),$"Socket  /  {Expedition.Sites[lit.Site]}",21,Cream,true);
-                Button(R(1296,591,288,43),"Ember   +1 damage",()=>run.Socket(lit,Rune.Ember),lit.Rune == Rune.Ember,17);
-                Button(R(1296,642,288,43),"Lens   +1 reach",()=>run.Socket(lit,Rune.Lens),lit.Rune == Rune.Lens,17);
-            }
-            else
-            {
-                Cell(gear,2,R(1302,558,64,64));
-                Text(R(1375,555,212,43),Expedition.Sites[lit.Site],24,Ice,true,-1);
-                Text(R(1376,594,205,36),"Double damage",18,Cream,false,-1);
-                Text(R(1295,635,289,51),plan ? "Runes unlock after wave 1" : $"Lantern transfers   {run.Transfers}",18,Muted);
-            }
-        }
-
-        bool Card(int site, bool plan)
-        {
-            var r = R(14+site*251,756,246,131);
-            Tower t = run.At(site);
-            bool enabled = t != null || (plan && (run.Index > 0 || site < 2));
-            bool hot = Hot(r,enabled ? ()=>SelectSite(site) : null);
-            Color color = hot ? Cream : selectedSite == site || run.Lit == t ? Ice : enabled ? Copper : Edge;
-            Frame(r,color,Panel);
-            int x = (int)r.x;
-            if (t == null)
-            {
-                Text(R(x,778,246,42),$"{site+1}   {Expedition.Sites[site]}",23,enabled ? Gold : Muted,true);
-                Text(R(x,827,246,32),enabled ? run.Index == 0 ? "Place watchtower" : "+  Build here" : run.Index == 0 ? "Opens in wave 2" : "Empty",18,Muted);
-            }
-            else
-            {
-                TowerArt(t.Role,new Vector2(x+46,809),80,run.Lit==t);
-                Text(R(x+86,767,155,32),$"{site+1}  {Roles[(int)t.Role]}",18,Cream,false,-1,true);
-                Text(R(x+87,801,154,27),$"Lv {t.Level}    {t.XP%60}/60 XP",16,Muted,false,-1);
-                Text(R(x+87,830,154,26),t.Rune == Rune.None ? Expedition.Sites[site] : $"{t.Rune} rune",17,t.Rune == Rune.None ? Gold : Ice,false,-1);
-                Bar(R(x+16,862,214,11),t.XP%60/60f,Tint(t.Role));
-            }
-            return hot;
-        }
-
-        void CommandStrip(bool plan, int preview)
-        {
-            Fill(R(0,703,1600,49),Ink);
-            string hint = !plan ? "Click a tower or press 1–5 to move the lantern. Keep at least one crystal safe."
-                : run.Index > 0 ? "Build on empty sites. Select a tower to move the lantern and socket a rune."
-                : run.Ready ? "Click either tower to move the lantern. The lit tower deals double damage."
-                : "Place your watchtower at the Shelf or Bend. Blue diamonds show its reach.";
-            Tower inspected = preview >= 0 ? run.At(preview) : null;
-            if (inspected != null && run.Ready)
-            {
-                string stat = inspected.Role switch {
-                    Role.Watch => $"Base damage {inspected.Power}",
-                    Role.Vanguard => $"Armor {inspected.Armor}/{inspected.MaxArmor}",
-                    _ => $"Mark +{inspected.Power} damage"
-                };
-                hint = $"{Abilities[(int)inspected.Role]}    /    {stat}    /    {Details[(int)inspected.Role]}    /    {inspected.Kills} kills";
-            }
-            Text(R(23,705,1240,44),hint,21,Cream,false,-1);
-            Text(R(1290,705,300,44),$"{run.Towers.Count} / 5  TOWERS",17,Gold,false,0,true);
-            Button(R(1287,756,300,131),plan ? run.Ready ? "Start Wave" : "Place Tower" : "Pause",!plan ? Back : run.Ready ? Launch : null,true,26);
-            if (selectedSite >= 0 && plan)
-            {
-                Frame(R(83,525,1113,167),Gold,Ink);
-                for (int i = 0; i < 3; i++)
-                {
-                    Role role = (Role)i;
-                    int x = 100+i*355;
-                    var r = R(x,542,345,133);
-                    Frame(r,Hot(r,()=>Build(role)) ? Cream : Copper,Panel);
-                    TowerArt(role,new Vector2(x+51,607),96,false);
-                    Text(R(x+102,553,233,40),Roles[i],23,Tint(role),true,-1);
-                    Text(R(x+103,597,237,32),Abilities[i],17,Cream,false,-1);
-                    Text(R(x+103,631,230,29),Details[i],17,Muted,false,-1);
-                }
-                Button(R(1158,541,32,42),"×",()=>selectedSite=-1,false,18);
-            }
+            Button(R(1290,716,295,63),$"Inventory   [ I ]      {run.Count} / 5",TogglePack);
+            bool fight=run.Phase==Phase.Fight;
+            Button(R(1290,786,295,101),fight ? "Pause" : placing!=null ? "Cancel" : "Start Wave",
+                placing!=null ? ()=>placing=null : run.Count==0 ? null : Primary,true,25);
+            if (packOpen) PackPanel();
         }
 
         void Report()
         {
-            bool win = run.Cargo > 0;
-            Frame(R(346,104,908,692),Copper,Ink);
-            Cell(gear,2,R(745,42,110,110));
-            Text(R(360,160,880,68),!win ? "The cart fell" : run.Final ? "The bridge is lit" : $"Wave {run.Index+1} cleared",45,Cream,true);
-            Text(R(360,237,880,51),$"{run.Cargo} / 3 crystals saved    ·    {run.Kills} beetles slain",25,Ice);
-            Text(R(360,296,880,38),$"Breaches     Mine  {run.MainLeaks}     /     Side tunnel  {run.SideLeaks}     /     Blocked  {(builder == Builder.Mara && !run.Brace ? 1 : 0)}",20,Muted);
-            Flourish(800,359,732);
-            Portrait(builder,R(437,400,110,110));
-            var m = run.Mastery;
-            Text(R(579,395,587,52),$"{builder}   ·   Level {m.Level}      +{run.Reward} XP",28,Gold,true,-1);
-            Bar(R(580,456,566,15),m.xp%50/50f,Ice);
-            Text(R(581,478,580,37),$"{m.xp%50} / 50 XP     ·     Unspent talent points   {m.Points}",19,Muted,false,-1);
-            Text(R(370,538,860,81),run.Final ? "Builder XP carries over. A new run resets your towers and runes."
-                : run.Index == 0 ? "Three sites and two runes unlocked. Your towers keep their XP.\nBuild a Vanguard to hold the line or a Chime to aid allies."
-                : "The last swarm has thicker shells. Check your runes before the fight.",21,Cream);
-            Button(R(412,674,225,63),"Change Builder",()=>Show(Page.Builders),false,20);
-            Button(R(651,674,210,63),"Run Stats",()=>recap=true,false,19);
-            Button(R(876,674,308,63),run.Final ? win ? "New Run" : "Retry" : "Next Wave",Next,true,24);
-        }
-
-        void Recap()
-        {
-            Frame(R(260,143,1080,614),Copper,Ink);
-            Text(R(260,181,1080,62),"Run Statistics",40,Cream,true);
-            Flourish(800,265,938);
-            Text(R(320,293,290,40),"Tower",20,Gold,false,-1,true);
-            string[] headings = {"Level","Damage","Kills","Blocks","Aid","XP"};
-            for (int i=0; i<headings.Length; i++)
-                Text(R(625+i*111,293,100,40),headings[i],19,Gold,false,1,true);
-            for (int row=0; row<run.Towers.Count; row++)
-            {
-                Tower t = run.Towers[row];
-                int y = 341 + row*53;
-                Fill(R(308,y,984,49),Panel);
-                Text(R(320,y,309,49),$"{Expedition.Sites[t.Site]}  /  {Roles[(int)t.Role]}",20,Tint(t.Role),false,-1,true);
-                int[] stats = {t.Level,t.Damage,t.Kills,t.Guarded,t.Aid,t.XP};
-                for (int i=0; i<stats.Length; i++)
-                    Text(R(625+i*111,y,100,49),stats[i].ToString(),21,Cream,false,1);
-            }
-            Text(R(272,611,1056,42),"Every 60 XP adds damage, armor or mark power at the start of the next wave.",20,Muted);
-            Button(R(686,669,228,56),"Back",Back,true);
+            bool won=run.Cargo>0;
+            Frame(R(350,166,900,568),Copper,Ink);
+            Text(R(370,199,860,70),!won ? "Cart overrun" : run.Finished ? "Glowstone recovered" : $"Wave {run.Wave} cleared",42,won ? Cream : Red,true);
+            Text(R(386,276,828,45),$"{run.Kills} beetles slain    ·    {run.Cargo} crystals safe    ·    {run.Clock*.1f:0.0} seconds",22,Muted);
+            Flourish(800,341,735);
+            Cell(won ? gear : sheet,3,R(732,365,136,136));
+            Text(R(385,506,830,77),!won ? "Move your towers to cover more of the trail.\nRetry keeps your gear and resets this wave's XP."
+                : run.Finished ? "Your gear stays with this builder. Tower levels reset in the next mine."
+                : run.Reward!="" ? run.Reward : "Towers earned experience. Inspect their new stats before the next wave.",21,Gold);
+            Button(R(417,632,332,65),run.Finished ? "Replay" : "Change Builder",run.Finished ? Begin : ()=>Show(Page.Builders));
+            Button(R(760,632,418,65),run.Finished ? "Return to Tavern" : won ? "Prepare Next Wave" : "Retry Wave",Next,true,23);
         }
     }
 }
