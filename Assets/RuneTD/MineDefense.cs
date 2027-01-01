@@ -37,7 +37,7 @@ namespace RuneTD
             Period=skills!=null && skills.Has(Gift.Rhythm) ? 6 : 10;
             Health=Math.Max(1,pool[Axis.Health]);
             Armor=Math.Max(0,pool[Axis.Armor]);
-            Evasion=Math.Min(90,Math.Max(0,pool[Axis.Evasion]));
+            Evasion=Math.Max(0,pool[Axis.Evasion]);
             FireRes=pool[Axis.Fire];
             LightningRes=pool[Axis.Lightning];
             IceRes=pool[Axis.Ice];
@@ -308,7 +308,10 @@ namespace RuneTD
                 string element=dot ? "Fire" : Pack.Equipped(d.Item.id,Socket.Type)?.Rule.Element;
                 Element type=element=="Fire" ? Element.Fire : element=="Lightning" ? Element.Lightning :
                     element=="Ice" ? Element.Ice : element=="Mystic" ? Element.Mystic : Element.Physical;
-                amount=Defenses.AfterResistance(amount,e.Resistance(type),hit:!dot);
+                double exact=Defenses.Taken(amount,type,0,e.Resistance(type),!dot)+e.damageRemainder;
+                amount=Defenses.Round(exact);
+                e.damageRemainder=exact-amount;
+                if (amount==0) return;
             }
             amount=Amplify(d,e,amount);
             e.Health-=amount;

@@ -11,6 +11,7 @@ namespace RuneTD
             public Crawler Enemy;
             public int Delay, Period, Remaining, Damage, Heal, Ward, Debt;
             public bool Secondary;
+            public string Move;
         }
 
         readonly List<Echo> echoes=new List<Echo>();
@@ -44,7 +45,7 @@ namespace RuneTD
             }
         }
 
-        void Wound(Crawler e,Defender d,int amount,bool secondary,bool stagger)
+        void Wound(Crawler e,Defender d,int amount,bool secondary,bool stagger,string move=null)
         {
             int taken=Math.Min(d.HP,amount);
             d.WaveTaken+=taken;
@@ -53,8 +54,8 @@ namespace RuneTD
             d.HP-=taken;
             if (stagger) d.Debt-=amount;
             if (d.HP==0) d.Debt=0;
-            d.LastHit=$"#{e.Number} {e.Attack}"+(secondary ? " • hateful" : "")+(stagger ? " • delayed" : "")+$"  −{taken}";
-            Log(e,(secondary ? "Hateful " : "")+(stagger ? "Delayed " : "")+Name(d)+$" −{taken} HP"+(d.HP==0 ? " destroyed" : ""));
+            d.LastHit=$"#{e.Number} {move ?? e.MoveName}"+(secondary ? " • hateful" : "")+(stagger ? " • delayed" : "")+$"  −{taken}";
+            Log(e,(secondary ? "Hateful " : "")+(stagger ? "Delayed " : "")+Name(d)+$" −{taken} HP"+(d.HP==0 ? " destroyed" : ""),move);
             if (taken>0) Impact?.Invoke(e,d,taken,secondary);
         }
 
@@ -87,7 +88,7 @@ namespace RuneTD
                     {
                         int amount=(effect.Debt+1)/2;
                         if (effect.Remaining<=20-2*effect.Period) amount=effect.Debt;
-                        Wound(effect.Enemy,effect.Ally,amount,effect.Secondary,true);
+                        Wound(effect.Enemy,effect.Ally,amount,effect.Secondary,true,effect.Move);
                         effect.Debt-=amount;
                         if (effect.Debt==0) effect.Remaining=0;
                     }

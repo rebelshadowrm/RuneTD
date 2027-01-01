@@ -92,7 +92,9 @@ namespace RuneTD
             {
                 int level=1+(int)mission;
                 Gear drop=Tower(item) ? (Gear)pack.Add(Base(item),level) : pack.Add(Rune(item),level);
-                if (mission>=Contract.Foundry)
+                if (mission==Contract.Hoist && wave==2 && item==Find.Shock)
+                    drop.rolls=new[]{new Affix {stat=Stat.FireWard,tier=1,value=16}};
+                else if (mission>=Contract.Foundry)
                 {
                     Forge.RollDrop(drop,rare && item==Find.Arrow ? 3 : 0);
                     if (item==Find.Arrow) rare=false;

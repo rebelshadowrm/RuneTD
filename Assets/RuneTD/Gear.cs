@@ -74,7 +74,7 @@ namespace RuneTD
             new Rule(15,1,2,1), new Rule(12,8,16,8), new Rule(6,1,1,1,Tags.Weapon,2),
             new Rule(10,2,4,2), new Rule(9,20,35,15,Tags.Area), new Rule(7,1,1,1,Tags.Periodic),
             new Rule(15,8,14,6,Tags.Guard), new Rule(3,1,1,0,Tags.Elemental,1),
-            new Rule(10,10,16,6,Tags.Guard)
+            new Rule(10,10,16,6,Tags.Guard|Tags.Elemental)
         };
 
         static int Ceiling(Gear item,Rule rule) => Math.Min(rule.MaxTier,item.itemLevel>=5 ? 3 : item.itemLevel>=3 ? 2 : 1);

@@ -7,30 +7,24 @@ namespace RuneTD
 
     // Index by contract in both free and paid play. Only an explicit migration
     // can replace native ranged slots. The host keeps its bosses and wave budget.
-    public sealed class Habitat
+    public sealed partial class Habitat
     {
         public readonly Contract Site, Guest;
         public readonly string Ground, Ranged;
-        public readonly Element Shot;
+        public readonly Element Affinity;
         public readonly int Resistance;
 
-        Habitat(Contract site,string ground,string ranged,Element shot,int resistance,Contract guest)
+        Habitat(Contract site,string ground,string ranged,Element affinity,int resistance,Contract guest,
+            Moveset melee,Moveset shooter,Moveset leader)
         {
-            Site=site; Ground=ground; Ranged=ranged; Shot=shot; Resistance=resistance; Guest=guest;
+            Site=site; Ground=ground; Ranged=ranged; Affinity=affinity;
+            Melee=melee; Shooter=shooter; Leader=leader; Resistance=resistance; Guest=guest;
         }
 
-        static readonly Habitat[] pools={
-            new Habitat(Contract.Rescue,"Stag beetle","Amber beetle",Element.Physical,0,Contract.Spillway),
-            new Habitat(Contract.Hoist,"Iron rat","Quill rat",Element.Lightning,5,Contract.Foundry),
-            new Habitat(Contract.Sluice,"River newt","Frost newt",Element.Ice,10,Contract.Vault),
-            new Habitat(Contract.Foundry,"Coal skink","Kiln snail",Element.Fire,12,Contract.Sluice),
-            new Habitat(Contract.Spillway,"Jade frog","Storm heron",Element.Lightning,15,Contract.Foundry),
-            new Habitat(Contract.Vault,"Gem spider","Veil wisp",Element.Mystic,5,Contract.Spillway)
-        };
         public static Habitat For(Contract site) => pools[(int)site];
-        public string Summary => Ground+" + "+Ranged+"   ·   "+Shot+
-            (Resistance==0 ? "" : $"   /   {Resistance}% resist");
-        public string Visitors => For(Guest).Ranged+"   ·   "+For(Guest).Shot;
+        public string Summary => Ground+" + "+Ranged+
+            (Resistance==0 ? "   ·   Physical" : $"   ·   {Resistance}% {Affinity} resist");
+        public string Visitors => For(Guest).Ranged+"   ·   "+For(Guest).Shooter.Signature.Type;
     }
 
     [Serializable]
@@ -116,13 +110,15 @@ namespace RuneTD
             }
         }
 
+        public int CreatureRank => Paid ? (Route.Tier>=2 ? 3 : 2) :
+            Mission==Contract.Rescue || Mission==Contract.Hoist && Wave<=2 ? 1 :
+            Mission>=Contract.Sluice && Wave>=6 ? 3 : 2;
+
         internal Crawler Spawn()
         {
             bool boss=BossWave && Spawned==Size-1;
             int hp=Drill ? 23 : boss ? 86 : Wave<=2 ? 8 : Wave==3 ? 10 : 15+2*(Wave-4);
-            Attack attack=Drill ? (Spawned%2==0 ? Attack.Slash : Attack.Spit) :
-                boss || (Wave>=7 && Spawned%5==2) ? Attack.Spit :
-                Wave>=4 && Spawned%3==0 ? Attack.Slash : Attack.None;
+            bool ranged=Drill ? Spawned%2==1 : boss || (!Returning && Wave>=7 && Spawned%5==2);
             bool sapper=Returning && !boss && Spawned%(Mission==Contract.Sluice ? 3 : 4)==2;
             if (Returning)
             {
@@ -131,19 +127,19 @@ namespace RuneTD
                 if (Mission==Contract.Foundry) hp+=boss ? 40 : 8;
                 if (Mission==Contract.Spillway) hp+=boss ? 45 : 10;
                 if (Mission==Contract.Vault) hp+=boss ? 62 : 13;
-                attack=boss || sapper ? Attack.Spit : Spawned%3==0 ? Attack.Slash : Attack.None;
+                ranged=boss || sapper;
             }
             var habitat=Habitat.For(Mission);
             if (Paid && Route.Has(Risk.Migration) && !boss && Spawned%4==2)
             {
                 habitat=Habitat.For(habitat.Guest);
-                attack=Attack.Spit;
+                ranged=true;
                 sapper=true;
             }
             var enemy=new Crawler { Map=Map, Habitat=habitat,
-                Element=attack==Attack.Spit && !Drill ? habitat.Shot : Element.Physical,
                 Health=hp,MaxHealth=hp,Number=Spawned+1,Boss=boss,Reverse=Reversed,
-                Sapper=sapper,Attack=attack,Hateful=Drill || Wave>=8 || sapper || boss };
+                Sapper=sapper,RangedBody=ranged,Attack=ranged ? Attack.Spit : Attack.Slash,Hateful=Drill };
+            if (!Drill) enemy.Arm(boss ? habitat.Leader : ranged ? habitat.Shooter : habitat.Melee,CreatureRank);
             Scale(enemy);
             return enemy;
         }

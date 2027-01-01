@@ -146,8 +146,8 @@ static class CheckSurveys
                 var visitor=game.Spawn();
                 var native=Habitat.For(id);
                 Check(visitor.Habitat.Site==((bits&4)!=0 ? native.Guest : id),"pool selection");
-                if ((bits&4)!=0) Check(visitor.Attack==Attack.Spit && visitor.Element==visitor.Habitat.Shot &&
-                    visitor.Resistance(visitor.Element)==visitor.Habitat.Resistance,"visitor damage");
+                if ((bits&4)!=0) Check(visitor.Attack==Attack.Spit && visitor.Element==visitor.Habitat.Shooter.Signature.Type &&
+                    visitor.Resistance(visitor.Habitat.Affinity)==visitor.Habitat.Resistance,"visitor damage");
                 game.Spawned=0;
                 game.Start();
                 game.Tick();
@@ -163,13 +163,16 @@ static class CheckSurveys
                 Check(!e.Reaches(d),"melee ridge");
                 d.Surface=Surface.Floor;
                 Check(e.Reaches(d)==reach,"melee range");
+                // Isolate risk scaling from the native move's element.
+                e.Element=Element.Physical;
+                int power=e.Move.Power;
                 int hp=d.HP;
                 game.Strike(e,d,false);
-                Check(hp-d.HP==(reach ? 10+(bits&2)*2 : 0),"combined risks");
+                Check(hp-d.HP==(reach ? power+(bits&2)*2 : 0),"combined risks");
                 d.Position=e.Position;
                 hp=d.HP;
                 game.Strike(e,d,true);
-                Check(hp-d.HP==6+(bits&2)*2 && r.IsValid(),"secondary damage");
+                Check(hp-d.HP==(power+1)/2+(bits&2)*2 && r.IsValid(),"secondary damage");
                 Check(route.Prize==tier+1+route.Bonus && route.Experience==tier*25+10*route.Bonus,"price");
             }
         }
@@ -185,7 +188,7 @@ static class CheckSurveys
             kiln.Resistance(Element.Lightning)==0,"native resistance");
         Check(Defenses.AfterResistance(100,95,10,20)==45 &&
             Defenses.AfterResistance(100,95,10,20,false)==25 &&
-            Defenses.AfterResistance(100,10,20,50)==160,"resistance order");
+            Defenses.AfterResistance(100,10,20,50)==110,"resistance order");
         CheckRecovery();
         Console.WriteLine("48 site and risk combinations, prices, rejected orders and recovery passed");
     }

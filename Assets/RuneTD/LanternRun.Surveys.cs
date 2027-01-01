@@ -48,7 +48,9 @@ namespace RuneTD
             Emblem(builder,R(103,70,100,100));
             Text(R(230,66,820,65),"Pell’s expeditions",43,Cream,true,-1);
             var native=Habitat.For(site);
-            Text(R(232,132,1030,40),native.Summary,21,Mint,false,-1);
+            var shooter=native.Shooter;
+            string attacks=shooter.Signature.Name+(tier>=2 ? " + "+shooter.Advanced.Name : "");
+            Text(R(232,132,930,40),native.Summary+"    ·    "+attacks,20,Mint,false,-1);
             Text(R(1166,81,315,62),$"{m.Scrap} Grit",31,Gold,true,1);
             Flourish(800,196,1370);
             Text(R(109,221,450,52),"Destination",28,Gold,true,-1);

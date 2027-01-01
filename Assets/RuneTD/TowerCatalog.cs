@@ -82,7 +82,7 @@ namespace RuneTD
                 area<0 || area>2000 || health<1 || health>100000 || bounces<0 || bounces>16 ||
                 block<0 || block>90 || stagger<0 || stagger>90 || span<0 || span>80 ||
                 counterOnly && (block!=0 || evasion!=0) ||
-                armor<0 || armor>1000 || evasion<0 || evasion>100 || projectileSpeed<0 || projectileSpeed>10000 ||
+                armor<0 || armor>1000 || evasion<0 || evasion>10000 || projectileSpeed<0 || projectileSpeed>10000 ||
                 (int)Aim>(int)Target.FurthestAlong || wave<0 || wave>MineDefense.LastWave ||
                 (wave>0 && (string.IsNullOrEmpty(contract) || level>(int)Mission+1)))
                 throw new ArgumentException("Invalid tower "+key);

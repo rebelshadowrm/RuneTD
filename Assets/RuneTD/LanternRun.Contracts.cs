@@ -17,7 +17,7 @@ namespace RuneTD
                     "Replay for gear   ·   First level claimed","From the west   ·   Boss on wave 10");
                 ContractCard(Contract.Hoist,556,"East Hoist","II   ·   Follow the stamp",
                     "Someone cut the brake line. Guard the\nhoist while Pell gets the cage moving.",
-                    "Vanguard after wave 1   ·   Haste by wave 3","From the east   ·   Bosses on 5 and 10");
+                    "Vanguard after wave 1   ·   Fire from wave 3","From the east   ·   Bosses on 5 and 10");
                 ContractCard(Contract.Sluice,1068,"Lower Sluice","III   ·   Break the seal",
                     "The stolen cargo went downriver.\nHold the gate while Pell drains the lock.",
                     "Chime, a spare Arrow and your first Mod","From the west   ·   Bosses on 5 and 10");
