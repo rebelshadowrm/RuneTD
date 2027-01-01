@@ -1,0 +1,292 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace RuneTD
+{
+    public sealed partial class LanternRun : MonoBehaviour
+    {
+        enum Page { Title, Builders, Story, Field }
+        Page page;
+        Builder builder;
+        Roster roster;
+        Expedition run;
+        int line, metric, speed = 1, selectedSite = -1;
+        bool paused, saved = true, talents, recap;
+        float clock, time, transferAge, breachAge;
+        Vector2 transferFrom;
+        string impact;
+        string profile;
+        Texture2D tavern, sheet, mine, gear;
+        Font serif, sans;
+        AudioSource speaker;
+        AudioClip click, glass, thump, shot;
+        readonly List<Strike> strikes = new List<Strike>();
+        struct Strike { public Tower From; public int Step, Damage; public float Age; }
+
+        void Awake()
+        {
+            Application.targetFrameRate = 60;
+            tavern = Resources.Load<Texture2D>("Tavern");
+            sheet = Resources.Load<Texture2D>("Lookouts");
+            mine = Resources.Load<Texture2D>("Mine");
+            gear = Resources.Load<Texture2D>("Gear");
+            serif = Font.CreateDynamicFontFromOSFont(new[] {"Georgia", "Cambria", "Arial"}, 32);
+            sans = Font.CreateDynamicFontFromOSFont(new[] {"Segoe UI", "Arial"}, 22);
+            speaker = gameObject.AddComponent<AudioSource>();
+            click = Sound(480, .075f, .1f);
+            glass = Sound(1100, .38f, .14f);
+            thump = Sound(105, .38f, .35f);
+            shot = Sound(290, .12f, .08f);
+            profile = Path.Combine(Application.persistentDataPath, "builders.json");
+            ConfigureReplay();
+            roster = LoadRoster();
+        }
+
+        // Short synthesized impacts. No external sound assets needed.
+        static AudioClip Sound(float hz, float duration, float volume)
+        {
+            float[] data = new float[(int)(duration * 22050)];
+            for (int i = 0; i < data.Length; i++)
+            {
+                float t = i / 22050f, u = t / duration;
+                float phase = 2 * Mathf.PI * hz * t * (1 - u * (hz < 500 ? .35f : .015f));
+                data[i] = volume * (Mathf.Sin(phase) + .35f * Mathf.Sin(2.45f * phase))
+                    * Mathf.Min(1, t * 300) * Mathf.Pow(1 - u, 3);
+            }
+            var clip = AudioClip.Create("Cue", data.Length, 1, 22050, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        Roster LoadRoster()
+        {
+            foreach (string path in new[] {profile, profile + ".bak"})
+            {
+                if (!File.Exists(path)) continue;
+                try
+                {
+                    var loaded = JsonUtility.FromJson<Roster>(File.ReadAllText(path));
+                    if (loaded?.mara != null && loaded.oren != null) return loaded;
+                }
+                catch (Exception ex) { Debug.LogWarning(ex.Message); }
+                saved = false;
+            }
+            return new Roster();
+        }
+
+        void Save()
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(profile));
+                File.WriteAllText(profile + ".tmp", JsonUtility.ToJson(roster, true));
+                if (File.Exists(profile)) File.Replace(profile + ".tmp", profile, profile + ".bak");
+                else File.Move(profile + ".tmp", profile);
+                saved = true;
+            }
+            catch (Exception ex)
+            {
+                saved = false;
+                Debug.LogWarning(ex.Message);
+            }
+        }
+
+        void Show(Page next)
+        {
+            page = next;
+            paused = talents = recap = false;
+            selectedSite = -1;
+            line = 0;
+            ResetFocus();
+        }
+
+        void Begin()
+        {
+            Show(Page.Field);
+            run = new Expedition(builder, roster.For(builder));
+            run.Shot += (t, step, amount) =>
+            {
+                strikes.Add(new Strike { From = t, Step = step, Damage = amount });
+                speaker.PlayOneShot(shot);
+            };
+            run.Breach += shield =>
+            {
+                impact = shield ? "BRACE BROKEN" : "–1 CRYSTAL";
+                breachAge = 0;
+                speaker.PlayOneShot(thump);
+            };
+            run.Block += t => speaker.PlayOneShot(thump, .3f);
+            metric = 0;
+            ResetField();
+        }
+
+        void ResetField()
+        {
+            paused = recap = false;
+            clock = 0;
+            transferAge = breachAge = 10;
+            selectedSite = -1;
+            strikes.Clear();
+            ResetFocus();
+        }
+
+        void FocusTower(Tower t)
+        {
+            selectedSite = -1;
+            if (t == run.Lit) return;
+            transferFrom = Sites[run.Lit.Site];
+            transferAge = 0;
+            run.Focus(t);
+            speaker.PlayOneShot(glass);
+        }
+
+        void SelectSite(int site)
+        {
+            Tower tower = run.At(site);
+            if (tower != null) FocusTower(tower);
+            else if (run.Index == 0)
+            {
+                run.Place(site, Role.Watch);
+                speaker.PlayOneShot(glass);
+            }
+            else selectedSite = selectedSite == site ? -1 : site;
+        }
+
+        void Build(Role role)
+        {
+            if (run.Place(selectedSite, role)) FocusTower(run.At(selectedSite));
+        }
+
+        void Launch()
+        {
+            if (!run.Ready) return;
+            selectedSite = -1;
+            run.Start();
+            clock = 1;
+            ResetFocus();
+        }
+
+        void Next()
+        {
+            if (run.Final) Begin();
+            else { run.Advance(); ResetField(); }
+        }
+
+        void Primary()
+        {
+            switch (page)
+            {
+                case Page.Title: Show(Page.Builders); break;
+                case Page.Builders: if (!talents) Show(Page.Story); break;
+                case Page.Story: if (++line > 1) Begin(); break;
+                case Page.Field:
+                    if (run.Phase == Phase.Report) Next();
+                    else if (paused || run.Phase == Phase.Fight) paused = !paused;
+                    else Launch();
+                    break;
+            }
+        }
+
+        void Back()
+        {
+            if (recap) recap = false;
+            else if (talents) talents = false;
+            else if (paused) paused = false;
+            else if (page == Page.Builders) Show(Page.Title);
+            else if (page == Page.Story) Show(Page.Builders);
+            else if (page == Page.Field)
+            {
+                if (selectedSite >= 0) selectedSite = -1;
+                else if (run.Phase == Phase.Report) Show(Page.Builders);
+                else paused = !paused;
+            }
+            ResetFocus();
+        }
+
+        void Update()
+        {
+            if (replaying) return;
+            HandleInput();
+            Step(Time.deltaTime);
+        }
+
+        void Step(float delta)
+        {
+            if (paused) return;
+            time += delta;
+            if (page != Page.Field) return;
+            transferAge += delta;
+            breachAge += delta;
+            for (int i = strikes.Count - 1; i >= 0; i--)
+            {
+                var hit = strikes[i];
+                hit.Age += delta * speed;
+                if (hit.Age > .75f) strikes.RemoveAt(i);
+                else strikes[i] = hit;
+            }
+            if (run.Phase != Phase.Fight) return;
+            clock += delta * speed;
+            while (clock >= 1 && run.Phase == Phase.Fight)
+            {
+                clock--;
+                run.Tick();
+                if (run.Second == run.Wave.Warning + 1) speaker.PlayOneShot(thump);
+                if (run.Phase == Phase.Report)
+                {
+                    Save();
+                    ResetFocus();
+                    speaker.PlayOneShot(run.Cargo > 0 ? glass : thump);
+                }
+            }
+        }
+
+        void HandleInput()
+        {
+            var kb = Keyboard.current;
+            var mouse = Mouse.current;
+            if (mouse != null)
+            {
+                Vector2 p = mouse.position.ReadValue();
+                p.y = Screen.height - p.y;
+                if (mouse.delta.ReadValue().sqrMagnitude > 0) focus = -1;
+                pointer = (p - Offset) / Scale;
+                if (mouse.leftButton.wasPressedThisFrame) { ClickAt(pointer); return; }
+                if (mouse.rightButton.wasPressedThisFrame) { Back(); return; }
+            }
+            if (kb == null) return;
+            if (kb.escapeKey.wasPressedThisFrame) { Back(); return; }
+            if (kb.tabKey.wasPressedThisFrame && actions.Count > 0)
+            {
+                focus = (focus + (kb.shiftKey.isPressed ? actions.Count - 1 : 1)) % actions.Count;
+                return;
+            }
+            if (kb.enterKey.wasPressedThisFrame && focus >= 0 && focus < actions.Count)
+            {
+                InvokeAction(actions[focus].Do);
+                return;
+            }
+            if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) { Primary(); return; }
+            if (page == Page.Builders && !talents)
+            {
+                if (kb.leftArrowKey.wasPressedThisFrame) builder = Builder.Mara;
+                if (kb.rightArrowKey.wasPressedThisFrame) builder = Builder.Oren;
+            }
+            if (page != Page.Field || paused || run.Phase == Phase.Report) return;
+            for (int i = 0; i < 5; i++)
+                if (kb[Key.Digit1 + i].wasPressedThisFrame && (run.At(i) != null ||
+                    (run.Phase == Phase.Plan && (run.Index > 0 || i < 2)))) SelectSite(i);
+        }
+
+        static void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+    }
+}
