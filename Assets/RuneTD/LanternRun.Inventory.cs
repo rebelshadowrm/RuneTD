@@ -237,7 +237,9 @@ namespace RuneTD
                 Text(R(38,445,375,33),$"{rune.family}   ·   {rune.Rarity}   ·   {rune.Slot}",18,GradeColor(rune),true,-1);
                 Text(R(38,481,375,29),RuneText(rune),18,Ice,false,-1);
                 bool remove=pinned!=null && pinned.id==rune.towerId;
-                Text(R(38,512,375,29),"Owner    "+Owner(rune.towerId),18,Muted,false,-1);
+                int fire=rune.Bonus(Stat.FireWard);
+                string defense=fire>0 ? $"    ·    +{fire}% fire resistance" : "";
+                Text(R(38,512,375,29),Owner(rune.towerId)+defense,17,fire>0 ? Mint : Muted,false,-1);
                 Text(R(38,547,375,36),pinned==null ? "Select a placed tower to socket this rune." :
                     $"On {Label(pinned)}    •    {SocketName(pinned,rune.Slot)}",17,Gold,false,-1);
                 Button(R(34,598,292,65),!edit ? "Locked during combat" : remove ? "Unsocket" : "Preview socket",
@@ -282,21 +284,27 @@ namespace RuneTD
             Text(R(460,279,680,55),transfer.Rune.family+"   ·   "+transfer.Rune.Slot,31,Cream,true);
             Text(R(460,348,680,52),$"{Owner(transfer.From)}   →   {Owner(transfer.To)}",24,Ice);
             var target=run.Pack.FindTower(transfer.To);
+            int fire=transfer.Rune.Bonus(Stat.FireWard);
+            string defense=fire>0 ? $"Removes +{fire}% fire resistance from {Owner(transfer.From)}" : "";
             if (target!=null)
             {
                 bool type=transfer.Rune.Slot==Socket.Type;
                 var after=run.Project(target,run.Chosen(target),transfer.Rune);
-                Text(R(460,401,680,39),transfer.Rune.Slot==Socket.Modification ?
-                    ShotLine(run.Stats(target))+"    →    "+ShotLine(after) :
+                var before=run.Stats(target);
+                if (fire>0 || before.FireRes!=after.FireRes)
+                    defense=$"Fire resistance    {Defenses.Effective(before.FireRes)}%   →   {Defenses.Effective(after.FireRes)}%";
+                Text(R(460,400,680,37),transfer.Rune.Slot==Socket.Modification ?
+                    ShotLine(before)+"    →    "+ShotLine(after) :
                     transfer.Rune.Rule.Attack==Operation.FasterShots ?
-                    $"Shot interval   {run.Stats(target).Interval/10f:0.0} s   →   {after.Interval/10f:0.0} s" :
+                    $"Shot interval   {before.Interval/10f:0.0} s   →   {after.Interval/10f:0.0} s" :
                     !type && builder==Builder.Hag ? "Fateweave ticks twice as fast." :
                     !type && after.Burn==0 && after.Effect!=Operation.Burn && after.Effect!=Operation.FlameAura ? "Inactive until this tower gains a periodic effect." :
                     type ? (target.family==TowerBase.Chime ? "Chime    ·    " : target.family==TowerBase.Vanguard ? "Guard hit    ·    " : "")+
                         FocusEffect(after)+"    /    "+ShotLine(after) :
-                    $"Tick rate   {10f/run.Stats(target).Period:0.##}×   →   {10f/after.Period:0.##}×",17,Gold);
+                    $"Tick rate   {10f/before.Period:0.##}×   →   {10f/after.Period:0.##}×",17,Gold);
             }
-            Text(R(460,450,680,54),transfer.Displaced!=null ? $"{transfer.Displaced.family} will return to inventory."
+            if (defense.Length>0) Text(R(460,438,680,36),defense,20,Mint,true);
+            Text(R(460,defense.Length>0 ? 475 : 450,680,49),transfer.Displaced!=null ? $"{transfer.Displaced.family} will return to inventory."
                 : run.Drill ? "Practice gear stays here." : "This change stays with your gear between runs.",21,Muted);
             Button(R(510,534,280,65),"Cancel",Back);
             Button(R(800,534,290,65),"Confirm",()=>{
