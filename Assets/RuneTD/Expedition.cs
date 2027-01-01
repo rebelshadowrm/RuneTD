@@ -29,7 +29,7 @@ namespace RuneTD
     [Serializable]
     public sealed class Roster
     {
-        public const int Version=3;
+        public const int Version=4;
         public int version=Version;
         public Mastery mara=new Mastery(), oren=new Mastery(), warden=new Mastery(),
             fletch=new Mastery(), hag=new Mastery(), cantor=new Mastery();

@@ -6,7 +6,7 @@ namespace RuneTD
     public readonly struct Weapon
     {
         public readonly int Hit, Interval, Radius, Splash, Burn, Bounces, Chains, Period;
-        public Weapon(TowerItem item, RuneItem type, int level, bool survey, bool cadence=false, Mastery skills=null, bool haste=false)
+        public Weapon(TowerItem item, RuneItem type, int level, bool survey, bool cadence=false, Mastery skills=null, bool haste=false, int talents=0)
         {
             bool cannon = item.family == TowerBase.Cannon;
             Hit = (cannon ? 7 : 4) + level - 1;
@@ -28,6 +28,17 @@ namespace RuneTD
                 Interval-=skills.Bonus(Gift.Draw);
                 if (Burn>0) Burn+=skills.Bonus(Gift.Kindle);
                 if (skills.Has(Gift.Rhythm)) Period=cadence ? 3 : 6;
+            }
+            if (talents!=0)
+            {
+                var tree=item.tree;
+                Hit+=2*tree.Value(talents,Knack.Punch)+5*tree.Value(talents,Knack.Volley);
+                Interval=Math.Max(2,Interval-tree.Value(talents,Knack.Spring)-2*tree.Value(talents,Knack.Overdrive));
+                Radius+=25*tree.Value(talents,Knack.Sights);
+                Splash+=70*tree.Value(talents,Knack.Shell);
+                Burn+=tree.Value(talents,Knack.Flint)+3*tree.Value(talents,Knack.Furnace);
+                Bounces+=tree.Value(talents,Knack.Skip);
+                Chains+=tree.Value(talents,Knack.Spark);
             }
         }
     }
@@ -119,11 +130,17 @@ namespace RuneTD
 
         public Defender Record(string id) => id != null && records.TryGetValue(id, out var d) ? d : null;
         public int XP(string id) => Line.XP(id) + (Record(id)?.WaveCredit(Mastery.Insight) ?? 0);
-        public Weapon Stats(TowerItem item, bool raw = false) =>
-            new Weapon(item, raw ? null : Pack.Equipped(item.id, Socket.Type),
-                       raw ? 1 : Level(item), !raw && Builder==Builder.Oren,
-                       !raw && Pack.Equipped(item.id,Socket.Augment)?.family==RuneBase.Cadence,raw ? null : Mastery,
-                       !raw && Pack.Equipped(item.id,Socket.Augment)?.family==RuneBase.Haste);
+        public Weapon Stats(TowerItem item,bool raw=false) => raw
+            ? new Weapon(item,null,1,false)
+            : Project(item,Chosen(item));
+
+        public Weapon Project(TowerItem item,int mask,RuneItem incoming=null)
+        {
+            var type=incoming?.Slot==Socket.Type ? incoming : Pack.Equipped(item.id,Socket.Type);
+            var aug=incoming?.Slot==Socket.Augment ? incoming : Pack.Equipped(item.id,Socket.Augment);
+            return new Weapon(item,type,Level(item),Builder==Builder.Oren,aug?.family==RuneBase.Cadence,
+                Mastery,aug?.family==RuneBase.Haste,mask);
+        }
 
         public string CheckPlacement(TowerItem item, Point p, out Surface surface)
         {
@@ -152,7 +169,7 @@ namespace RuneTD
             }
             var unit=Record(item.id) ?? new Defender(item);
             records[item.id]=unit;
-            unit.ExtraHP=(Builder==Builder.Warden ? 10 : 0)+Mastery.Bonus(Gift.Hearth,6)+(unit.Tank ? Mastery.Bonus(Gift.Bastion,10) : 0);
+            unit.ExtraHP=ExtraHealth(item,Chosen(item));
             unit.Restore();
             unit.Position=p;
             unit.Surface=surface;

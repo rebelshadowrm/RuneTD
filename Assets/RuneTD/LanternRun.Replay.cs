@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -129,8 +130,19 @@ namespace RuneTD
             Tap(1000,666); yield return null;
             var arrow=pinned;
             int xp=run.XP(arrow.id);
+            Tap(1430,390); yield return null;
+            Check(treeItem==arrow && run.Unspent(arrow)==1,"First tower point");
+            Capture("tree");
+            Tap(390,320); yield return null;
+            Tap(1210,645); yield return null;
+            Check(run.Chosen(arrow)==1 && run.Unspent(arrow)==0,"Tower talent spent");
+            Tap(1240,765); yield return null;
             Tap(1500,390); yield return null;
             Check(run.Count==0 && pinned==null && candidate==arrow,"Recall");
+            Tap(332,630); yield return null;
+            Check(treeItem==arrow && run.Chosen(arrow)==1 && run.Blocked(arrow,1)!=null,"Reserve tree");
+            Capture("reserveTree");
+            Back(); yield return null;
             Tap(220,632); yield return null;
             Tap(560,245); yield return null;
             Check(run.At(0).Surface==Surface.Floor && run.XP(arrow.id)==xp && xp>0,"Floor");
@@ -276,6 +288,9 @@ namespace RuneTD
             Check(page==Page.Contracts && roster.oren.Has(Gift.Volley),"Return from rescued profile");
             Capture("contracts");
             Tap(1080,682); yield return null;
+            var persisted=run.Pack.FindTower(arrow.id);
+            Check(run.Chosen(persisted)==0 && persisted.tree.wild==arrow.tree.wild &&
+                persisted.tree.nodes.SequenceEqual(arrow.tree.nodes) && persisted.tree.links.SequenceEqual(arrow.tree.links),"Map reset");
             Check(run.Mission==Contract.Hoist && run.Count==0 && run.Level(run.Pack.FindTower(arrow.id))==1 &&
                 run.Pack.Equipped(arrow.id,Socket.Type)?.id==burst.id,"Fresh map and saved gear");
             var bases=new[]{TowerBase.Arrow,TowerBase.Cannon,TowerBase.Bounce,TowerBase.Vanguard};
@@ -413,6 +428,17 @@ namespace RuneTD
             roster=LoadRoster();
             Check(roster.IsValid() && roster.mara.force==1 && roster.oren.xp==10 &&
                 roster.hag.pack.towers.Count==0 && roster.cantor.Points==0,"Upgrade two-builder roster");
+            var oldTower=roster.oren.pack.Add(TowerBase.Cannon);
+            var oldRune=roster.oren.pack.Add(RuneBase.Ignite);
+            Check(roster.oren.pack.Preview(oldRune.id,oldTower.id).Confirm(),"Legacy socket");
+            string legacyTower=JsonUtility.ToJson(oldTower.tree);
+            string v3=JsonUtility.ToJson(roster).Replace("\"version\":"+Roster.Version,"\"version\":3")
+                .Replace(",\"tree\":"+legacyTower,"");
+            File.WriteAllText(profile,v3);
+            roster=LoadRoster();
+            Check(!v3.Contains("\"tree\":") && roster.IsValid() &&
+                roster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id &&
+                JsonUtility.ToJson(roster.oren.pack.FindTower(oldTower.id).tree)==legacyTower,"Upgrade v3 gear");
             const string future = "{\"version\":999}";
             File.WriteAllText(profile,future);
             roster = LoadRoster();
