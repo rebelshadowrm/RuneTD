@@ -80,6 +80,7 @@ namespace RuneTD
         IEnumerator Sequence()
         {
             yield return null;
+            Check(speaker.mute,"Game audio must start muted");
             Capture("title");
             Tap(710,844); yield return null;
             Tap(1300,660); yield return null;
@@ -175,6 +176,7 @@ namespace RuneTD
                 if(wave==4) { Tap(1000,666); yield return null; }
             }
             Check(run.Finished && run.Mastery.xp==0,"No early builder XP");
+            Check(speaker.mute,"Game audio must remain muted through combat");
             Capture("victory");
             Tap(1000,666); yield return null;
             string before=File.ReadAllText(profile);
