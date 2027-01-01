@@ -72,12 +72,20 @@ namespace RuneTD
         public bool rescued;
         public int passives;
         public bool AwaitingPell => clears>0 && !rescued;
-        public bool ClaimRescue()
+        public bool ClaimRescue(System.Func<bool> persist=null)
         {
             if (!AwaitingPell) return false;
+            // The first recovered crystal is part of the one-time rescue reward.
+            stock[(int)SupplyKind.Ink]++;
+            stock[(int)SupplyKind.Pin]++;
             rescued=true;
             xp+=50;
-            return true;
+            if (persist==null || persist()) return true;
+            xp-=50;
+            rescued=false;
+            stock[(int)SupplyKind.Ink]--;
+            stock[(int)SupplyKind.Pin]--;
+            return false;
         }
         public int Spent
         {

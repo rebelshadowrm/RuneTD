@@ -368,7 +368,7 @@ namespace RuneTD
                     break;
                 case Page.Ending: FinishStory(); break;
                 case Page.Homecoming:
-                    if (++line>1) CloseRescue();
+                    if (line==3) CloseRescue(); else line++;
                     break;
                 case Page.Story:
                     if (sceneTime<WalkEnd) sceneTime=WalkEnd;
