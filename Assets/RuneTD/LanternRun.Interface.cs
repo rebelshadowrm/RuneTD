@@ -34,6 +34,7 @@ namespace RuneTD
         bool ClickAt(Vector2 position)
         {
             pointer = position;
+            if (held.HasValue) { ApplyCurrency(position); return true; }
             for (int i = actions.Count - 1; i >= 0; i--)
                 if (actions[i].Area.Contains(position))
                 {
@@ -148,6 +149,9 @@ namespace RuneTD
             var old = GUI.matrix;
             Fill(R(0,0,Screen.width,Screen.height),Color.black);
             GUI.matrix = Matrix4x4.TRS(Offset,Quaternion.identity,Vector3.one*Scale);
+            rightActions.Clear();
+            craftTargets.Clear();
+            currencyHint=null;
             hovered=null;
             modal = meterOpen || reviewing || inspecting || swapping || treeItem!=null || paused || talents || transfer != null || (page == Page.Field && run.Phase == Phase.Report);
             if (page == Page.Field) Field();
@@ -167,6 +171,7 @@ namespace RuneTD
                 else Report();
             }
             if (hovered!=null) ItemTip();
+            CurrencyCursor();
             if (!saved) Text(R(0,0,1600,26),"Profile unavailable  •  progress may be temporary",18,Red);
             GUI.matrix = old;
         }
@@ -213,6 +218,7 @@ namespace RuneTD
                 Button(R(412,809,343,66),points > 0 ? $"Talents  (+{points})" : "Talents",OpenTraining);
                 Button(R(776,809,395,66),StoryLabel(roster.For(builder)),Primary,true,24);
             }
+            else if (page==Page.Town) Town();
             else if (page==Page.Contracts) Contracts();
             else if (page==Page.Surveys) SurveyBoard();
             else if (page==Page.Homecoming) Homecoming();

@@ -7,8 +7,10 @@ namespace RuneTD
         int chapter;
         void Contracts()
         {
-            Text(R(0,52,1600,92),"Pell’s contracts",53,Cream,true);
             var m=roster.For(builder);
+            Button(R(55,65,328,66),m.ticket.Active ? "Stash locked on expedition" : m.crystals>0 ? $"Town   ·   {m.crystals} glowstone   [ I ]" : "Town stash    [ I ]",
+                m.ticket.Active ? null : Visit,true,19);
+            Text(R(0,52,1600,92),"Pell’s contracts",53,Cream,true);
             Text(R(0,147,1600,45),$"{builder}   ·   Level {m.Level}    ·    {m.xp%50}/50 XP    ·    {m.pack.towers.Count} towers in inventory",22,Gold);
             if (chapter==0)
             {

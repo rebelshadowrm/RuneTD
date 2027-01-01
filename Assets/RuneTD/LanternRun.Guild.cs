@@ -96,7 +96,7 @@ namespace RuneTD
         void Homecoming()
         {
             PrepareCompany();
-            GUI.DrawTexture(Full,mine,ScaleMode.ScaleAndCrop);
+            GUI.DrawTexture(Full,line>=2 ? tavern : mine,ScaleMode.ScaleAndCrop);
             int volunteer=System.Array.IndexOf(Guild.Order,builder);
             Actor(6,new Vector2(1086,449),1,151,true);
             Actor(volunteer,new Vector2(509,449),1,151,false);
@@ -107,8 +107,8 @@ namespace RuneTD
             string words=line==0 ?
                 "This survey stamp was on the King's shell. Fresh cuts, too.\nSomeone laid a trail of glowstone all the way to the hoist." :
                 line==1 ? Guild.Replies[(int)builder] :
-                line==2 ? "See that seed? The stone grew around it long before\nwe dug this shaft. Whole, it powers a tower. Give the\nseam a tap and let’s see what else is inside." :
-                "Seedstone makes a plain tower or rune magic. Twinshard\nadds a second affix. Crownstone makes it rare. Try the\nForge when you prepare for the next wave.";
+                line==2 ? "Back in town, we can crack this stone safely. See the\nseed inside? Whole, the stone powers a tower. Give\nthe seam a tap to free what grew inside." :
+                "At the contract board, press I for your town stash.\nRight-click Seedstone, then click a glowing item to make\nit magic. Twinshard adds a second modifier.";
             Text(R(371,642,799,111),words,24,Cream,false,-1);
             Text(R(371,772,811,48),line==3 ? "+1 Seedstone     +1 Twinshard     +1 builder level     +1 passive point" :
                 "Rescue reward    /    Glowstone and one builder level",21,Ice,false,-1,true);

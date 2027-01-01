@@ -13,9 +13,13 @@ namespace RuneTD
         public readonly List<Find> Guarantees=new List<Find>();
         readonly int seed;
         readonly Contract mission;
+        readonly Mastery owner;
+        bool AlreadyOwn(Inventory bag,Predicate<Inventory> has) => has(bag) ||
+            owner!=null && (has(owner.general) || has(owner.sorted));
 
-        public Loot(string id,int expedition=0,Contract contract=Contract.Rescue)
+        public Loot(string id,int expedition=0,Contract contract=Contract.Rescue,Mastery owner=null)
         {
+            this.owner=owner;
             mission=contract;
             seed=(int)contract*19861 ^ Convert.ToInt32(id.Substring(0,7),16) ^ expedition;
         }
@@ -60,8 +64,8 @@ namespace RuneTD
         void Ensure(Inventory pack,Find item)
         {
             if (Pending.Contains(item)) return;
-            if (Tower(item) ? pack.towers.Exists(t=>t.family==Base(item) && (item!=Find.Arrow || t.itemLevel>=3)) :
-                pack.runes.Exists(r=>r.family==Rune(item))) return;
+            if (AlreadyOwn(pack,b=>Tower(item) ? b.towers.Exists(t=>t.family==Base(item) && (item!=Find.Arrow || t.itemLevel>=3)) :
+                b.runes.Exists(r=>r.family==Rune(item)))) return;
             Pending.Add(item);
             Guarantees.Add(item);
         }
@@ -82,7 +86,7 @@ namespace RuneTD
             }
             else Tutorial(pack,wave);
             bool rare=mission==Contract.Foundry && wave==3 &&
-                !pack.towers.Exists(t=>t.family==TowerBase.Arrow && t.itemLevel>=4 && t.Rarity==Quality.Rare);
+                !AlreadyOwn(pack,bag=>bag.towers.Exists(t=>t.family==TowerBase.Arrow && t.itemLevel>=4 && t.Rarity==Quality.Rare));
             if (rare && !Pending.Contains(Find.Arrow))
             {
                 Pending.Add(Find.Arrow);
@@ -105,7 +109,7 @@ namespace RuneTD
             string result=string.Join("   ·   ",Pending);
             foreach(var b in TowerCatalog.All)
             {
-                if (b.wave==0 || b.Mission!=mission || wave!=b.wave || pack.towers.Exists(t=>t.Name==b.key)) continue;
+                if (b.wave==0 || b.Mission!=mission || wave!=b.wave || AlreadyOwn(pack,bag=>bag.towers.Exists(t=>t.Name==b.key))) continue;
                 var bonus=pack.AddBase(b.key,1+(int)mission);
                 Forge.RollDrop(bonus);
                 result=b.key+(result.Length==0 ? "" : "   ·   "+result);

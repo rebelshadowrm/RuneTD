@@ -460,6 +460,31 @@ namespace RuneTD
             Tap(990,838); yield return null;
             Check(page==Page.Contracts && roster.oren.Has(Gift.Volley),"Return from rescued profile");
             Capture("contracts");
+            Tap(160,94); yield return null;
+            Check(page==Page.Town && run.InTown,"Enter town");
+            Tap(955,216); yield return null;
+            Check(LoadRoster().oren.vault[0]==1 && run.Mastery.stock[0]==0,"Store currency");
+            Tap(950,399); yield return null;
+            Check(centerpiece.id==arrow.id,"Place in crafting slot");
+            RightAt(new Vector2(132,310)); yield return null;
+            Check(held==SupplyKind.Ink && fromVault && craftTargets.Count>0,"Target from stash");
+            pointer=new Vector2(468,514); yield return null;
+            Check(SupplyCount==2,"Early currency gate");
+            Capture("town");
+            Back(); yield return null;
+            Tap(135,312); yield return null;
+            Check(run.Mastery.stock[0]==1 && LoadRoster().oren.vault[0]==0,"Withdraw currency");
+            Tap(265,149); yield return null;
+            var loose=Loose(run.Pack).ToList();
+            int free=loose.FindIndex(i=>i is RuneItem);
+            Check(free>=0 && free<18,"Loose rune");
+            Tap(946+105*(free%6),390+109*(free/6)); yield return null;
+            Check(LoadRoster().oren.sorted.runes.Single().id==loose[free].id,"Rune stored");
+            Tap(200,711); yield return null;
+            Capture("runeStash");
+            Tap(110,300); yield return null;
+            Check(LoadRoster().oren.sorted.runes.Count==0,"Withdraw rune");
+            Tap(1420,823); yield return null;
             Tap(800,682); yield return null;
             var persisted=run.Pack.FindTower(arrow.id);
             Check(run.Chosen(persisted)==0 && persisted.tree.wild==arrow.tree.wild &&
@@ -532,6 +557,21 @@ namespace RuneTD
             Check(page==Page.Builders && roster.oren.Progress(Contract.Hoist).runs==1 &&
                 roster.oren.Level==3 && roster.oren.Points==1 && roster.oren.Has(Gift.Volley),"Hoist persisted");
             Tap(990,838); yield return null;
+            Tap(160,94); yield return null;
+            Check(run.Mastery.crystals==1,"Contract yields glowstone");
+            Tap(222,823); yield return null;
+            Check(LoadRoster().oren.crystals==0 && run.Mastery.stock[0]==2,"Crack in town");
+            var looseRune=Loose(run.Pack).ToList().FindIndex(i=>i is RuneItem);
+            Tap(946+105*(looseRune%6),390+109*(looseRune/6)); yield return null;
+            var recipient=centerpiece as RuneItem;
+            Check(recipient!=null,"Select rune for crafting");
+            for(int i=0;i<2;i++)
+            {
+                Check(RightAt(new Vector2(954+i*127,218)),"Arm carried currency"); yield return null;
+                Tap(372,522); yield return null;
+                Check(LoadRoster().oren.pack.runes.Single(r=>r.id==recipient.id).rolls.Length==i+1,"Craft at center");
+            }
+            Tap(1420,823); yield return null;
             Tap(1300,682); yield return null;
             Check(run.Mission==Contract.Sluice && run.Count==0,"Sluice entry");
             var team=new[]{TowerBase.Arrow,TowerBase.Cannon,TowerBase.Bounce,TowerBase.Vanguard,TowerBase.Chime};
@@ -642,32 +682,31 @@ namespace RuneTD
                     Tap(120,807); yield return null;
                     Tap(1400,740); yield return null;
                     Tap(120,162); yield return null;
-                    Tap(365,628); yield return null;
-                    Check(inspecting && candidate==original && run.Mastery.Workshop,"Forge unlocked");
+                    Check(SupplyCount==5 && candidate==original && run.Mastery.Workshop,"Currency unlocked");
+                    Check(RightAt(new Vector2(590,120)),"Select Twinshard"); yield return null;
+                    Tap(110,208); yield return null;
+                    Check(original.rolls.Length==0 && held==SupplyKind.Pin && run.Mastery.stock[1]==2,"Reject wrong rarity");
+                    Back(); yield return null;
+                    Check(!held.HasValue && packOpen,"Canceled currency");
                     Capture("bench");
-                    Tap(241,741); yield return null;
-                    Check(order!=null && order.Result.rolls.Length==1,"Preview magic");
-                    string proposed=JsonUtility.ToJson(order.Result);
-                    Tap(1020,764); yield return null;
-                    Check(original.rolls.Length==0 && run.Mastery.stock[0]==2 && order==null,"Canceled craft");
                     for(int stage=0;stage<4;stage++)
                     {
-                        Tap(241+211*stage,741); yield return null;
-                        Check(order!=null && (stage!=0 || proposed==JsonUtility.ToJson(order.Result)),"Stable roll");
+                        Check(RightAt(new Vector2(500+93*stage,120)),"Select currency"); yield return null;
                         if (stage==2) Capture("seal");
-                        Tap(1270,751); yield return null;
+                        Tap(110,208); yield return null;
                         var banked=LoadRoster().oren;
-                        Check(banked.stock[stage]==(stage<2 ? 1 : 0) && banked.pack.FindTower(original.id).rolls.Length==stage+1 &&
+                        Check(!held.HasValue && banked.stock[stage]==(stage<2 ? 1 : 0) &&
+                            banked.pack.FindTower(original.id).rolls.Length==stage+1 &&
                             banked.pack.Equipped(original.id,Socket.Type).id==burst.id,"Banked craft "+stage);
                     }
-                    Tap(1085,741); yield return null;
+                    RightAt(new Vector2(866,120)); yield return null;
                     Capture("repair");
-                    Tap(1270,751); yield return null;
+                    Tap(110,208); yield return null;
                     Check(original.rolls.Length==3 && run.Mastery.stock[3]==1 && run.Mastery.stock[4]==0,"Repair refund");
-                    Tap(874,741); yield return null;
-                    Tap(1270,751); yield return null;
+                    RightAt(new Vector2(777,120)); yield return null;
+                    Tap(110,208); yield return null;
                     Check(original.rolls.Length==4 && JsonUtility.ToJson(original.tree)==originalTree,"Refit");
-                    Tap(1330,749); yield return null;
+                    Tap(1400,740); yield return null;
                 }
                 if (wave==3)
                 {
@@ -974,7 +1013,7 @@ namespace RuneTD
             roster=LoadRoster();
             Check(!v5.Contains("\"stock\":") && roster.IsValid() && roster.oren.stock.All(n=>n==0) &&
                 roster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,"Upgrade v5 workshop");
-            foreach (int previous in new[]{6,7,8,9,10,11})
+            foreach (int previous in new[]{6,7,8,9,10,11,12})
             {
                 string prior=JsonUtility.ToJson(roster).Replace("\"version\":"+Roster.Version,"\"version\":"+previous)
                     .Replace(",\"discipline\":0","").Replace(",\"returnedCargo\":false","");

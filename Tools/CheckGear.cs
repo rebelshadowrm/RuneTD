@@ -11,8 +11,46 @@ static class CheckGear
 
     static Affix Roll(Stat stat,int tier,int value) => new Affix {stat=stat,tier=tier,value=value};
 
+    static void Storage()
+    {
+        var roster=new Roster();
+        var m=roster.mara;
+        var a=m.pack.Add(TowerBase.Arrow);
+        Check(MineDefense.VisitTown(Builder.Mara,m)==null,"locked before rescue");
+        m.clears=1;
+        m.ClaimRescue();
+        var town=MineDefense.VisitTown(Builder.Mara,m);
+        var cannon=m.pack.Add(TowerBase.Cannon);
+        var fire=m.pack.Add(RuneBase.Fireburst);
+        Check(m.pack.Preview(fire.id,a.id).Confirm(),"equip before storage");
+        Check(m.Store(a,true,()=>false)!=null && m.pack.towers[0]==a && m.general.towers.Count==0 &&
+            m.pack.Equipped(a.id,Socket.Type)==fire,"failed deposit preserves order");
+        Check(m.Store(a,true,roster.IsValid)==null && m.general.Equipped(a.id,Socket.Type)==fire &&
+            m.pack.FindTower(a.id)==null && m.Store(cannon,false,roster.IsValid)!=null,"socket bundle and last defense");
+        town.Drops.Bank(m.pack,2);
+        Check(m.pack.runes.Count==0,"stored guarantee counts as owned");
+        Check(m.Store(fire,false,roster.IsValid)!=null && m.Store(a,false,roster.IsValid)==null &&
+            m.pack.Equipped(a.id,Socket.Type)==fire,"withdraw intact");
+        m.sorted.towers.Add(a);
+        Check(!roster.IsValid(),"duplicate ID rejected across tabs");
+        m.sorted.towers.Clear();
+        Check(!m.MoveStack(SupplyKind.Ink,true,()=>false) && m.stock[0]==1 && m.vault[0]==0,"stack rollback");
+        Check(m.MoveStack(SupplyKind.Ink,true,roster.IsValid) && m.stock[0]==0,"deposit stack");
+        var field=new MineDefense(Builder.Mara,m);
+        Check(field.PreviewCraft(a,SupplyKind.Ink,true)==null && field.PreviewCraft(a,SupplyKind.Ink)==null,
+            "no stash access on a map");
+        var order=town.PreviewCraft(a,SupplyKind.Ink,true);
+        Check(!order.Confirm(()=>false) && m.vault[0]==1 && a.rolls.Length==0,"stored cost rollback");
+        Check(town.PreviewCraft(a,SupplyKind.Ink,true).Confirm(roster.IsValid) && a.rolls.Length==1 &&
+            m.vault[0]==0 && m.stock[0]==0,"stored currency applied once");
+        m.crystals=1;
+        Check(!m.Crack(()=>false) && m.crystals==1 && m.stock[0]==0,"crack rollback");
+        Check(m.Crack(roster.IsValid) && !m.Crack(roster.IsValid) && m.stock[0]==1 && m.stock[1]==2,"one crack");
+    }
+
     public static void Run()
     {
+        Storage();
         int impact=0,speed=0,longbows=0,repeaters=0,rare=0,high=0;
         for (int i=0;i<1800;i++)
         {
