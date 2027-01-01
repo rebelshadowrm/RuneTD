@@ -238,7 +238,7 @@ namespace RuneTD
                     "Check your tower trees for unspent points. Swapping keeps XP and runes on each item.";
             if (run.Mission==Contract.Foundry && run.Phase==Phase.Plan)
                 hint=run.Wave==1 ? "Enemies enter from the east. Guard the smith to earn crafting supplies." :
-                    run.Wave==2 ? "Choose a tower or rune in Inventory. Open Forge and preview a new affix before spending Seedstone." :
+                    run.Wave==2 ? "Open Inventory. Right-click Seedstone, then click a glowing common tower or rune." :
                     run.Wave==4 ? "Filter for Rare in Inventory. Compare your new Arrow with your own work." :
                     run.BossWave ? $"{run.BossName} approaches from the east. Defend the smith." :
                     "Use Grit on a four-affix rare to recover a Starshard. Your gear keeps its tree and sockets.";
@@ -444,7 +444,7 @@ namespace RuneTD
                 Text(R(392,83,496,46),$"Wave {clearedWave} clear    ·    {clearTicks/10f:0.0} s",25,Fade(Gold,a),true);
                 if (loot) Text(R(394,126,492,31),lootNotice,17,Fade(Cream,a),false,0,true);
             }
-            if (packOpen) PackPanel();
+            if (packOpen) { PackPanel(); FieldCurrency(); }
         }
 
         void Telegraph(Crawler e,Defender target,bool hateful)

@@ -91,6 +91,11 @@ namespace RuneTD
                 string supply=Mastery.Supply(Wave);
                 Reward=Reward.Length>0 ? supply+"   ·   "+Reward : supply;
             }
+            if (Wave==LastWave && (Returning || Mastery.rescued))
+            {
+                Mastery.crystals++;
+                Reward="Raw glowstone   ·   "+Reward;
+            }
             if (Returning)
             {
                 if (record==null)

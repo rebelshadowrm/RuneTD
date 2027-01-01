@@ -160,7 +160,8 @@ namespace RuneTD
             RefreshList();
             int count=visible.Count;
             if (count>0 && candidate==null && rune==null) ChooseGear(visible[0]);
-            int pages=(count+PageSize-1)/PageSize;
+            int pages=Math.Max(1,(count+PageSize-1)/PageSize);
+            packPage=Mathf.Clamp(packPage,0,pages-1);
             var panel=R(14,81,425,606);
             Hot(panel,()=>{});
             Frame(panel,Copper,Ink);
@@ -197,6 +198,7 @@ namespace RuneTD
                 bool active=tower ? rune==null && candidate==t : rune==jewel;
                 bool over=Hot(r,()=>ChooseGear(entry));
                 Frame(r,active ? Gold : over ? Cream : Panel,active ? RGB(0x353441) : Panel);
+                CraftTarget(r,entry);
                 if (tower) Art(t,r.center+Vector2.left*160,44);
                 else Cell(gear,3,R(44,y+2,42,42));
                 Text(R(93,y,185,46),tower ? Label(t) : jewel.family.ToString(),18,GradeColor(entry),false,-1,true);
@@ -204,7 +206,7 @@ namespace RuneTD
                      Owner(jewel.towerId),17,tower && Slot(t)>0 ? Ice : Muted,false,1);
             }
             Flourish(226,431,360);
-            Button(R(329,598,89,65),run.Mastery.Workshop ? "Forge" : "Details",run.Phase==Phase.Plan && placing==null ? ()=>inspecting=true : null,false,17);
+            Button(R(329,598,89,65),"Details",run.Phase==Phase.Plan && placing==null ? ()=>inspecting=true : null,false,17);
             bool edit=run.Phase==Phase.Plan && placing==null;
             if (rune==null)
             {

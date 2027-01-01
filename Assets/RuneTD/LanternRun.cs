@@ -8,7 +8,7 @@ namespace RuneTD
 {
     public sealed partial class LanternRun : MonoBehaviour
     {
-        enum Page { Title, Arrival, Builders, Story, Field, Homecoming, Contracts, Ledger, Ending, Surveys }
+        enum Page { Title, Arrival, Builders, Story, Field, Homecoming, Contracts, Ledger, Ending, Surveys, Town }
         Page page;
         Builder builder;
         Roster roster;
@@ -179,7 +179,20 @@ namespace RuneTD
                     }
                     // Shock has a new persistent item ID. Older players must leave this save alone.
                     if (loaded.version==10) loaded.version=11;
-                    if (loaded.version==11) loaded.version=Roster.Version;
+                    if (loaded.version==11) loaded.version=12;
+                    if (loaded.version==12)
+                    {
+                        foreach (var who in Guild.Order)
+                        {
+                            var m=loaded.For(who);
+                            if (m==null) continue;
+                            m.general=new Inventory();
+                            m.sorted=new Inventory();
+                            m.vault=new int[5];
+                            m.crystals=0;
+                        }
+                        loaded.version=Roster.Version;
+                    }
                     if (!loaded.IsValid()) continue;
                     recoveredBackup = !migrate && path != source;
                     return loaded;
@@ -215,9 +228,9 @@ namespace RuneTD
             if (next==Page.Title) previewStory=false;
             sceneTime=0;
             meterOpen=segmentMenu=false;
-            order=null;
+            held=null;
+            tradeNote=null;
             showStats=false;
-            notice=null;
             if (next==Page.Contracts) chapter=roster.For(builder).CanEnter(Contract.Foundry) ? 1 : 0;
             filter=Filter.All;
             inspecting = swapping = reviewing = paused = talents = packOpen = false;
@@ -305,6 +318,7 @@ namespace RuneTD
         {
             placing = null;
             packOpen = !packOpen;
+            tradeNote=null;
             ResetFocus();
         }
 
@@ -384,6 +398,8 @@ namespace RuneTD
 
         void Back()
         {
+            if (held.HasValue) { CancelCurrency(); return; }
+            if (page==Page.Town) { Show(Page.Contracts); return; }
             if (segmentMenu) segmentMenu=false;
             else if (meterOpen) meterOpen=false;
             else if (inspecting) CloseDetails();
@@ -469,10 +485,13 @@ namespace RuneTD
                 float wheel=mouse.scroll.ReadValue().y;
                 if (packOpen && !meterOpen && !inspecting && !swapping && treeItem==null && !paused && transfer==null && wheel!=0) ScrollPack(wheel>0 ? -1 : 1);
                 if (mouse.leftButton.wasPressedThisFrame) { ClickAt(pointer); return; }
-                if (mouse.rightButton.wasPressedThisFrame) { Back(); return; }
+                if (mouse.rightButton.wasPressedThisFrame) { if (!RightAt(pointer) && page!=Page.Town) Back(); return; }
             }
             if (kb == null) return;
             if (kb.escapeKey.wasPressedThisFrame) { Back(); return; }
+            if (held.HasValue) return;
+            if (kb.iKey.wasPressedThisFrame && page==Page.Contracts) { Visit(); return; }
+            if (kb.iKey.wasPressedThisFrame && page==Page.Town) { Back(); return; }
             if (placing!=null && !paused)
             {
                 var delta=new Vector2((kb.rightArrowKey.isPressed ? 1 : 0)-(kb.leftArrowKey.isPressed ? 1 : 0),

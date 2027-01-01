@@ -30,9 +30,9 @@ namespace RuneTD
                     Cell(gear,3,R(x+225,327,178,178));
                     Text(R(x+22,508,584,47),"Remove the last affix to open a slot.",20,Cream);
                 }
-                Text(R(x+23,609,582,64),!run.Mastery.Workshop ? "The smith can improve equipment in the Foundry." :
+                Text(R(x+23,609,582,64),!run.Mastery.Workshop ? "Pell will teach you to crack glowstone." :
                     full ? "2 Grit recovers 1 Starshard and keeps the first three rolls." :
-                    "Chances apply before preview. Cancel keeps the same roll.",18,Muted);
+                    "Right-click a currency stack in your inventory.",18,Muted);
                 return;
             }
             var t=item as TowerItem;
@@ -69,61 +69,10 @@ namespace RuneTD
             }
         }
 
-        MineDefense.WorkOrder order;
-        string notice;
-
         void CloseDetails()
         {
             if (showStats) { showStats=false; return; }
-            if (order!=null) { order.Cancel(); order=null; }
-            else
-            {
-                inspecting=false;
-                if (filter==Filter.Rare)
-                {
-                    RefreshList();
-                    Gear item=rune!=null ? (Gear)rune : candidate;
-                    if (!visible.Contains(item))
-                    {
-                        filter=Filter.All;
-                        RefreshList();
-                    }
-                    packPage=visible.IndexOf(item)/PageSize;
-                }
-            }
-            notice=null;
-        }
-
-        void Spend()
-        {
-            bool applied=order.Confirm(()=>{ Save(); return saved; });
-            notice=applied ? "Saved. The item's sockets and tree are unchanged." : "Could not save. No materials spent.";
-            order=null;
-        }
-
-        void Bench(Gear selected)
-        {
-            var m=run.Mastery;
-            var step=MineDefense.NextStep(selected);
-            string[] lessons={"Plain to magic","Add magic affix","Promote to rare","Add rare affix","Repair fourth affix"};
-            for (int i=0;i<5;i++)
-            {
-                var supply=(SupplyKind)i;
-                bool available=run.CannotCraft(selected,supply)==null;
-                int x=154+i*211;
-                Button(R(x,717,207,57),$"    {supply.Name()}   {m.stock[i]}",available ? ()=>{
-                    order=run.PreviewCraft(selected,supply);
-                    notice=null;
-                } : null,available && supply==step && i<4,17);
-                Inclusion(i+1,R(x+9,730,31,31));
-                Text(R(x,776,207,32),lessons[i],16,available ? Cream : Muted);
-            }
-            Button(R(1220,717,221,57),"Back",Back);
-            string info=step==SupplyKind.Scrap ? "Repair the fourth affix for 2 Grit. Recover 1 Starshard and keep the item rare." :
-                $"Preview for free. Spend 1 {step.Name()} to add a roll. Only the fourth affix can be removed.";
-            if (m.stock[(int)step]<MineDefense.Price(step)) info="Earn more "+step.Name()+" by defending the Foundry.";
-            Text(R(132,87,1336,43),"Workbench",29,Gold,true);
-            Text(R(132,132,1336,38),notice ?? info,21,notice==null ? Cream : saved ? Mint : Red);
+            inspecting=false;
         }
 
         void DetailsDialog()
@@ -133,27 +82,11 @@ namespace RuneTD
             if (other==selected) other=null;
             Frame(R(109,77,1382,745),Copper,Ink);
             if (showStats) { StatReport(); return; }
-            if (order!=null)
-            {
-                var cost=order.Cost;
-                string description=cost==SupplyKind.Scrap ? $"Remove fourth affix   ·   Recover 1 {MineDefense.NextStep(order.Result).Name()}" :
-                    $"Add one affix   ·   {order.Result.Rarity}";
-                Text(R(140,99,1320,63),"Workbench    /    "+description,29,Gold,true);
-                GearCard(order.Item,152,"BEFORE");
-                GearCard(order.Result,819,"AFTER");
-                Text(R(154,725,676,66),$"Cost    {MineDefense.Price(cost)} {cost.Name()}    ·    You have {run.Mastery.stock[(int)cost]}",23,Cream,false,-1);
-                Button(R(835,726,280,67),"Cancel",Back);
-                Button(R(1122,726,319,67),"Spend and save",Spend,true);
-                return;
-            }
-            bool unlocked=run.Mastery.Workshop && !run.Drill;
-            if (unlocked) Bench(selected);
-            else Text(R(140,99,1320,63),"Equipment",38,Cream,true);
+            Text(R(140,99,1320,63),"Equipment",38,Cream,true);
             GearCard(selected,152,"INVENTORY");
             if (rune==null) Button(R(503,191,248,48),"Stat sources",()=>{ showStats=true; statPage=0; },true,18);
             GearCard(other,819,other==null ? "ROLL POOL" :
                 rune==null ? "ON THE FIELD" : "IN THIS SOCKET");
-            if (unlocked) return;
             Text(R(154,735,939,49),"Lower intervals fire faster. Higher tiers unlock at item levels 3 and 5.",19,Muted,false,-1);
             Button(R(1140,726,301,67),"Back",Back);
         }

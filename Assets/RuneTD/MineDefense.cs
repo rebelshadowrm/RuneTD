@@ -142,7 +142,7 @@ namespace RuneTD
             Brace = builder == Builder.Mara;
             if (Pack.towers.Count==0) Pack.Add(TowerBase.Arrow);
             cycle=Returning ? Mastery.Progress(Mission)?.runs ?? 0 : Mastery.clears;
-            Drops=new Loot(Pack.towers[0].id,cycle,Mission);
+            Drops=new Loot(Pack.towers[0].id,cycle,Mission,Mastery);
             if (Drill)
             {
                 Pack.Add(TowerBase.Vanguard);
