@@ -38,7 +38,7 @@ namespace RuneTD
             if (!route.Valid || !ExpeditionsUnlocked || !Cleared(route.Site)) return "Complete this contract first.";
             if (ticket.Active) return "Finish the current expedition first.";
             if (route.Tier>OpenTier) return "Clear the previous tier first.";
-            if (Scrap<route.Tier) return "Earn Scrap in Ash Foundry.";
+            if (Scrap<route.Tier) return "Earn Grit in Ash Foundry.";
             return null;
         }
     }
@@ -59,7 +59,7 @@ namespace RuneTD
         public bool Closed => Finished || Exhausted;
         public string Summary => Exhausted ? $"Defeat on wave {Wave}. No retries left.\nThe entry fee is spent. Your gear stays with you." :
             Cargo==0 ? "One retry left for the entire expedition.\nRetry this wave for free with your previous tower XP." :
-            Finished ? Reward : $"Tier {Route.Tier}    ·    {Route.Prize} Scrap and a rare Arrow on victory\n"+
+            Finished ? Reward : $"Tier {Route.Tier}    ·    {Route.Prize} Grit and a rare Arrow on victory\n"+
                 (RetrySpent ? "No retries left." : "One retry left for this expedition.");
 
         public static MineDefense Book(Builder who,Mastery m,Survey route,Func<bool> save)
@@ -86,7 +86,7 @@ namespace RuneTD
             Mastery.highestTier=Math.Max(Mastery.highestTier,Route.Tier);
             var item=Pack.Add(TowerBase.Arrow,Route.ItemLevel);
             Forge.RollDrop(item,3);
-            Reward=$"Tier {Route.Tier} clear    ·    +{Route.Experience} XP    ·    +{Route.Prize} Scrap    ·    Rare {item.Name}\n"+
+            Reward=$"Tier {Route.Tier} clear    ·    +{Route.Experience} XP    ·    +{Route.Prize} Grit    ·    Rare {item.Name}\n"+
                 (Route.Tier<Survey.MaxTier ? $"Tier {Route.Tier+1} available at every site." : "Highest tier cleared. Every site is open.");
         }
 
