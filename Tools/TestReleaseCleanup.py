@@ -38,6 +38,7 @@ class CleanupTest(unittest.TestCase):
             archive = self.out / (key + ".zip")
             with zipfile.ZipFile(archive, "w") as z:
                 z.writestr("RuneTD.exe", key)
+                z.writestr(cleanup.ASSEMBLY, key + "-code")
                 z.writestr("RuneTD_Data/globalgamemanagers", key)
             data[key] = {"path": archive.name, "sha256": cleanup.digest(archive)}
         (self.release / "release.json").write_text(json.dumps(data))
@@ -50,6 +51,7 @@ class CleanupTest(unittest.TestCase):
         (path / "title.png").write_bytes(b"disposable")
         (path / "player.log").write_text("ready")
         record = {"kind":"smoke", "schema":1, "result":result, "id":path.name,
+                  "gameplay":hashlib.sha256(b"package-code").hexdigest(),
                   "build_data":hashlib.sha256(b"package").hexdigest(),
                   "files":{n:cleanup.digest(path / n) for n in ("title.png","player.log")}}
         (path / "run.json").write_text(json.dumps(record))
@@ -67,6 +69,26 @@ class CleanupTest(unittest.TestCase):
         for path in (self.new, self.pinned, self.proof):
             self.assertTrue((path / "title.png").exists())
         self.preview(self.preview())
+
+    def test_incremental_player(self):
+        archive = self.out / "rollback.zip"
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("RuneTD.exe", "rollback")
+            z.writestr("RuneTD_Data/globalgamemanagers", "package")
+            z.writestr(cleanup.ASSEMBLY, "earlier-code")
+        manifest = self.release / "release.json"
+        data = json.loads(manifest.read_text())
+        data["rollback"]["sha256"] = cleanup.digest(archive)
+        manifest.write_text(json.dumps(data))
+        token = self.preview()
+        record = self.proof / "run.json"
+        row = json.loads(record.read_text())
+        for mismatch in (None, hashlib.sha256(b"earlier-code").hexdigest()):
+            row["gameplay"] = mismatch
+            record.write_text(json.dumps(row))
+            with self.assertRaisesRegex(ValueError, "Gameplay assembly"):
+                self.preview(token)
+            self.assertTrue((self.old / "title.png").exists())
 
     def test_no_remote_proof(self):
         token = self.preview()

@@ -14,6 +14,7 @@ PASS = r"PASS  [a-f0-9]{32}"
 CAPTURES = {name + ".png" for name in
             "battle1 battle2 builders craft placement rescue stats title training victory warning inventory comparison transfer spit slash fallen trace".split()}
 PAYLOAD = CAPTURES | {"builders.json", "builders.json.bak", "player.log"}
+ASSEMBLY = "RuneTD_Data/Managed/Assembly-CSharp.dll"
 SUMMARY = {"run.json", "result.txt"}
 
 
@@ -52,6 +53,7 @@ def register(run, log, width, height, player):
     files = {p.name: digest(p) for p in run.iterdir() if p.name in PAYLOAD and plain(p)}
     record = {"schema": 1, "kind": "smoke", "id": run.name, "result": result,
               "player": player.name, "build_data": digest(player / "RuneTD_Data/globalgamemanagers"),
+              "gameplay": digest(player / ASSEMBLY),
               "checkout": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),
               "size": [width, height], "files": files}
     with (run / "run.json").open("x", encoding="utf8") as handle:
@@ -107,6 +109,7 @@ def verify_release(root, rc, verify_commit):
     require(record["id"] == rc and record["verified"] is True, "RC not verified")
     require(re.fullmatch(r"[a-f0-9]{40}", record["commit"]), "Expected full commit")
     builds = {}
+    gameplay = {}
     for key in ("package", "rollback"):
         path = root / "Out"
         parts = record[key]["path"].split("/")
@@ -119,8 +122,12 @@ def verify_release(root, rc, verify_commit):
         with zipfile.ZipFile(path) as archive:
             require({"RuneTD.exe", "RuneTD_Data/globalgamemanagers"} <= set(archive.namelist())
                     and archive.testzip() is None, "Incomplete archive")
+            require(archive.namelist().count(ASSEMBLY) == 1 and
+                    archive.namelist().count("RuneTD_Data/globalgamemanagers") == 1, "Missing or duplicate build files")
+            gameplay[key] = hashlib.sha256(archive.read(ASSEMBLY)).hexdigest()
             builds[key] = hashlib.sha256(archive.read("RuneTD_Data/globalgamemanagers")).hexdigest()
-    require(builds["package"] != builds["rollback"], "No distinct rollback build")
+    require(builds["package"] != builds["rollback"] or gameplay["package"] != gameplay["rollback"],
+            "No distinct rollback build")
     cutoff = record["evidence"]
     require(re.fullmatch(STAMP, cutoff), "Invalid evidence ID")
     checks = root / "Out" / "Checks"
@@ -136,6 +143,9 @@ def verify_release(root, rc, verify_commit):
     proof = inspect(checks / cutoff, proof=True)
     row = json.loads((checks / cutoff / "run.json").read_text(encoding="utf8"))
     require(row.get("build_data") == builds["package"], "Evidence is from a different build")
+    # Only the original candidate predates recording the gameplay DLL in a replay.
+    if rc != "RC1" or "gameplay" in row or builds["package"] == builds["rollback"]:
+        require(row.get("gameplay") == gameplay["package"], "Gameplay assembly does not match evidence")
     return cutoff, [digest(manifest), proof], set(selected)
 
 
