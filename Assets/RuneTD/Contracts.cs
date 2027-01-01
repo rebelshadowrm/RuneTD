@@ -5,6 +5,34 @@ namespace RuneTD
 {
     public enum Contract { Rescue, Hoist, Sluice, Foundry, Spillway, Vault }
 
+    // Index by contract in both free and paid play. Only an explicit migration
+    // can replace native ranged slots. The host keeps its bosses and wave budget.
+    public sealed class Habitat
+    {
+        public readonly Contract Site, Guest;
+        public readonly string Ground, Ranged;
+        public readonly Element Shot;
+        public readonly int Resistance;
+
+        Habitat(Contract site,string ground,string ranged,Element shot,int resistance,Contract guest)
+        {
+            Site=site; Ground=ground; Ranged=ranged; Shot=shot; Resistance=resistance; Guest=guest;
+        }
+
+        static readonly Habitat[] pools={
+            new Habitat(Contract.Rescue,"Stag beetle","Amber beetle",Element.Physical,0,Contract.Spillway),
+            new Habitat(Contract.Hoist,"Iron rat","Quill rat",Element.Lightning,5,Contract.Foundry),
+            new Habitat(Contract.Sluice,"River newt","Frost newt",Element.Ice,10,Contract.Vault),
+            new Habitat(Contract.Foundry,"Coal skink","Kiln snail",Element.Fire,12,Contract.Sluice),
+            new Habitat(Contract.Spillway,"Jade frog","Storm heron",Element.Lightning,15,Contract.Foundry),
+            new Habitat(Contract.Vault,"Gem spider","Veil wisp",Element.Mystic,5,Contract.Spillway)
+        };
+        public static Habitat For(Contract site) => pools[(int)site];
+        public string Summary => Ground+" + "+Ranged+"   ·   "+Shot+
+            (Resistance==0 ? "" : $"   /   {Resistance}% resist");
+        public string Visitors => For(Guest).Ranged+"   ·   "+For(Guest).Shot;
+    }
+
     [Serializable]
     public sealed class ContractRecord
     {
@@ -88,7 +116,7 @@ namespace RuneTD
             }
         }
 
-        Crawler Spawn()
+        internal Crawler Spawn()
         {
             bool boss=BossWave && Spawned==Size-1;
             int hp=Drill ? 23 : boss ? 86 : Wave<=2 ? 8 : Wave==3 ? 10 : 15+2*(Wave-4);
@@ -105,7 +133,16 @@ namespace RuneTD
                 if (Mission==Contract.Vault) hp+=boss ? 62 : 13;
                 attack=boss || sapper ? Attack.Spit : Spawned%3==0 ? Attack.Slash : Attack.None;
             }
-            var enemy=new Crawler { Map=Map,Element=Mission==Contract.Foundry && attack==Attack.Spit ? Element.Fire : Element.Physical,Health=hp,MaxHealth=hp,Number=Spawned+1,Boss=boss,Reverse=Reversed,
+            var habitat=Habitat.For(Mission);
+            if (Paid && Route.Has(Risk.Migration) && !boss && Spawned%4==2)
+            {
+                habitat=Habitat.For(habitat.Guest);
+                attack=Attack.Spit;
+                sapper=true;
+            }
+            var enemy=new Crawler { Map=Map, Habitat=habitat,
+                Element=attack==Attack.Spit && !Drill ? habitat.Shot : Element.Physical,
+                Health=hp,MaxHealth=hp,Number=Spawned+1,Boss=boss,Reverse=Reversed,
                 Sapper=sapper,Attack=attack,Hateful=Drill || Wave>=8 || sapper || boss };
             Scale(enemy);
             return enemy;

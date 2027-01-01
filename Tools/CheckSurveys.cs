@@ -37,7 +37,7 @@ static class CheckSurveys
         var m=r.oren;
         m.xp=350;
         m.passives=240;
-        var offer=new Survey(Contract.Rescue,1,Risk.Reach|Risk.Fury);
+        var offer=new Survey(Contract.Rescue,1,Risk.Reach|Risk.Fury|Risk.Migration);
         bool writable=true;
         Func<bool> save=()=>writable && r.IsValid();
         var g=MineDefense.Book(Builder.Oren,m,offer,save);
@@ -63,6 +63,9 @@ static class CheckSurveys
         old.Start();
         Check(old.Phase==Phase.Plan && m.ticket.state==Outcome.Retry,"stale session");
         g=MineDefense.Resume(Builder.Oren,m,save);
+        g.Spawned=2;
+        Check(g.Route.Has(Risk.Migration) && g.Spawn().Habitat.Site==Contract.Spillway,"resume visitors");
+        g.Spawned=0;
         Check(g.RetrySpent && g.XP(t.id)==0 && g.Wave==1 && m.Scrap==1,"interrupted wave");
         g.Start();
         Check(m.ticket.state==Outcome.Defeat && MineDefense.Resume(Builder.Oren,m,save)==null,"no third try");
@@ -119,14 +122,14 @@ static class CheckSurveys
         var m=Ready().oren;
         Check(new Mastery().Refusal(offer)!=null && m.Refusal(offer)==null,"campaign gate");
         foreach(var bad in new[]{new Survey((Contract)17,1,0),new Survey(Contract.Rescue,0,0),
-            new Survey(Contract.Hoist,2,0),new Survey(Contract.Vault,4,0),new Survey(Contract.Sluice,1,(Risk)4)})
+            new Survey(Contract.Hoist,2,0),new Survey(Contract.Vault,4,0),new Survey(Contract.Sluice,1,(Risk)8)})
             Check(MineDefense.Book(Builder.Oren,m,bad,()=>true)==null && m.Scrap==2,"reject invalid order");
         Check(MineDefense.Book(Builder.Oren,m,offer,()=>false)==null && m.Scrap==2,"failed payment");
         m.stock[4]=0;
         Check(m.Refusal(offer)!=null && m.CanEnter(Contract.Foundry),"free recovery");
         foreach(Contract id in Enum.GetValues(typeof(Contract)))
         {
-            for(int bits=0;bits<4;bits++)
+            for(int bits=0;bits<8;bits++)
             {
                 var r=Ready();
                 m=r.oren;
@@ -139,6 +142,13 @@ static class CheckSurveys
                 Check(game.Paid && writes==1 && m.Scrap==3-tier && game.Mission==id,"entry");
                 Check(game.Place(m.pack.towers[0],id==Contract.Spillway ? new Point(373,351) :
                     id==Contract.Vault ? new Point(873,354) : new Point(510,222)),"place");
+                game.Spawned=2;
+                var visitor=game.Spawn();
+                var native=Habitat.For(id);
+                Check(visitor.Habitat.Site==((bits&4)!=0 ? native.Guest : id),"pool selection");
+                if ((bits&4)!=0) Check(visitor.Attack==Attack.Spit && visitor.Element==visitor.Habitat.Shot &&
+                    visitor.Resistance(visitor.Element)==visitor.Habitat.Resistance,"visitor damage");
+                game.Spawned=0;
                 game.Start();
                 game.Tick();
                 var e=game.Enemies[0];
@@ -163,7 +173,20 @@ static class CheckSurveys
                 Check(route.Prize==tier+1+route.Bonus && route.Experience==tier*25+10*route.Bonus,"price");
             }
         }
+        var model=Ready();
+        var test=new MineDefense(Builder.Oren,model.oren,false,Contract.Foundry);
+        var arrow=test.Pack.towers[0];
+        var fire=test.Pack.Add(RuneBase.Fireburst);
+        Check(test.Pack.Preview(fire.id,arrow.id).Confirm() && test.Place(arrow,new Point(510,222)),"fire shot");
+        var kiln=test.Spawn();
+        var w=test.Stats(arrow);
+        test.ImpactShot(test.At(0),kiln,w,10);
+        Check(kiln.MaxHealth-kiln.Health==Defenses.AfterResistance(w.Hit+10,12) &&
+            kiln.Resistance(Element.Lightning)==0,"native resistance");
+        Check(Defenses.AfterResistance(100,95,10,20)==45 &&
+            Defenses.AfterResistance(100,95,10,20,false)==25 &&
+            Defenses.AfterResistance(100,10,20,50)==160,"resistance order");
         CheckRecovery();
-        Console.WriteLine("24 site and risk combinations, prices, rejected orders and recovery passed");
+        Console.WriteLine("48 site and risk combinations, prices, rejected orders and recovery passed");
     }
 }

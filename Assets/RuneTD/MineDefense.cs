@@ -300,6 +300,16 @@ namespace RuneTD
         void Damage(Defender d, Crawler e, int amount, bool beam, Delivery delivery=Delivery.Hit)
         {
             if (e.Health<=0) return;
+            // Fateweave repeats a portion of already mitigated damage. A fresh
+            // burn, by contrast, rolls against the recipient's own resistance.
+            if (e.Habitat!=null && delivery!=Delivery.Fateweave && delivery!=Delivery.Passive)
+            {
+                bool dot=delivery==Delivery.Ignite || delivery==Delivery.Flame || delivery==Delivery.Burn;
+                string element=dot ? "Fire" : Pack.Equipped(d.Item.id,Socket.Type)?.Rule.Element;
+                Element type=element=="Fire" ? Element.Fire : element=="Lightning" ? Element.Lightning :
+                    element=="Ice" ? Element.Ice : element=="Mystic" ? Element.Mystic : Element.Physical;
+                amount=Defenses.AfterResistance(amount,e.Resistance(type),hit:!dot);
+            }
             amount=Amplify(d,e,amount);
             e.Health-=amount;
             d.WaveDamage+=amount;

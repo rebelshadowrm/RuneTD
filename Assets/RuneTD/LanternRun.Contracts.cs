@@ -5,7 +5,6 @@ namespace RuneTD
     public sealed partial class LanternRun
     {
         int chapter;
-        Texture2D spillwayArt,vaultArt;
         void Contracts()
         {
             Text(R(0,52,1600,92),"Pell’s contracts",53,Cream,true);
@@ -29,10 +28,10 @@ namespace RuneTD
             {
                 ContractCard(Contract.Foundry,44,"Ash Foundry","IV   ·   Forged orders",
                     "A forged seal sent the carts astray.\nDefend the smith while she casts a key.",
-                    "Workbench after wave 1   ·   Rare Arrow by 3","From the east   ·   Bosses on 5 and 10");
+                    "Supplies after wave 1   ·   Rare Arrow by 3","From the east   ·   Bosses on 5 and 10");
                 ContractCard(Contract.Spillway,556,"Jade Spillway","V   ·   The sunken ledger",
                     "The smith’s key fits the sluice gate.\nKeep the road clear as Pell dives for proof.",
-                    "Every 6 s, a surge speeds up beetles","From the west   ·   Bosses on 5 and 10");
+                    "Every 6 s, a surge speeds up enemies","From the west   ·   Bosses on 5 and 10");
                 ContractCard(Contract.Vault,1068,"Sealed Vault","VI   ·   The Collector",
                     "The ledger points to the old vault.\nStop the Collector and reclaim the cargo.",
                     "Eclipses cut ridge range by 1 m","From the east   ·   Bosses on 5 and 10");
@@ -49,23 +48,15 @@ namespace RuneTD
             bool unlocked=roster.For(builder).CanEnter(id);
             bool cleared=rescue || (record?.runs ?? 0)>0;
             Frame(R(x,244,488,514),!unlocked || cleared ? Edge : Gold,Ink);
-            if (rescue) Cell(sheet,2,R(x+15,259,124,124));
-            else if (id==Contract.Spillway || id==Contract.Vault)
-            {
-                bool jade=id==Contract.Spillway;
-                if (!spillwayArt) spillwayArt=Resources.Load<Texture2D>("Spillway");
-                if (!vaultArt) vaultArt=Resources.Load<Texture2D>("Vault");
-                var icon=R(x+23,265,111,111);
-                Frame(icon,cleared ? Edge : Copper,Panel);
-                GUI.DrawTextureWithTexCoords(In(icon,5),jade ? spillwayArt : vaultArt,
-                    jade ? R(.571f,.79f,.105f,.21f) : R(.431f,.77f,.138f,.23f));
-            }
-            else Cell(gear,id==Contract.Hoist ? 0 : 3,R(x+21,268,111,111));
+            var pool=Habitat.For(id);
+            Monster(pool,0,R(x+15,262,98,98));
+            Monster(pool,1,R(x+57,302,84,84));
             Text(R(x+148,273,320,35),chapter,19,Gold,false,-1,true);
             Text(R(x+146,309,323,55),title,31,Cream,true,-1);
             Flourish(x+244,391,412);
-            Text(R(x+10,409,468,80),story,21,Cream);
-            Text(R(x+10,503,468,35),approach,19,Muted);
+            Text(R(x+10,397,468,67),story,21,Cream);
+            Text(R(x+10,464,468,34),pool.Summary,17,Mint);
+            Text(R(x+10,501,468,35),approach,19,Muted);
             Text(R(x+10,544,468,35),lesson,19,Ice);
             string progress=(record?.paid ?? 0)>0 ? $"Restart at 1   ·   Rewards resume at {record.paid+1}" :
                 "5 builder XP per wave   ·   10 on boss waves";

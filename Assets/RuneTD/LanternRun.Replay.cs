@@ -799,7 +799,10 @@ namespace RuneTD
             Check(page==Page.Surveys && site==Contract.Vault && tier==2 &&
                 risks==(Risk.Reach|Risk.Fury) && roster.oren.Scrap==scrap,"Reject locked tier");
             Tap(952,278); yield return null;
+            Tap(971,458); yield return null;
+            Check(risks==(Risk.Reach|Risk.Fury|Risk.Migration),"Optional visitors");
             Capture("expeditions");
+            Tap(971,458); yield return null;
             Tap(220,790); yield return null;
             Check(LoadRoster().oren.Scrap==scrap && page==Page.Contracts,"Cancel expedition");
             Tap(778,826); yield return null;
