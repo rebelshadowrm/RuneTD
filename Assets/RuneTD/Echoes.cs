@@ -53,8 +53,8 @@ namespace RuneTD
             d.HP-=taken;
             if (stagger) d.Debt-=amount;
             if (d.HP==0) d.Debt=0;
-            d.LastHit=$"#{e.Number} {e.Attack}"+(secondary ? " • hateful" : "")+(stagger ? " • Fateweave" : "")+$"  −{taken}";
-            Log(e,(secondary ? "Hateful " : "")+(stagger ? "Fateweave " : "")+Name(d)+$" −{taken} HP"+(d.HP==0 ? " destroyed" : ""));
+            d.LastHit=$"#{e.Number} {e.Attack}"+(secondary ? " • hateful" : "")+(stagger ? " • delayed" : "")+$"  −{taken}";
+            Log(e,(secondary ? "Hateful " : "")+(stagger ? "Delayed " : "")+Name(d)+$" −{taken} HP"+(d.HP==0 ? " destroyed" : ""));
             if (taken>0) Impact?.Invoke(e,d,taken,secondary);
         }
 

@@ -50,10 +50,10 @@ namespace RuneTD
                 for(int i=0;i<6;i++)
                     if ((mark.mask&(1<<i))!=0 && (--points<0 || !item.tree.Connected(mark.mask,i))) return false;
                 if (mark.slot<0) continue;
-                if (!slots.Add(mark.slot) || map.Check(mark.Position,out _,reverse)!=null) return false;
+                if (!slots.Add(mark.slot) || !MineDefense.Fits(map,item,mark.Position,reverse)) return false;
                 foreach(var other in marks)
                     if (other!=null && other!=mark && other.slot>=0 &&
-                        other.Position.Distance(mark.Position)<MineMap.Footprint*2+10) return false;
+                        m.pack.FindTower(other.id)!=null && MineDefense.Overlaps(item,mark.Position,m.pack.FindTower(other.id),other.Position)) return false;
             }
             if (history!=null && (history.Count>Expedition.Capacity*(wave-1) ||
                 history.Exists(row=>row==null || !row.Valid(wave) || !ids.Contains(row.id)))) return false;

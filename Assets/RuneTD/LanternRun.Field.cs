@@ -91,6 +91,16 @@ namespace RuneTD
 
         void Art(TowerItem item, Vector2 center, float size)
         {
+            if (item.Base.counterOnly)
+            {
+                for(int i=-1;i<=1;i++)
+                {
+                    var c=center+new Vector2(i*size*.34f,size*.12f);
+                    TowerArt(Role.Vanguard,c,size*.76f,false);
+                    Beam(c+Vector2.up*size*.18f,c+Vector2.up*size*.33f,4,Gold);
+                }
+                return;
+            }
             if (item.family==TowerBase.Vanguard || item.family==TowerBase.Chime)
             {
                 TowerArt(item.family==TowerBase.Vanguard ? Role.Vanguard : Role.Chime,center,size,false);
@@ -220,6 +230,7 @@ namespace RuneTD
                     if (ghost)
                     {
                         Ring(pointer,MineMap.Footprint,tint);
+                        if (placing.Base.span>0) Beam(pointer-Vector2.right*placing.Base.span,pointer+Vector2.right*placing.Base.span,5,tint);
                         GUI.color=Fade(tint,.84f);
                         Art(placing,pointer-Vector2.up*40,121);
                         GUI.color=Color.white;
@@ -235,7 +246,8 @@ namespace RuneTD
                 var d=run.At(i);
                 if (d==null || d.Item==placing) continue;
                 Vector2 p=ScreenPoint(d.Position);
-                bool hover=placing==null && Hot(R(p.x-42,p.y-100,84,132),()=>Pin(d.Item));
+                int span=d.Item.Base.span;
+                bool hover=placing==null && Hot(R(p.x-42-span,p.y-100,84+2*span,132),()=>Pin(d.Item));
                 bool selected=d.Item==pinned;
                 Ring(p,35,selected ? Ice : hover ? Cream : Edge);
                 if (run.Eclipsed && d.Surface==Surface.Ridge)

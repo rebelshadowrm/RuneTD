@@ -180,10 +180,32 @@ namespace RuneTD
             if (Mastery.Level<item.Required) return "Requires builder level "+item.Required;
             if (error != null) return error;
             if (Count==Expedition.Capacity && Line.SlotOf(item.id)<0) return "All five slots occupied";
+            return SpaceFor(item,p,item);
+        }
+
+        internal static bool Overlaps(TowerItem a,Point p,TowerItem b,Point q)
+        {
+            float dx=Math.Max(0,Math.Abs(p.X-q.X)-a.Base.span-b.Base.span);
+            float dy=p.Y-q.Y, gap=MineMap.Footprint*2+10;
+            return dx*dx+dy*dy<gap*gap;
+        }
+
+        internal static bool Fits(Battlefield map,TowerItem item,Point p,bool reversed)
+        {
+            int span=item.Base.span;
+            if (map.Check(p,out var height,reversed)!=null) return false;
+            for(int i=-span;i<=span && span>0;i++)
+                if (map.Check(new Point(p.X+i,p.Y),out var h,reversed)!=null || h!=height) return false;
+            return true;
+        }
+
+        string SpaceFor(TowerItem item,Point p,TowerItem replacing)
+        {
+            if (!Fits(Map,item,p,Reversed)) return "Place the full wall on one level";
             for (int i=0;i<Expedition.Capacity;i++)
             {
                 var other=At(i);
-                if (other!=null && other.Item!=item && other.Position.Distance(p)<MineMap.Footprint*2+10)
+                if (other!=null && other.Item!=replacing && Overlaps(item,p,other.Item,other.Position))
                     return "Too close to another tower";
             }
             return null;
@@ -207,6 +229,7 @@ namespace RuneTD
         {
             if (Phase!=Phase.Plan || outgoing==null || reserve==null || Mastery.Level<reserve.Required ||
                 Pack.FindTower(outgoing.id)!=outgoing || Pack.FindTower(reserve.id)!=reserve ||
+                Line.SlotOf(outgoing.id)<0 || SpaceFor(reserve,Record(outgoing.id).Position,outgoing)!=null ||
                 !Line.Replace(outgoing.id,reserve.id)) return false;
             var prior=Record(outgoing.id);
             Station(reserve,prior.Position,prior.Surface);
@@ -303,6 +326,7 @@ namespace RuneTD
             if (d.TauntCooldown>0) d.TauntCooldown--;
             RunPassives(d,Trigger.Pulse,null,0);
             if (d.Cooldown>0 && --d.Cooldown>0) return;
+            if (d.Item.Base.counterOnly) return;
             var weapon=Stats(d.Item);
             var leader=Acquire(d.Position,weapon.Radius,d.Item.Base.Aim);
             if (leader==null) return;

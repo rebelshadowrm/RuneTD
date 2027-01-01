@@ -62,6 +62,8 @@ namespace RuneTD
         public string key, family, contract, targeting;
         public int level, attack, interval, range, area, health, bounces, projectileSpeed;
         public int armor, evasion, fire, lightning, ice, mystic, wave;
+        public int block, stagger, span;
+        public bool counterOnly;
         public string[] passives;
         public Modifier[] modifiers;
         public Target Aim { get; private set; }
@@ -78,6 +80,8 @@ namespace RuneTD
             if (string.IsNullOrEmpty(key) || key.Length>16 || level<1 || level>100 ||
                 attack<1 || attack>1000 || interval<2 || interval>600 || range<1 || range>2000 ||
                 area<0 || area>2000 || health<1 || health>100000 || bounces<0 || bounces>16 ||
+                block<0 || block>90 || stagger<0 || stagger>90 || span<0 || span>80 ||
+                counterOnly && (block!=0 || evasion!=0) ||
                 armor<0 || armor>1000 || evasion<0 || evasion>100 || projectileSpeed<0 || projectileSpeed>10000 ||
                 (int)Aim>(int)Target.FurthestAlong || wave<0 || wave>MineDefense.LastWave ||
                 (wave>0 && (string.IsNullOrEmpty(contract) || level>(int)Mission+1)))

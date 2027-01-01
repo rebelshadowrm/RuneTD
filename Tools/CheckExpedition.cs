@@ -146,7 +146,8 @@ static class CheckExpedition
         {
             var test=new MineDefense(builder,new Mastery { xp=350 });
             var item=test.Pack.AddBase(b.key,b.level);
-            foreach (var p in new[]{MineMap.Trail(3),new Point(360,360),new Point(360,391),new Point(360,394)})
+            foreach (var p in b.span>0 ? new[]{MineMap.Trail(3),new Point(360,360),new Point(360,404)}
+                : new[]{MineMap.Trail(3),new Point(360,360),new Point(360,391),new Point(360,394)})
             {
                 var surface=p.Y<392 ? Surface.Floor : Surface.Ridge;
                 Assert(test.Place(item,p) && test.Count==1 && test.At(0).Surface==surface,b.key+" elevation "+p.Y);

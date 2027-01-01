@@ -67,18 +67,20 @@ namespace RuneTD
             for(int i=0;i<s.damage.Length;i++)
             {
                 if (s.damage[i]==0) continue;
-                MeterLine(569,y,383,DeliveryNames[i],s.damage[i],s.Total,i==(int)Delivery.Fateweave ? RGB(0xe5afff) : Ice);
+                MeterLine(569,y,383,i==0 && meterItem.Base.counterOnly ? "Thorns" : DeliveryNames[i],s.damage[i],s.Total,i==(int)Delivery.Fateweave ? RGB(0xe5afff) : Ice);
                 y+=39;
             }
             if (s.Total==0) Text(R(569,291,384,40),"No damage in this segment",18,Muted,false,-1);
             Text(R(569,647,383,38),$"Adjusted DPS   {s.Adjusted*10f/Math.Max(1,s.ticks):0.0}",19,Mint,true,-1);
             Text(R(1007,191,377,40),$"Damage taken    {s.Taken}",22,Gold,true,-1);
             MeterLine(1007,244,380,"Immediate",s.direct,s.Taken,Red);
-            MeterLine(1007,284,380,"Fateweave  ·  delayed",s.delayed,s.Taken,RGB(0xe5afff));
-            if (builder==Builder.Hag)
+            int innate=meterItem?.Base.stagger ?? 0;
+            bool hag=builder==Builder.Hag;
+            MeterLine(1007,284,380,hag ? "Fateweave  ·  delayed" : "Stagger  ·  delayed",s.delayed,s.Taken,RGB(0xe5afff));
+            if (hag || innate>0)
             {
                 string timing=s.interval<0 ? "Variable tick interval" : s.interval>0 ? $"Ticks every {s.interval/10f:0.#} s" : "No ticks recorded";
-                Text(R(1007,330,380,61),$"{timing}   ·   {s.pending} HP pending\nHalf of incoming damage is delayed.",17,Muted,false,-1);
+                Text(R(1007,330,380,61),$"{timing}   ·   {s.pending} HP pending\n{(hag ? 50+innate/2 : innate)}% of incoming damage is delayed.",17,Muted,false,-1);
             }
             Text(R(1007,396,377,42),"Support",22,Gold,true,-1);
             int aid=s.healed+s.absorbed+s.granted;

@@ -24,7 +24,7 @@ namespace RuneTD
                 (w.Speed>0 ? $"Projectile   {w.Speed/50f:0.##} m/s" : "Instant impact"),19,Ice,false,-1);
             Text(R(182,359,552,39),$"{w.Health} HP    ·    {w.Armor} armor    ·    {w.Evasion}% evasion",20,Cream,false,-1);
             Text(R(182,403,552,39),$"Fire {w.FireRes}%    ·    Ice {w.IceRes}%    ·    Lightning {w.LightningRes}%    ·    Mystic {w.MysticRes}%",18,Muted,false,-1);
-            string aim=t.Base.Aim==Target.FurthestAlong ? "Furthest along" :
+            string aim=t.Base.counterOnly ? "Attacker" : t.Base.Aim==Target.FurthestAlong ? "Furthest along" :
                 t.Base.Aim==Target.HighestHealth ? "Highest HP" : t.Base.Aim==Target.LowestHealth ? "Lowest HP" : "Nearest";
             Text(R(182,449,552,39),$"Damage threat    {w.Threat}%    ·    Aim    {aim}",19,Cream,false,-1);
             Flourish(460,512,528);
@@ -39,6 +39,9 @@ namespace RuneTD
                 Text(R(182,y,550,37),$"{k.key}    ·    {detail}    ·    {k.radius/50f:0.##} m",18,Gold,false,-1);
                 y+=40;
             }
+            if (t.Base.counterOnly) Text(R(182,y,550,37),$"Thorns only   ·   One return hit per {w.Interval/10f:0.#} s",18,Gold,false,-1);
+            if (t.Base.block>0) Text(R(182,y,550,37),$"Block   ·   {t.Base.block}% of attacks",18,Gold,false,-1);
+            if (t.Base.stagger>0) Text(R(182,y,550,37),$"Stagger   ·   Delay {t.Base.stagger}% of incoming damage",18,Gold,false,-1);
             if (y==536) Text(R(182,y,550,37),FocusEffect(w),19,Gold,false,-1);
             Text(R(818,200,594,52),"Contributions",26,Gold,true,-1);
             const int rows=10;
