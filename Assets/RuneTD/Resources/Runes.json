@@ -1,0 +1,15 @@
+{
+  "runes": [
+    { "id":"Fireburst", "slot":"Type", "element":"Fire", "tag":"Area",
+      "attack":"Splash", "guard":"Splash", "support":"PowerAura", "radius":115, "aura":20 },
+    { "id":"Ignite", "slot":"Type", "element":"Fire", "tag":"Periodic",
+      "attack":"Burn", "guard":"Burn", "support":"FlameAura", "amount":50, "duration":20, "period":5, "radius":250, "aura":2 },
+    { "id":"Chain", "slot":"Type", "element":"Lightning", "tag":"Elemental",
+      "attack":"Arc", "guard":"Arc", "support":"TempoAura", "amount":1, "radius":180, "reach":25, "faster":1, "aura":20 },
+    { "id":"Cadence", "slot":"Augment", "tag":"Periodic", "effect":"IntervalRate", "amount":2 },
+    { "id":"Haste", "slot":"Augment", "tag":"Projectile", "effect":"FasterShots", "amount":20 },
+    { "id":"Payload", "slot":"Modification", "tag":"Projectile", "effect":"HeavyHit", "amount":100, "slower":50 },
+    { "id":"Shock", "slot":"Type", "element":"Lightning", "tag":"Elemental",
+      "attack":"Expose", "guard":"Expose", "support":"ShockAura", "amount":25, "duration":30, "aura":15 }
+  ]
+}

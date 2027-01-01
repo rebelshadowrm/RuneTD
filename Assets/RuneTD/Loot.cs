@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace RuneTD
 {
-    public enum Find { Fireburst, Cannon, Ignite, Bounce, Chain, Cadence, Vanguard, Haste, Chime, Arrow, Payload }
+    public enum Find { Fireburst, Cannon, Ignite, Bounce, Chain, Cadence, Vanguard, Haste, Chime, Arrow, Payload, Shock }
 
     // Roll per slain monster. Pending loot is never in the saved collection.
     public sealed class Loot
@@ -41,6 +41,7 @@ namespace RuneTD
             {
                 pool.Add(Find.Vanguard);
                 pool.Add(Find.Haste);
+                if (wave>=2) pool.Add(Find.Shock);
             }
             if (mission>=Contract.Sluice)
             {
@@ -54,8 +55,7 @@ namespace RuneTD
         static bool Tower(Find item) => item==Find.Chime || item==Find.Arrow || item==Find.Vanguard || item==Find.Cannon || item==Find.Bounce;
         static TowerBase Base(Find item) => item==Find.Chime ? TowerBase.Chime :
             item==Find.Arrow ? TowerBase.Arrow : item==Find.Vanguard ? TowerBase.Vanguard : item==Find.Cannon ? TowerBase.Cannon : TowerBase.Bounce;
-        static RuneBase Rune(Find item) => item==Find.Payload ? RuneBase.Payload : item==Find.Fireburst ? RuneBase.Fireburst :
-            item==Find.Chain ? RuneBase.Chain : item==Find.Ignite ? RuneBase.Ignite : item==Find.Haste ? RuneBase.Haste : RuneBase.Cadence;
+        static RuneBase Rune(Find item) => (RuneBase)Enum.Parse(typeof(RuneBase),item.ToString());
 
         void Ensure(Inventory pack,Find item)
         {
@@ -71,6 +71,7 @@ namespace RuneTD
             if (mission!=Contract.Rescue)
             {
                 Ensure(pack,Find.Vanguard);
+                if (wave>=2) Ensure(pack,Find.Shock);
                 if (wave>=3) Ensure(pack,Find.Haste);
                 if (mission==Contract.Sluice)
                 {

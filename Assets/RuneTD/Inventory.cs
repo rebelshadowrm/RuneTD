@@ -6,7 +6,7 @@ namespace RuneTD
     // Serialized values are stable. New bases get new IDs even if the UI order changes.
     public enum TowerBase { Arrow = 1, Cannon = 2, Bounce = 3, Vanguard = 4, Chime = 5 }
     public enum Socket { Type, Augment, Modification }
-    public enum RuneBase { Fireburst = 1, Ignite = 2, Chain = 3, Cadence = 4, Haste = 5, Payload = 6 }
+    public enum RuneBase { Fireburst = 1, Ignite = 2, Chain = 3, Cadence = 4, Haste = 5, Payload = 6, Shock = 7 }
 
     [Serializable]
     public sealed class TowerItem : Gear
@@ -24,11 +24,9 @@ namespace RuneTD
     {
         public RuneBase family;
         public string towerId;
-        public override Tags Tags => Tags.Weapon | (family==RuneBase.Fireburst ? Tags.Area :
-            family==RuneBase.Ignite || family==RuneBase.Cadence ? Tags.Periodic :
-            family==RuneBase.Chain ? Tags.Elemental : Tags.Projectile);
-        public Socket Slot => family==RuneBase.Payload ? Socket.Modification :
-            family == RuneBase.Cadence || family == RuneBase.Haste ? Socket.Augment : Socket.Type;
+        public RuneRule Rule => RuneRule.For(family);
+        public override Tags Tags => Rule.Tags;
+        public Socket Slot => Rule.Slot;
     }
 
     [Serializable]

@@ -27,7 +27,7 @@ namespace RuneTD
             float best=radius;
             foreach (var other in Enemies)
             {
-                if (other.Health<=0 || visited.Contains(other)) continue;
+                if (other.Health<=0 || other==source || (visited!=null && visited.Contains(other))) continue;
                 float distance=other.Position.Distance(source.Position);
                 if (distance>best || (distance==best && found!=null)) continue;
                 found=other;
@@ -49,14 +49,7 @@ namespace RuneTD
                 Contacts.Add(new Contact(primary.Number,previous?.Number ?? 0,primary.Number,false));
                 if (previous!=null) Jump?.Invoke(previous.Position,primary.Position,false);
                 Damage(d,primary,weapon.Hit+bonus,i==0);
-                if (weapon.Burn>0 && primary.Health>0)
-                {
-                    primary.IgnitedBy=d;
-                    if (primary.Ticks==0) primary.NextTick=weapon.Period;
-                    primary.Ticks=30;
-                    primary.Burn=weapon.Burn;
-                    primary.Period=weapon.Period;
-                }
+                if (primary.Health>0) ApplyPrimary(d,primary,weapon,weapon.Hit+bonus);
                 if (weapon.Splash>0)
                     foreach (var other in Enemies)
                         if (other!=primary && primary.Position.Distance(other.Position)<=weapon.Splash)
@@ -68,12 +61,15 @@ namespace RuneTD
                     var from=primary;
                     for (int j=0;j<weapon.Chains;j++)
                     {
-                        var target=Nearest(from,branch,180);
+                        var target=Nearest(from,branch,weapon.ArcRadius);
                         if (target==null) break;
                         branch.Add(target);
                         Contacts.Add(new Contact(primary.Number,from.Number,target.Number,true));
                         Jump?.Invoke(from.Position,target.Position,true);
+                        int before=target.Health;
                         Damage(d,target,Math.Max(1,weapon.Hit/2),false);
+                        RecordRune(d,weapon.Effect==Operation.Arc ? weapon.RuneId : null,target,"Arc",before-target.Health,
+                            primary.Number,j+1);
                         from=target;
                     }
                 }

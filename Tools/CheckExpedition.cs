@@ -198,8 +198,9 @@ static class CheckExpedition
             m.pack.towers.Count>=3 && m.pack.runes.Count>=4 && m.clears==1, "Collection persists across maps");
     }
 
-    static void Main()
+    static void Main(string[] args)
     {
+        CheckRunes.Run(System.IO.File.ReadAllText(args.Length>0 ? args[0] : "Assets/RuneTD/Resources/Runes.json"));
         CheckQuests.Run();
         CheckSurveys.Run();
         CheckGear.Run();
