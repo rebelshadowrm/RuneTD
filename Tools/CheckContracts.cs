@@ -49,6 +49,20 @@ static class CheckContracts
         Check(replay.Place(tank,new Point(710,584)),"Fourth base");
         for(int wave=2;wave<=10;wave++)
         {
+            if (wave==2 || wave==3)
+            {
+                replay.Spawned=2;
+                var rat=replay.Spawn();
+                replay.Spawned=0;
+                Check(rat.RangedBody && !rat.Hateful && rat.Element==(wave==2 ? Element.Physical : Element.Fire),
+                    "Swarm before fire");
+                if (wave==3)
+                {
+                    var shock=m.pack.runes.Single(r=>r.family==RuneBase.Shock);
+                    Check(shock.Rarity==Quality.Magic && Forge.Valid(shock) && shock.Bonus(Stat.FireWard)==16,
+                        "Magic rune with fire defense");
+                }
+            }
             int xp=m.xp;
             replay.Start();
             bool boss=false;

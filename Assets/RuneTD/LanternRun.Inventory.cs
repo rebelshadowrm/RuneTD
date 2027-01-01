@@ -213,7 +213,7 @@ namespace RuneTD
                 Text(R(38,481,375,29),ShotLine(w)+(raw ? "    (base)" : "    (projected)"),18,Ice,false,-1);
                 Text(R(38,512,375,29),$"{FocusEffect(w)}   ·   Type   {SocketName(candidate,Socket.Type)}",17,Muted,false,-1);
                 string comparison=candidate.Base.counterOnly ? "Thorns only. Attack speed shortens cooldown." :
-                    candidate.Base.block>0 ? "Armored. Blocks every fourth hit." :
+                    candidate.Base.block>0 ? "Armored. Chance to block after evasion." :
                     candidate.Base.stagger>0 ? "Evades and delays incoming damage." :
                     candidate.family==TowerBase.Vanguard ? "Pulses threat. Taunt nearby attackers." :
                     candidate.family==TowerBase.Chime ? "Heals and shields a nearby ally." : "Place on the floor or a raised stone ledge.";

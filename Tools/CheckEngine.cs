@@ -1,3 +1,4 @@
+using Defense=RuneTD.Defenses;
 using System;
 using System.Linq;
 using System.Web.Script.Serialization;
@@ -12,6 +13,66 @@ static class CheckEngine
 
     static void Defenses()
     {
+        Check(Defense.Round(Defense.Armoured(10,120))==2 && Defense.Armoured(40,120)==16 &&
+            Math.Abs(Defense.Armoured(120,120)-80)<.001,"equal raw budgets");
+        Check(Defense.Effective(95,penetration:30)==45 && Defense.Effective(95,false,penetration:30)==75 &&
+            Defense.Effective(10,exposure:20,penetration:50,belowZero:true)==-60 &&
+            Defense.Effective(110,maximum:120)==90 && Defense.Effective(95,exposure:20,curse:10)==65,"caps and reductions");
+        Check(Defense.Effective(20,strip:60,amplification:.5)==-60 &&
+            Defense.Taken(100,Element.Mystic,120,-60)==100 && Defense.Taken(100,Element.Mystic,120,0)==62.5 &&
+            Defense.Taken(40,Element.Physical,120,0,false)==40 && Defense.Taken(40,Element.Fire,120,0)==40,
+            "Mystic parity and armor bypass");
+        var avoid=new Avoidance();
+        var repeat=new Avoidance();
+        int landed=0,blocked=0;
+        for(int i=0;i<1000;i++)
+        {
+            if (avoid.Connect(Defense.HitChanceBP(100),i,7)) landed++;
+            bool block=avoid.Block(90,7);
+            if (block) blocked++;
+            Check(block==repeat.Block(50,7),"block cap and replay");
+        }
+        Check(landed==500 && blocked>430 && blocked<570 && Defense.HitChanceBP(999)==2500,"entropy and block");
+        var mine=Habitat.For(Contract.Rescue);
+        var bug=new Crawler();
+        bug.Arm(mine.Shooter,1);
+        Check(!bug.Hateful && bug.Move.Name=="Grit","early attacks");
+        bug.Arm(mine.Shooter,3);
+        Check(bug.Hateful && bug.Move.Name=="Stone spray","signature unlock");
+        bug.Attacks=1;
+        bug.ReadyMove();
+        Check(!bug.Hateful && bug.Move.Name=="Grit","basic between specials");
+        bug.Attacks=2;
+        bug.ReadyMove();
+        Check(bug.Hateful && bug.Move.Name=="Amber splinters","advanced unlock");
+        var testRun=new MineDefense(Builder.Oren,new Mastery());
+        var tank=testRun.Pack.Add(TowerBase.Vanguard);
+        Check(testRun.Place(tank,MineMap.Trail(3)),"test tank");
+        var target=testRun.At(0);
+        var wisp=new Crawler { Progress=3,Health=100,Attack=Attack.Spit,Element=Element.Mystic };
+        for(int i=0;i<4;i++)
+        {
+            testRun.Clock=10*i;
+            testRun.Strike(wisp,target,false);
+            Check(target.Stripped(testRun.Clock)==20*(i+1),"strip after contact");
+        }
+        Check(target.WaveTaken==33 && target.Stripped(70)==0,"fractional Mystic hits and expiry");
+        target.Restore();
+        var delayed=new MineDefense(Builder.Hag,new Mastery());
+        Check(delayed.Place(delayed.Pack.towers[0],MineMap.Trail(3)),"stagger host");
+        var attacker=new Crawler { Progress=3,Health=100 };
+        attacker.Arm(mine.Shooter,3);
+        delayed.Strike(attacker,delayed.At(0),false);
+        attacker.Attacks=1;
+        attacker.ReadyMove();
+        for(int i=0;i<10;i++) delayed.PulseEffects();
+        Check(delayed.At(0).LastHit.Contains("Stone spray") && delayed.At(0).LastHit.Contains("delayed"),
+            "delayed damage keeps its original move");
+        for(int i=0;i<3;i++) testRun.Strike(new Crawler { Progress=3,Attack=Attack.Slash,
+            Health=10,Element=Element.Physical, RangedBody=false },target,false);
+        Check(target.WaveTaken==17,"fractional armor preserved across the wave");
+        target.Restore();
+        Check(target.Stripped(30)==0 && target.remainder==0,"retry resets");
         foreach (string key in new[]{"Arrow","Cannon","Knight","Monk","Oakheart","Barricade"})
         {
             var g=new MineDefense(Builder.Mara,new Mastery{xp=350});
@@ -34,12 +95,12 @@ static class CheckEngine
             switch(key)
             {
                 case "Arrow": Check(d.HP==12,"Arrow baseline"); break;
-                case "Cannon": Check(d.HP==28 && g.Stats(t).Interval==16,"Off-tank"); break;
-                case "Knight": Check(d.HP==41,"Block"); break;
+                case "Cannon": Check(d.HP==32 && g.Stats(t).Interval==16,"Off-tank"); break;
+                case "Knight": Check(d.HP==62-Defense.Round((4-g.Trace.Count(l=>l.Contains("Blocked by")))*Defense.Armoured(10,24)),"Block"); break;
                 case "Monk": Check(d.HP==53 && d.Debt==9,"Evasion and innate stagger"); break;
                 case "Oakheart": Check(d.HP==76,"Life tank"); break;
                 case "Barricade":
-                    Check(d.HP==66 && enemy.Health==95 && d.Cooldown==6,"One counter per swarm");
+                    Check(d.HP==71 && enemy.Health==95 && d.Cooldown==6,"One counter per swarm");
                     for(int i=0;i<6;i++) g.Tick();
                     g.Strike(enemy,d,false);
                     Check(enemy.Health==90,"Counter ready");

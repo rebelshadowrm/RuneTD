@@ -22,7 +22,7 @@ namespace RuneTD
                 case Discipline.Shatter: return "Cannon gains 1.2 m of splash radius.";
                 case Discipline.Watch: return "All towers gain another 0.6 m of range.";
                 case Discipline.Crossfire: return "Every fourth shot deals 8 more damage.";
-                case Discipline.Bulwark: return "All towers take 3 less damage per strike.";
+                case Discipline.Bulwark: return "All towers gain 8 armor against physical hits.";
                 case Discipline.Rally: return "Vanguard pulses twice as often and gains 30 health.";
                 case Discipline.FirstFlight: return "The first shot of each wave deals 15 more damage.";
                 case Discipline.Fork: return "Every Arrow gains one primary bounce.";

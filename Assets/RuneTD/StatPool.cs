@@ -32,7 +32,7 @@ namespace RuneTD
                 case Axis.ProjectileSpeed: return $"{value/50f:+0.##;-0.##} m/s";
                 case Axis.Interval: return $"{value/10f:+0.#;-0.#} s";
                 case Axis.Fire: case Axis.Ice: case Axis.Lightning: case Axis.Mystic:
-                case Axis.Evasion: case Axis.Threat: return $"{value:+0;-0}%";
+                case Axis.Threat: return $"{value:+0;-0}%";
                 default: return $"{value:+0;-0}";
             }
         }
@@ -165,7 +165,7 @@ namespace RuneTD
             Add(Axis.Health,m.Bonus(Gift.Hearth,6)+(m.Has(Discipline.Stonework) ? 16 : 0),"Builder");
             if (item.family==TowerBase.Vanguard)
                 Add(Axis.Health,m.Bonus(Gift.Bastion,10)+(m.Has(Discipline.Rally) ? 30 : 0),"Builder");
-            Add(Axis.Armor,m.Bonus(Gift.Plate)+(m.Has(Discipline.Bulwark) ? 3 : 0),"Builder");
+            Add(Axis.Armor,m.Bonus(Gift.Plate,2)+(m.Has(Discipline.Bulwark) ? 8 : 0),"Builder");
         }
     }
 }

@@ -8,20 +8,10 @@ namespace RuneTD
     public sealed partial class Crawler
     {
         public Habitat Habitat;
+        internal double damageRemainder;
         public Element Element;
         public int Resistance(Element type) =>
-            Habitat!=null && type!=Element.Physical && type==Habitat.Shot ? Habitat.Resistance : 0;
-    }
-
-    public static class Defenses
-    {
-        // Reductions affect uncapped resistance. Penetration belongs to one hit only.
-        public static int AfterResistance(int amount,int resistance,int reduction=0,int penetration=0,bool hit=true)
-        {
-            int capped=Math.Min(75,resistance-reduction);
-            int effective=Math.Max(-100,capped-(hit ? Math.Max(0,penetration) : 0));
-            return (amount*(100-effective)+50)/100;
-        }
+            Habitat!=null && type!=Element.Physical && type==Habitat.Affinity ? Habitat.Resistance : 0;
     }
 
     public sealed class Flight
@@ -136,8 +126,8 @@ namespace RuneTD
         internal int Mitigate(Defender d,Element element,int damage)
         {
             var w=Stats(d.Item);
-            return element==Element.Physical ? Math.Max(0,damage-w.Armor) :
-                Defenses.AfterResistance(damage,w.Resistance(element));
+            return Defenses.Round(Defenses.Taken(damage,element,w.Armor,
+                w.Resistance(element)-(element==Element.Mystic ? d.Stripped(Clock) : 0)));
         }
     }
 }

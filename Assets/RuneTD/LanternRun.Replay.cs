@@ -494,7 +494,7 @@ namespace RuneTD
                     Tap(220,632); yield return null;
                     Capture("shock");
                     Tap(951,563); yield return null;
-                    Check(LoadRoster().oren.pack.Equipped(pinned.id,Socket.Type)?.family==RuneBase.Shock,"Shock saved");
+                    Check(LoadRoster().oren.pack.Equipped(pinned.id,Socket.Type)?.family==RuneBase.Shock && run.Stats(pinned).FireRes==16,"Shock saved with fire resistance");
                 }
                 if (wave==4)
                 {

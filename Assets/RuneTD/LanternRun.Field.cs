@@ -226,10 +226,11 @@ namespace RuneTD
                 : "Red targets first threat. Purple targets second. Melee cannot reach ledges. Select Vanguard to taunt.";
             if (run.Returning && run.Phase==Phase.Plan)
                 hint=run.BossWave ? $"{run.BossName} approaches from the east. Stop the boss before it reaches the cart." :
-                    run.Wave==2 ? "Deploy Vanguard near the front. Sappers fire at two targets and can hit a ridge." :
+                    run.Wave==2 ? "Deploy Vanguard on the road. Armor softens the rats’ small physical hits." :
+                    run.Wave==3 ? "Hot coals bypass armor. Check Shock’s fire resistance before choosing which tower to protect." :
                     "Defend the west cart. Enemies enter from the right. Haste shortens the time between shots.";
             if (run.Mission==Contract.Sluice && run.Phase==Phase.Plan)
-                hint=run.Wave==1 ? "Protect the east gate. Sappers strike in every third position. Keep a Vanguard near the front." :
+                hint=run.Wave==1 ? "Protect the east gate. Every third newt sprays water. Keep a Vanguard near the front." :
                     run.Wave==2 ? "Place Chime near your front line. Its ward and healing reach allies within 4.8 m." :
                     run.Wave==4 ? "With five deployed, select a field tower, then a reserve in Inventory to compare and swap." :
                     run.Wave==6 ? "Payload fills the third socket. It doubles hit damage but takes longer to fire." :
@@ -334,6 +335,8 @@ namespace RuneTD
                 {
                     Bar(R(p.x-37,p.y-103,74,11),(float)d.HP/d.MaxHP,Mint);
                     if (d.Ward>0) Bar(R(p.x-37,p.y-110,74,8),d.Ward/3f,Ice);
+                    if (d.Stripped(run.Clock)>0) Text(R(p.x-81,p.y-141,162,27),
+                        $"Mystic −{d.Stripped(run.Clock)}%",16,RGB(0xe7a0ff),true,0,true);
                     var pulse=d.Item.Base.Pulse;
                     if (pulse!=null) Ring(p,pulse.radius,Fade(Gold,.45f*(1-run.Clock%run.Frequency(pulse)/(float)run.Frequency(pulse))));
                 }
@@ -349,12 +352,12 @@ namespace RuneTD
                     if (e.Attack==Attack.Slash)
                         pos=Vector2.Lerp(pos,ScreenPoint(e.Target.Position),.58f*Mathf.Pow((8-e.Windup)/7f,3));
                 }
-                bool ranged=e.Attack==Attack.Spit;
+                bool ranged=e.RangedBody;
                 float gait=e.Windup>0 ? 0 : Mathf.Abs(Mathf.Sin(e.Age*.75f));
                 Monster(e.Habitat,e.Boss ? 2 : ranged ? 1 : 0,
                     Square(pos-Vector2.up*(14+5*gait),e.Boss ? 111 : 69),e.Reverse);
-                if (e.Attack!=Attack.None) Text(R(pos.x-85,pos.y-87,170,30),
-                    e.Boss ? run.BossName : ranged ? e.Habitat.Ranged : e.Habitat.Ground,16,Tint(e.Element),false,0,true);
+                if (e.Windup>0 || e.Boss || ranged) Text(R(pos.x-85,pos.y-87,170,30),
+                    e.Windup>0 && e.Moves!=null ? e.Move.Name : e.Boss ? run.BossName : ranged ? e.Habitat.Ranged : e.Habitat.Ground,16,Tint(e.Element),false,0,true);
                 Bar(R(pos.x-31,pos.y-54,62,10),(float)e.Health/e.MaxHealth,e.Fire!=null ? Gold : e.ShockUntil>run.Clock ? Ice : Red);
             }
             foreach (var e in run.Enemies)

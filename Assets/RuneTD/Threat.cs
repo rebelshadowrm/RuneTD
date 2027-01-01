@@ -7,7 +7,7 @@ namespace RuneTD
     {
         public bool Tank => Item.family==TowerBase.Vanguard;
         public bool Support => Item.family==TowerBase.Chime;
-        public int ExtraHP, Debt, Dodge, Block;
+        public int ExtraHP, Debt;
         public int MaxHP => ExtraHP+Item.Base.health;
         public int HP, Ward, Taken, Aid, WaveTaken, WaveAid, TauntCooldown;
         public Defender Protector;
@@ -16,7 +16,9 @@ namespace RuneTD
         public void Restore()
         {
             HP=MaxHP;
-            Block=Dodge=0;
+            avoidance=default;
+            remainder=0;
+            stripStacks=stripExpiry=nextStrip=0;
             Debt=Ward=WaveTaken=WaveAid=Cooldown=Shots=WaveDamage=WaveKills=TauntCooldown=0;
             Protector=null;
             LastHit=null;
@@ -82,7 +84,7 @@ namespace RuneTD
             return sum;
         }
 
-        void Log(Crawler e,string note) => Trace.Add($"{Clock/10f:0.0}s   #{e.Number} {e.Attack}   {note}");
+        void Log(Crawler e,string note,string move=null) => Trace.Add($"{Clock/10f:0.0}s   #{e.Number} {move ?? e.MoveName}   {note}");
         string Name(Defender d) => d==null ? "none" : $"{Line.SlotOf(d.Item.id)+1} {d.Item.family}";
 
         public bool Taunt(Defender d)
@@ -120,21 +122,19 @@ namespace RuneTD
         {
             if (d==null) return;
             if (!e.Reaches(d)) { Log(e,"Missed "+Name(d)); return; }
-            int damage=(secondary ? 6 : 10)+e.ExtraDamage;
+            int baseHit=e.Moves!=null ? e.Move.Power : Drill ? 12 : 10;
+            int damage=(secondary ? (baseHit+1)/2 : baseHit)+e.ExtraDamage;
             var weapon=Stats(d.Item);
             var body=d.Item.Base;
-            d.Block+=body.block;
-            if (d.Block>=100)
+            int key=((int)Mission*100+Wave)*10+Line.SlotOf(d.Item.id);
+            if (!body.counterOnly && !d.avoidance.Connect(Defenses.HitChanceBP(weapon.Evasion),Clock,key))
             {
-                d.Block-=100;
-                Log(e,"Blocked by "+Name(d));
+                Log(e,"Evaded by "+Name(d));
                 return;
             }
-            if (!body.counterOnly) d.Dodge+=weapon.Evasion;
-            if (d.Dodge>=100)
+            if (d.avoidance.Block(body.block,key))
             {
-                d.Dodge-=100;
-                Log(e,"Evaded by "+Name(d));
+                Log(e,"Blocked by "+Name(d));
                 return;
             }
             int absorbed=Math.Min(d.Ward,damage);
@@ -144,7 +144,14 @@ namespace RuneTD
                 d.Protector.WaveAid+=absorbed;
                 d.Protector.Meter.absorbed+=absorbed;
             }
-            int net=Mitigate(d,e.Element,damage-absorbed);
+            int resistance=weapon.Resistance(e.Element)-(e.Element==Element.Mystic ? d.Stripped(Clock) : 0);
+            double exact=Defenses.Taken(damage-absorbed,e.Element,weapon.Armor,resistance)+d.remainder;
+            int net=Defenses.Round(exact);
+            d.remainder=exact-net;
+            if (e.Element==Element.Mystic && net>0)
+            {
+                if (d.Strip(Clock)) Log(e,$"{Name(d)} Mystic resistance −{d.Stripped(Clock)} for 4 s");
+            }
             if (damage-absorbed!=net || absorbed>0)
                 Log(e,$"{e.Element} {damage} to {Name(d)}   ·   ward {absorbed}   ·   after defense {net}");
             // Stack independent delays on the remaining fraction of the hit.
@@ -152,7 +159,7 @@ namespace RuneTD
             if (debt>0)
             {
                 d.Debt+=debt;
-                Repeat(new Echo { Source=d, Ally=d, Enemy=e, Debt=debt, Secondary=secondary });
+                Repeat(new Echo { Source=d, Ally=d, Enemy=e, Debt=debt, Secondary=secondary, Move=e.MoveName });
             }
             Wound(e,d,net-debt,secondary,false);
             if (d.HP>0 && body.counterOnly && d.Cooldown==0 && e.Health>0 && d.Covers(e.Position,weapon))
@@ -176,7 +183,7 @@ namespace RuneTD
             return best;
         }
 
-        // A wind-up stops movement. Each enemy commits at most twice, so even
+        // A wind-up stops movement. Each enemy has a finite attack budget, so even
         // alternating taunts cannot strand it away from the objective.
         bool Attacking(Crawler e)
         {
@@ -192,7 +199,8 @@ namespace RuneTD
                 }
                 return true;
             }
-            if (e.Attacks>=2) return false;
+            if (e.Attacks>=e.AttackLimit) return false;
+            if (e.Recovery==1) e.ReadyMove();
             e.Rank(this,out var first,out var second);
             if (e.Attack==Attack.Slash && first!=null && first.Surface==Surface.Ridge)
             {

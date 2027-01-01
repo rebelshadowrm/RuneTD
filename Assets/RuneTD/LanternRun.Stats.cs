@@ -22,12 +22,16 @@ namespace RuneTD
             Text(R(182,268,552,39),ShotLine(w),22,Cream,false,-1);
             Text(R(182,311,552,40),$"Splash radius   {w.Splash/50f:0.##} m    ·    "+
                 (w.Speed>0 ? $"Projectile   {w.Speed/50f:0.##} m/s" : "Instant impact"),19,Ice,false,-1);
-            Text(R(182,359,552,39),$"{w.Health} HP    ·    {w.Armor} armor    ·    {w.Evasion}% evasion",20,Cream,false,-1);
-            Text(R(182,403,552,39),$"Fire {w.FireRes}%    ·    Ice {w.IceRes}%    ·    Lightning {w.LightningRes}%    ·    Mystic {w.MysticRes}%",18,Muted,false,-1);
+            Text(R(182,359,552,39),$"{w.Health} HP    ·    {w.Armor} armor    ·    {(10000-Defenses.HitChanceBP(w.Evasion))/100f:0.#}% evasion",20,Cream,false,-1);
+            int strip=run.Phase==Phase.Fight && Slot(t)>0 ? run.Record(t.id).Stripped(run.Clock) : 0;
+            Text(R(182,403,552,39),$"Fire {Defenses.Effective(w.FireRes)}%    ·    Cold {Defenses.Effective(w.IceRes)}%    ·    "+
+                $"Lightning {Defenses.Effective(w.LightningRes)}%    ·    Mystic {Defenses.Effective(w.MysticRes,strip:strip)}%",18,Muted,false,-1);
             string aim=t.Base.counterOnly ? "Attacker" : t.Base.Aim==Target.FurthestAlong ? "Furthest along" :
                 t.Base.Aim==Target.HighestHealth ? "Highest HP" : t.Base.Aim==Target.LowestHealth ? "Lowest HP" : "Nearest";
             Text(R(182,449,552,39),$"Damage threat    {w.Threat}%    ·    Aim    {aim}",19,Cream,false,-1);
-            Flourish(460,512,528);
+            if (w.Armor>0) Text(R(182,490,552,36),
+                $"Physical hits    4 → {Defenses.Armoured(4,w.Armor):0.#} HP    ·    16 → {Defenses.Armoured(16,w.Armor):0.#} HP",18,Ice,false,-1);
+            else Flourish(460,512,528);
             int y=536;
             foreach(var k in run.Passives(t))
             {
@@ -40,7 +44,7 @@ namespace RuneTD
                 y+=40;
             }
             if (t.Base.counterOnly) Text(R(182,y,550,37),$"Thorns only   ·   One return hit per {w.Interval/10f:0.#} s",18,Gold,false,-1);
-            if (t.Base.block>0) Text(R(182,y,550,37),$"Block   ·   {t.Base.block}% of attacks",18,Gold,false,-1);
+            if (t.Base.block>0) Text(R(182,y,550,37),$"Block   ·   {Mathf.Min(t.Base.block,50)}% after evasion",18,Gold,false,-1);
             if (t.Base.stagger>0) Text(R(182,y,550,37),$"Stagger   ·   Delay {t.Base.stagger}% of incoming damage",18,Gold,false,-1);
             if (y==536) Text(R(182,y,550,37),FocusEffect(w),19,Gold,false,-1);
             Text(R(818,200,594,52),"Contributions",26,Gold,true,-1);
