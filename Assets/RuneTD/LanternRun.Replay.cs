@@ -693,6 +693,13 @@ namespace RuneTD
                     int idx=visible.FindIndex(item=>item is TowerItem t && t.family==TowerBase.Arrow && t.itemLevel>=4);
                     Check(idx>=0,"Rare Arrow reward");
                     ScrollPack(idx/PageSize-packPage); yield return null;
+                    pointer=new Vector2(150,209+47*(idx%PageSize)); yield return null;
+                    Check(hovered==visible[idx] && !Advanced,"hover rare");
+                    Capture("hover");
+                    replayAlt=true; yield return null;
+                    Check(hovered==visible[idx] && Advanced,"Alt without moving");
+                    Capture("advanced");
+                    replayAlt=false;
                     Tap(150,209+47*(idx%PageSize)); yield return null;
                     Tap(365,628); yield return null;
                     Check(inspecting && pinned==original && candidate.Rarity==Quality.Rare,"Compare rare");

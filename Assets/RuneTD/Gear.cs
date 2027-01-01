@@ -77,6 +77,19 @@ namespace RuneTD
             new Rule(10,10,16,6,Tags.Guard|Tags.Elemental)
         };
 
+        // Legacy tiers increase with item level. Keep the same numbering everywhere.
+        public static string Detail(Affix roll)
+        {
+            var rule=Rules[(int)roll.stat];
+            int lo=rule.First+(roll.tier-1)*rule.Step, hi=lo+rule.Last-rule.First;
+            bool suffix=roll.stat==Stat.Speed || roll.stat==Stat.Reach || roll.stat==Stat.FireWard || roll.stat==Stat.Armor;
+            Func<int,string> Unit=n=> roll.stat==Stat.Speed ? $"{n/10f:0.0} s" :
+                roll.stat==Stat.Reach || roll.stat==Stat.Blast ? $"{n/50f:0.##} m" :
+                roll.stat==Stat.FireWard ? n+"%" : n.ToString();
+            string range=lo==hi ? "Fixed" : Unit(lo)+" – "+Unit(hi);
+            return $"{(suffix ? "Suffix" : "Prefix")}   ·   T{roll.tier}   ·   {rule.Tags}   ·   {range}";
+        }
+
         static int Ceiling(Gear item,Rule rule) => Math.Min(rule.MaxTier,item.itemLevel>=5 ? 3 : item.itemLevel>=3 ? 2 : 1);
 
         public static bool Valid(Gear item)
