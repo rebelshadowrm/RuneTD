@@ -6,7 +6,7 @@ namespace RuneTD
     // Serialized values are stable. New bases get new IDs even if the UI order changes.
     public enum TowerBase { Arrow = 1, Cannon = 2, Bounce = 3, Vanguard = 4, Chime = 5 }
     public enum Socket { Type, Augment, Modification }
-    public enum RuneBase { Fireburst = 1, Ignite = 2, Chain = 3, Cadence = 4, Haste = 5 }
+    public enum RuneBase { Fireburst = 1, Ignite = 2, Chain = 3, Cadence = 4, Haste = 5, Payload = 6 }
 
     [Serializable]
     public sealed class TowerItem
@@ -24,7 +24,8 @@ namespace RuneTD
         public string id;
         public RuneBase family;
         public string towerId;
-        public Socket Slot => family == RuneBase.Cadence || family == RuneBase.Haste ? Socket.Augment : Socket.Type;
+        public Socket Slot => family==RuneBase.Payload ? Socket.Modification :
+            family == RuneBase.Cadence || family == RuneBase.Haste ? Socket.Augment : Socket.Type;
     }
 
     [Serializable]
@@ -129,6 +130,14 @@ namespace RuneTD
             if (slot < 0 || slot >= active.Length || active[slot] != null ||
                 pack.FindTower(id) == null || SlotOf(id) >= 0) return false;
             active[slot] = id;
+            return true;
+        }
+
+        internal bool Replace(string outgoing,string incoming)
+        {
+            int slot=SlotOf(outgoing);
+            if (slot<0 || SlotOf(incoming)>=0 || pack.FindTower(incoming)==null) return false;
+            active[slot]=incoming;
             return true;
         }
 

@@ -155,7 +155,7 @@ namespace RuneTD
             var old = GUI.matrix;
             Fill(R(0,0,Screen.width,Screen.height),Color.black);
             GUI.matrix = Matrix4x4.TRS(Offset,Quaternion.identity,Vector3.one*Scale);
-            modal = treeItem!=null || paused || talents || transfer != null || (page == Page.Field && run.Phase == Phase.Report);
+            modal = swapping || treeItem!=null || paused || talents || transfer != null || (page == Page.Field && run.Phase == Phase.Report);
             if (page == Page.Field) Field();
             else Tavern();
             if (modal)
@@ -164,6 +164,7 @@ namespace RuneTD
                 Fill(Full,Fade(Ink,.72f));
                 if (talents) Training();
                 else if (paused) PauseMenu();
+                else if (swapping) SwapDialog();
                 else if (treeItem!=null) TreeDialog();
                 else if (transfer != null) TransferDialog();
                 else if (reviewing) ReviewFight();

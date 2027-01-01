@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace RuneTD
 {
-    public enum Contract { Rescue, Hoist }
+    public enum Contract { Rescue, Hoist, Sluice }
 
     [Serializable]
     public sealed class ContractRecord
@@ -15,8 +15,9 @@ namespace RuneTD
     public sealed partial class Mastery
     {
         public List<ContractRecord> contracts=new List<ContractRecord>();
-        public ContractRecord Progress(Contract id) => contracts.Find(p=>p.contract==id);
-        public bool CanEnter(Contract id) => id==Contract.Rescue || id==Contract.Hoist && rescued;
+        public ContractRecord Progress(Contract id) => contracts.Find(p=>p!=null && p.contract==id);
+        public bool CanEnter(Contract id) => id==Contract.Rescue || rescued &&
+            (id==Contract.Hoist || id==Contract.Sluice && Progress(Contract.Hoist)?.runs>0);
 
         public bool ValidContracts()
         {
@@ -36,8 +37,8 @@ namespace RuneTD
         public bool Returning => Mission!=Contract.Rescue;
         public bool Reversed => Mission==Contract.Hoist;
         public bool BossWave => !Drill && (Wave==LastWave || (Returning && Wave==5));
-        public string BossName => !Returning ? "Quarry King" : Wave==5 ? "Chainbreaker" : "Iron Maw";
-        public string Location => Drill ? "Threat practice" : Returning ? "East Hoist" : "Glowstone Mine";
+        public string BossName => Mission==Contract.Sluice ? (Wave==5 ? "Flood Eater" : "Gatekeeper") : !Returning ? "Quarry King" : Wave==5 ? "Chainbreaker" : "Iron Maw";
+        public string Location => Drill ? "Threat practice" : Mission==Contract.Sluice ? "Lower Sluice" : Returning ? "East Hoist" : "Glowstone Mine";
         public int BuilderXP { get; private set; }
         public Point Cart => MineMap.Road[Reversed ? 0 : 12];
 
@@ -82,10 +83,11 @@ namespace RuneTD
             Attack attack=Drill ? (Spawned%2==0 ? Attack.Slash : Attack.Spit) :
                 boss || (Wave>=7 && Spawned%5==2) ? Attack.Spit :
                 Wave>=4 && Spawned%3==0 ? Attack.Slash : Attack.None;
-            bool sapper=Returning && !boss && Spawned%4==2;
+            bool sapper=Returning && !boss && Spawned%(Mission==Contract.Sluice ? 3 : 4)==2;
             if (Returning)
             {
                 hp=boss ? (Wave==5 ? 62 : 104) : 13+Wave*2+(sapper ? 4 : 0);
+                if (Mission==Contract.Sluice) hp+=boss ? 26 : 4;
                 attack=boss || sapper ? Attack.Spit : Spawned%3==0 ? Attack.Slash : Attack.None;
             }
             return new Crawler { Health=hp,MaxHealth=hp,Number=Spawned+1,Boss=boss,Reverse=Reversed,

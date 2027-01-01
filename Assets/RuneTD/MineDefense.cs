@@ -6,7 +6,7 @@ namespace RuneTD
     public readonly struct Weapon
     {
         public readonly int Hit, Interval, Radius, Splash, Burn, Bounces, Chains, Period;
-        public Weapon(TowerItem item, RuneItem type, int level, bool survey, bool cadence=false, Mastery skills=null, bool haste=false, int talents=0)
+        public Weapon(TowerItem item, RuneItem type, int level, bool survey, bool cadence=false, Mastery skills=null, bool haste=false, int talents=0, bool payload=false)
         {
             bool cannon = item.family == TowerBase.Cannon;
             Hit = (cannon ? 7 : 4) + level - 1;
@@ -39,6 +39,11 @@ namespace RuneTD
                 Burn+=tree.Value(talents,Knack.Flint)+3*tree.Value(talents,Knack.Furnace);
                 Bounces+=tree.Value(talents,Knack.Skip);
                 Chains+=tree.Value(talents,Knack.Spark);
+            }
+            if (payload)
+            {
+                Hit*=2;
+                Interval+= (Interval+1)/2;
             }
         }
     }
@@ -138,8 +143,9 @@ namespace RuneTD
         {
             var type=incoming?.Slot==Socket.Type ? incoming : Pack.Equipped(item.id,Socket.Type);
             var aug=incoming?.Slot==Socket.Augment ? incoming : Pack.Equipped(item.id,Socket.Augment);
+            var mod=incoming?.Slot==Socket.Modification ? incoming : Pack.Equipped(item.id,Socket.Modification);
             return new Weapon(item,type,Level(item),Builder==Builder.Oren,aug?.family==RuneBase.Cadence,
-                Mastery,aug?.family==RuneBase.Haste,mask);
+                Mastery,aug?.family==RuneBase.Haste,mask,mod?.family==RuneBase.Payload);
         }
 
         public string CheckPlacement(TowerItem item, Point p, out Surface surface)
@@ -167,13 +173,28 @@ namespace RuneTD
                 if (!Line.Deploy(item.id,i)) return false;
                 Count++;
             }
+            Station(item,p,surface);
+            return true;
+        }
+
+        public bool Swap(TowerItem outgoing,TowerItem reserve)
+        {
+            if (Phase!=Phase.Plan || outgoing==null || reserve==null ||
+                Pack.FindTower(outgoing.id)!=outgoing || Pack.FindTower(reserve.id)!=reserve ||
+                !Line.Replace(outgoing.id,reserve.id)) return false;
+            var prior=Record(outgoing.id);
+            Station(reserve,prior.Position,prior.Surface);
+            return true;
+        }
+
+        void Station(TowerItem item,Point p,Surface surface)
+        {
             var unit=Record(item.id) ?? new Defender(item);
             records[item.id]=unit;
             unit.ExtraHP=ExtraHealth(item,Chosen(item));
             unit.Restore();
             unit.Position=p;
             unit.Surface=surface;
-            return true;
         }
 
         public bool Recall(string id)

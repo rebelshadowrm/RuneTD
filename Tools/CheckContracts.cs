@@ -23,9 +23,11 @@ static class CheckContracts
         Check(!m.CanEnter(Contract.Hoist),"Early access");
         m.clears=1;
         Check(m.ClaimRescue() && m.Learn(who,Guild.Region(who)*4),"Entry");
+        Check(!m.CanEnter(Contract.Sluice),"Sluice gate");
         var arrow=m.pack.Add(TowerBase.Arrow);
         m.pack.Add(TowerBase.Cannon);
-        m.pack.Add(TowerBase.Bounce);
+        var bounce=m.pack.Add(TowerBase.Bounce);
+        var chain=m.pack.Add(RuneBase.Chain);
         var fire=m.pack.Add(RuneBase.Fireburst);
         Check(m.pack.Preview(fire.id,arrow.id).Confirm(),"Gear");
         var g=new MineDefense(who,m,false,Contract.Hoist);
@@ -70,5 +72,53 @@ static class CheckContracts
         Check(replay.Finished && m.xp==110 && m.clears==1 && m.Progress(Contract.Hoist).runs==1 &&
             m.Progress(Contract.Hoist).paid==0 && roster.IsValid(),"Persistent outcome");
         Console.WriteLine(who+" East Hoist clear, "+m.xp+" XP");
+        Check(m.pack.Preview(chain.id,bounce.id).Confirm(),"Chain on Bounce");
+        Sluice(who,roster,arrow,tank);
+    }
+
+    static void Sluice(Builder who,Roster roster,TowerItem arrow,TowerItem tank)
+    {
+        var m=roster.For(who);
+        var g=new MineDefense(who,m,false,Contract.Sluice);
+        Formation(g);
+        Check(g.Place(tank,new Point(710,584)) && !g.Reversed,"Sluice entry");
+        for (int wave=1;wave<=10;wave++)
+        {
+            if (wave==2)
+            {
+                var chime=m.pack.towers.First(t=>t.family==TowerBase.Chime);
+                Check(g.Place(chime,new Point(356,469)) && g.Count==5,"Full roster");
+            }
+            if (wave==4)
+            {
+                var spare=m.pack.towers.First(t=>t.family==TowerBase.Arrow && t!=arrow);
+                int xp=g.XP(arrow.id);
+                Check(xp>0 && !g.Place(spare,new Point(93,193)) && !g.Swap(arrow,tank),"No sixth slot");
+                Check(g.Swap(arrow,spare) && g.At(0).Item==spare && g.At(0).Surface==Surface.Ridge &&
+                    g.At(0).Position.X==450 && g.Level(spare)==1 && g.Count==5,"Reserve takes position");
+                Check(!g.Swap(arrow,spare) && g.Swap(spare,arrow) && g.XP(arrow.id)==xp,"Restore slot");
+            }
+            if (wave==6)
+            {
+                var mod=m.pack.runes.First(r=>r.family==RuneBase.Payload);
+                var preview=g.Project(arrow,0,mod);
+                var old=g.Stats(arrow);
+                Check(old.Hit*2==preview.Hit && preview.Interval>old.Interval && m.pack.Preview(mod.id,arrow.id).Confirm() &&
+                    g.Stats(arrow).Hit==preview.Hit && g.Stats(arrow).Interval==preview.Interval &&
+                    m.pack.Equipped(arrow.id,Socket.Type)!=null && m.pack.Equipped(arrow.id,Socket.Augment)!=null &&
+                    m.pack.Equipped(arrow.id,Socket.Modification)==mod,"Mod tradeoff");
+            }
+            g.Start();
+            if (wave==4) Check(!g.Swap(arrow,m.pack.towers.First(t=>t.family==TowerBase.Arrow && t!=arrow)),"Fight swap");
+            for (int i=0;i<500;i++) g.Tick();
+            Check(g.Cargo>0 && g.Phase==Phase.Report && m.xp==110+wave*5+wave/5*5,"Sluice "+who+" wave "+wave);
+            g.Prepare();
+        }
+        Check(g.Finished && m.Progress(Contract.Sluice).runs==1 && roster.IsValid(),"Sluice reward");
+        var drops=new Loot(arrow.id,1,Contract.Sluice);
+        int size=m.pack.towers.Count+m.pack.runes.Count;
+        drops.Bank(m.pack,5);
+        Check(drops.Guarantees.Count==0 && size==m.pack.towers.Count+m.pack.runes.Count,"Covered rewards");
+        Console.WriteLine(who+" Sluice clear, "+m.xp+" XP");
     }
 }

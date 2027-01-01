@@ -287,7 +287,7 @@ namespace RuneTD
             Tap(990,838); yield return null;
             Check(page==Page.Contracts && roster.oren.Has(Gift.Volley),"Return from rescued profile");
             Capture("contracts");
-            Tap(1080,682); yield return null;
+            Tap(800,682); yield return null;
             var persisted=run.Pack.FindTower(arrow.id);
             Check(run.Chosen(persisted)==0 && persisted.tree.wild==arrow.tree.wild &&
                 persisted.tree.nodes.SequenceEqual(arrow.tree.nodes) && persisted.tree.links.SequenceEqual(arrow.tree.links),"Map reset");
@@ -337,13 +337,79 @@ namespace RuneTD
             roster=LoadRoster();
             Check(page==Page.Builders && roster.oren.Progress(Contract.Hoist).runs==1 &&
                 roster.oren.Level==3 && roster.oren.Points==1 && roster.oren.Has(Gift.Volley),"Hoist persisted");
+            Tap(990,838); yield return null;
+            Tap(1300,682); yield return null;
+            Check(run.Mission==Contract.Sluice && run.Count==0,"Sluice entry");
+            var team=new[]{TowerBase.Arrow,TowerBase.Cannon,TowerBase.Bounce,TowerBase.Vanguard,TowerBase.Chime};
+            for(int wave=1;wave<=10;wave++)
+            {
+                if (wave<=2)
+                {
+                    for(int i=wave==1 ? 0 : 4;i<(wave==1 ? 4 : 5);i++)
+                    {
+                        if (!packOpen) { Tap(1400,740); yield return null; }
+                        int index=run.Pack.towers.FindIndex(t=>t.family==team[i]);
+                        Check(index>=0,"Sluice tower "+team[i]);
+                        ScrollPack(index/PageSize-packPage); yield return null;
+                        Tap(150,173+53*(index%PageSize)); yield return null;
+                        Tap(220,632); yield return null;
+                        Tap(i==4 ? 356 : px[i],i==4 ? 469 : py[i]); yield return null;
+                        Check(run.Count==i+1,"Sluice placement "+i);
+                    }
+                    if (wave==2) Capture("five");
+                }
+                if (wave==4)
+                {
+                    Tap(120,807); yield return null;
+                    Tap(1400,740); yield return null;
+                    int index=run.Pack.towers.FindIndex(t=>t.family==TowerBase.Arrow && t.id!=arrow.id);
+                    Check(index>=0,"Reserve guaranteed");
+                    ScrollPack(index/PageSize-packPage); yield return null;
+                    Tap(150,173+53*(index%PageSize)); yield return null;
+                    var spare=candidate;
+                    int carried=run.XP(arrow.id);
+                    Tap(220,632); yield return null;
+                    Capture("swap");
+                    Tap(650,632); yield return null;
+                    Check(!swapping && run.At(0).Item.id==arrow.id && candidate==spare,"Cancel swap");
+                    Tap(220,632); yield return null;
+                    Tap(950,632); yield return null;
+                    Check(pinned==spare && run.At(0).Item==spare && run.Level(spare)==1 && run.Count==5,"Swap");
+                    Tap(220,632); yield return null;
+                    Tap(950,632); yield return null;
+                    Check(pinned.id==arrow.id && run.XP(arrow.id)==carried && carried>0,"Swap back");
+                }
+                if (wave==6)
+                {
+                    Tap(120,807); yield return null;
+                    Tap(1400,740); yield return null;
+                    int mod=run.Pack.runes.FindIndex(r=>r.family==RuneBase.Payload);
+                    Check(mod>=0,"Payload drop");
+                    int index=run.Pack.towers.Count+mod;
+                    ScrollPack(index/PageSize-packPage); yield return null;
+                    Tap(150,173+53*(index%PageSize)); yield return null;
+                    var old=run.Stats(pinned);
+                    Tap(220,632); yield return null;
+                    Capture("payload");
+                    Tap(951,563); yield return null;
+                    Check(run.Stats(pinned).Hit==old.Hit*2 && run.Stats(pinned).Interval>old.Interval,"Payload applied");
+                }
+                Tap(1410,801); yield return null;
+                Until(); yield return null;
+                Check(run.Phase==Phase.Report && run.Cargo>0,"Sluice wave "+wave);
+                Tap(1000,666); yield return null;
+            }
+            roster=LoadRoster();
+            Check(page==Page.Builders && roster.oren.Progress(Contract.Sluice).runs==1 &&
+                roster.oren.xp==170 && roster.oren.pack.Equipped(arrow.id,Socket.Modification)?.family==RuneBase.Payload,
+                "Sluice reload");
             // Take a second builder through a fresh socket-free rescue and a full replay.
             Tap(1240,474); yield return null;
             Check(builder==Builder.Hag && roster.hag.pack.towers.Count==0,"Fresh Hag");
             for (int attempt=0;attempt<2;attempt++)
             {
                 Tap(990,838); yield return null;
-                if (attempt>0) { Tap(513,684); yield return null; }
+                if (attempt>0) { Tap(290,684); yield return null; }
                 Tap(1300,779); yield return null;
                 Check(run.Count==0 && run.Level(candidate)==1,"No retained field levels");
                 Tap(220,632); yield return null;
