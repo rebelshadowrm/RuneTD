@@ -148,6 +148,7 @@ namespace RuneTD
             var old = GUI.matrix;
             Fill(R(0,0,Screen.width,Screen.height),Color.black);
             GUI.matrix = Matrix4x4.TRS(Offset,Quaternion.identity,Vector3.one*Scale);
+            hovered=null;
             modal = meterOpen || reviewing || inspecting || swapping || treeItem!=null || paused || talents || transfer != null || (page == Page.Field && run.Phase == Phase.Report);
             if (page == Page.Field) Field();
             else Tavern();
@@ -165,6 +166,7 @@ namespace RuneTD
                 else if (reviewing) ReviewFight();
                 else Report();
             }
+            if (hovered!=null) ItemTip();
             if (!saved) Text(R(0,0,1600,26),"Profile unavailable  •  progress may be temporary",18,Red);
             GUI.matrix = old;
         }

@@ -190,6 +190,7 @@ namespace RuneTD
                 var r=R(33,y,386,46);
                 if (i>=count) { Fill(r,Fade(Panel,.5f)); continue; }
                 var entry=visible[i];
+                Hover(r,entry,pack);
                 var t=entry as TowerItem;
                 var jewel=entry as RuneItem;
                 bool tower=t!=null;
