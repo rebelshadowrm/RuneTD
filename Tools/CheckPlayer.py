@@ -1,11 +1,13 @@
 """Run RuneTD's deterministic visual replay on an isolated Windows desktop."""
 import argparse
+import re
 import ctypes as ct
 from ctypes import wintypes as win
 from pathlib import Path
 import subprocess
 import uuid
 import _winapi as windows
+from ReleaseCleanup import plain, register
 
 
 class StartupInfo(ct.Structure):
@@ -56,13 +58,24 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--width", type=int, default=1280)
     parser.add_argument("--height", type=int, default=720)
+    parser.add_argument("--player-dir", default="Windows", help="Direct child of Out containing RuneTD.exe")
     options = parser.parse_args()
     out = Path(__file__).resolve().parents[1] / "Out"
-    (out / "Checks").mkdir(parents=True, exist_ok=True)
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", options.player_dir):
+        parser.error("Use one directory name under Out")
+    player = out / options.player_dir
+    if not plain(out, True) or not plain(player, True) or not plain(player / "RuneTD.exe"):
+        parser.error("Expected a local, unlinked player")
+    (out / "Checks").mkdir(exist_ok=True)
+    if not plain(out / "Checks", True):
+        parser.error("Linked checks directory")
     logfile = out / "Checks" / ("player-" + uuid.uuid4().hex + ".log")
-    code = replay(out / "Windows" / "RuneTD.exe", logfile, options.width, options.height)
+    code = replay(player / "RuneTD.exe", logfile, options.width, options.height)
     lines = logfile.read_text(encoding="utf-8").splitlines()
     run = next((Path(s[12:]) for s in lines if s.startswith("Rune check: ")), None)
     if code or not run or not (run / "result.txt").read_text().startswith("PASS"):
         raise SystemExit(f"Replay failed. See {logfile}\n" + "\n".join(lines[-25:]))
+    if f"Ready: 2 controls, {options.width}x{options.height}" not in lines:
+        raise SystemExit(f"Unexpected title controls or resolution. See {logfile}")
+    register(run, logfile, options.width, options.height, player)
     print("PASS", run)
