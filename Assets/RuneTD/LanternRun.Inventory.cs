@@ -56,11 +56,11 @@ namespace RuneTD
                 Text(R(1300,177,280,30),liveStats ? $"{d.Surface}   ·   Lv {level}   ·   {run.ProgressXP(t)}/{MineDefense.Cost(level)} XP" :
                     $"{t.Rarity}   ·   Item level {t.itemLevel}",18,Ice,false,-1);
                 Text(R(1300,211,280,29),ShotLine(w),19,Cream,false,-1,true);
-                Text(R(1300,243,280,28),liveStats && w.Rule!=null ? FocusEffect(w) : t.Base.Pulse!=null ? $"Threat pulse   ·   {t.Base.Pulse.radius/50f:0.#} m" : d.Support ? "Heal + ward   ·   4.8 m" : FocusEffect(w),liveStats && d.Support ? 15 : 18,Gold,false,-1);
+                Text(R(1300,243,280,28),t.Base.counterOnly ? $"Thorns   ·   {w.Interval/10f:0.#} s cooldown" : liveStats && w.Rule!=null ? FocusEffect(w) : t.Base.Pulse!=null ? $"Threat pulse   ·   {t.Base.Pulse.radius/50f:0.#} m" : d.Support ? "Heal + ward   ·   4.8 m" : FocusEffect(w),liveStats && d.Support ? 15 : 18,Gold,false,-1);
                 if (liveStats)
                 {
                     Text(R(1300,274,280,29),$"{d.HP}/{d.MaxHP} HP   +{d.Ward} ward   ·   {run.Pressure(d)} threat",17,d.HP==0 ? Red : Mint,false,-1);
-                    Text(R(1300,304,280,27),$"Lv +{level-1} hit  ·  {w.Hit*10f/w.Interval:0.#} DPS  ·  {d.Kills+d.WaveKills} slain",16,Muted,false,-1);
+                    Text(R(1300,304,280,27),t.Base.counterOnly ? $"{w.Hit} thorns   ·   {d.Kills+d.WaveKills} slain" : $"Lv +{level-1} hit  ·  {w.Hit*10f/w.Interval:0.#} DPS  ·  {d.Kills+d.WaveKills} slain",16,Muted,false,-1);
                     Text(R(1300,333,280,28),d.HP==0 ? d.LastHit : $"{SocketName(t,Socket.Type)}" +
                         (builder==Builder.Oren ? "   +0.5 m" : "   •   "+builder) +
                         (w.Fourth>0 ? $"   4th +{w.Fourth}" : ""),17,Gold,false,-1);
@@ -212,7 +212,10 @@ namespace RuneTD
                 Text(R(38,445,375,33),$"{Label(candidate)}   ·   {candidate.Rarity}   ·   iLvl {candidate.itemLevel}",18,GradeColor(candidate),true,-1);
                 Text(R(38,481,375,29),ShotLine(w)+(raw ? "    (base)" : "    (projected)"),18,Ice,false,-1);
                 Text(R(38,512,375,29),$"{FocusEffect(w)}   ·   Type   {SocketName(candidate,Socket.Type)}",17,Muted,false,-1);
-                string comparison=candidate.family==TowerBase.Vanguard ? "Pulses threat. Taunt nearby attackers." :
+                string comparison=candidate.Base.counterOnly ? "Thorns only. Attack speed shortens cooldown." :
+                    candidate.Base.block>0 ? "Armored. Blocks every fourth hit." :
+                    candidate.Base.stagger>0 ? "Evades and delays incoming damage." :
+                    candidate.family==TowerBase.Vanguard ? "Pulses threat. Taunt nearby attackers." :
                     candidate.family==TowerBase.Chime ? "Heals and shields a nearby ally." : "Place on the floor or a raised stone ledge.";
                 if (pinned!=null)
                 {

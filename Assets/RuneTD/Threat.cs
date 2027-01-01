@@ -7,7 +7,7 @@ namespace RuneTD
     {
         public bool Tank => Item.family==TowerBase.Vanguard;
         public bool Support => Item.family==TowerBase.Chime;
-        public int ExtraHP, Debt, Dodge;
+        public int ExtraHP, Debt, Dodge, Block;
         public int MaxHP => ExtraHP+Item.Base.health;
         public int HP, Ward, Taken, Aid, WaveTaken, WaveAid, TauntCooldown;
         public Defender Protector;
@@ -16,7 +16,7 @@ namespace RuneTD
         public void Restore()
         {
             HP=MaxHP;
-            Dodge=0;
+            Block=Dodge=0;
             Debt=Ward=WaveTaken=WaveAid=Cooldown=Shots=WaveDamage=WaveKills=TauntCooldown=0;
             Protector=null;
             LastHit=null;
@@ -121,7 +121,16 @@ namespace RuneTD
             if (d==null) return;
             if (!e.Reaches(d)) { Log(e,"Missed "+Name(d)); return; }
             int damage=(secondary ? 6 : 10)+e.ExtraDamage;
-            d.Dodge+=Stats(d.Item).Evasion;
+            var weapon=Stats(d.Item);
+            var body=d.Item.Base;
+            d.Block+=body.block;
+            if (d.Block>=100)
+            {
+                d.Block-=100;
+                Log(e,"Blocked by "+Name(d));
+                return;
+            }
+            if (!body.counterOnly) d.Dodge+=weapon.Evasion;
             if (d.Dodge>=100)
             {
                 d.Dodge-=100;
@@ -138,13 +147,19 @@ namespace RuneTD
             int net=Mitigate(d,e.Element,damage-absorbed);
             if (damage-absorbed!=net || absorbed>0)
                 Log(e,$"{e.Element} {damage} to {Name(d)}   ·   ward {absorbed}   ·   after defense {net}");
-            int debt=Builder==Builder.Hag ? net/2 : 0;
+            // Stack independent delays on the remaining fraction of the hit.
+            int debt=net*(Builder==Builder.Hag ? 50+body.stagger/2 : body.stagger)/100;
             if (debt>0)
             {
                 d.Debt+=debt;
                 Repeat(new Echo { Source=d, Ally=d, Enemy=e, Debt=debt, Secondary=secondary });
             }
             Wound(e,d,net-debt,secondary,false);
+            if (d.HP>0 && body.counterOnly && d.Cooldown==0 && e.Health>0 && d.Covers(e.Position,weapon))
+            {
+                d.Cooldown=weapon.Interval;
+                Resolve(d,e,weapon);
+            }
             if (d.HP>0 && net>0) RunPassives(d,Trigger.Hurt,e,net);
         }
 

@@ -10,8 +10,47 @@ static class CheckEngine
         if (!ok) throw new Exception("Engine: "+why);
     }
 
+    static void Defenses()
+    {
+        foreach (string key in new[]{"Arrow","Cannon","Knight","Monk","Oakheart","Barricade"})
+        {
+            var g=new MineDefense(Builder.Mara,new Mastery{xp=350});
+            var t=g.Pack.AddBase(key,5);
+            Check(g.Place(t,MineMap.Trail(3)),"Deploy "+key);
+            var d=g.At(0);
+            var enemy=new Crawler{Progress=3,Health=100,Attack=Attack.Slash};
+            g.Enemies.Add(enemy);
+            if (key=="Barricade")
+            {
+                Check(!g.Place(g.Pack.towers[0],new Point(456,290)),"Wall spacing");
+                var haste=g.Pack.Add(RuneBase.Haste);
+                Check(g.Pack.Preview(haste.id,t.id).Confirm() && g.Stats(t).Interval==6,"Thorn cooldown");
+                g.Start();
+                g.Tick();
+                Check(d.Shots==0 && enemy.Threat(d)>0,"Passive wall threat");
+            }
+            int hits=key=="Arrow" || key=="Cannon" ? 2 : 4;
+            for(int i=0;i<hits;i++) g.Strike(enemy,d,false);
+            switch(key)
+            {
+                case "Arrow": Check(d.HP==12,"Arrow baseline"); break;
+                case "Cannon": Check(d.HP==28 && g.Stats(t).Interval==16,"Off-tank"); break;
+                case "Knight": Check(d.HP==41,"Block"); break;
+                case "Monk": Check(d.HP==53 && d.Debt==9,"Evasion and innate stagger"); break;
+                case "Oakheart": Check(d.HP==76,"Life tank"); break;
+                case "Barricade":
+                    Check(d.HP==66 && enemy.Health==95 && d.Cooldown==6,"One counter per swarm");
+                    for(int i=0;i<6;i++) g.Tick();
+                    g.Strike(enemy,d,false);
+                    Check(enemy.Health==90,"Counter ready");
+                    break;
+            }
+        }
+    }
+
     public static void Run(string json)
     {
+        Defenses();
         var loader=new JavaScriptSerializer();
         var test=loader.Deserialize<TowerCatalog>(json);
         test.bases[0].passives=new[]{"unknown"};

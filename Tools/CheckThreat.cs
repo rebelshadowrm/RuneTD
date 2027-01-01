@@ -57,7 +57,7 @@ static class CheckThreat
         Expect(e.Windup==8 && e.Target==first && e.Second==(eligible ? second : null),"Commit "+attack+" ridge "+ridge);
         if (death) second.HP=0;
         for(int i=0;i<8;i++) g.Tick();
-        Expect(first.HP==first.MaxHP-10 && second.WaveTaken==(eligible && !death ? 6 : 0) && third.WaveTaken==0,
+        Expect(first.HP==first.MaxHP-10 && second.WaveTaken==(eligible && !death ? 5 : 0) && third.WaveTaken==0,
                "No retarget during wind-up");
         if (death) Expect(g.Trace.Any(s=>s.Contains("Missed")),"Lost secondary target logged");
     }
