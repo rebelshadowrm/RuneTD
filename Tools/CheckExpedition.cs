@@ -203,6 +203,7 @@ static class CheckExpedition
         CheckThreat.Run();
         CheckLoot.Run();
         CheckBuilders.Run();
+        foreach(var builder in Guild.Order) CheckContracts.Run(builder);
         foreach (var who in Guild.Order) MineRules(who);
         InventoryRules();
         OpeningMatrix();

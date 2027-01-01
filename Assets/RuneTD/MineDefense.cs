@@ -6,7 +6,7 @@ namespace RuneTD
     public readonly struct Weapon
     {
         public readonly int Hit, Interval, Radius, Splash, Burn, Bounces, Chains, Period;
-        public Weapon(TowerItem item, RuneItem type, int level, bool survey, bool cadence=false, Mastery skills=null)
+        public Weapon(TowerItem item, RuneItem type, int level, bool survey, bool cadence=false, Mastery skills=null, bool haste=false)
         {
             bool cannon = item.family == TowerBase.Cannon;
             Hit = (cannon ? 7 : 4) + level - 1;
@@ -20,6 +20,7 @@ namespace RuneTD
             Period=cadence ? 5 : 10;
             if (Bounces>0) { Hit=level+2; Interval=12; }
             Burn = type?.family == RuneBase.Ignite ? 2 : 0;
+            if (haste) Interval=Math.Max(1,Interval*4/5);
             if (skills!=null)
             {
                 Hit+=skills.Bonus(Gift.Powder)+skills.Bonus(Gift.Bastion)+(type!=null ? skills.Bonus(Gift.Inscription,2) : 0);
@@ -43,10 +44,10 @@ namespace RuneTD
 
     public sealed partial class Crawler
     {
-        public bool Boss;
+        public bool Boss, Reverse, Sapper;
         public int Health, MaxHealth, Age, Period;
         public float Progress;
-        public Point Position => MineMap.Trail(Progress);
+        public Point Position => MineMap.Trail(Reverse ? Math.Max(0,12-Progress) : Progress);
         public Defender IgnitedBy;
         public int Ticks, Burn, NextTick;
     }
@@ -88,15 +89,19 @@ namespace RuneTD
         public event Action<Defender, Point, int, bool> Hit;
         public event Action<bool> Breach;
 
-        public MineDefense(Builder builder, Mastery mastery, bool drill=false)
+        public MineDefense(Builder builder, Mastery mastery, bool drill=false, Contract mission=Contract.Rescue)
         {
+            if (!mastery.CanEnter(mission) || (drill && mission!=Contract.Rescue))
+                throw new InvalidOperationException("Contract locked");
+            Mission=mission;
             Drill=drill;
             Mastery=drill ? new Mastery() : mastery;
             Builder = builder;
             Line = new Deployment(Pack);
             Brace = builder == Builder.Mara;
             if (Pack.towers.Count==0) Pack.Add(TowerBase.Arrow);
-            Drops=new Loot(Pack.towers[0].id,Mastery.clears);
+            cycle=Returning ? Mastery.Progress(Mission)?.runs ?? 0 : Mastery.clears;
+            Drops=new Loot(Pack.towers[0].id,cycle,Mission);
             if (Drill)
             {
                 Pack.Add(TowerBase.Vanguard);
@@ -117,11 +122,12 @@ namespace RuneTD
         public Weapon Stats(TowerItem item, bool raw = false) =>
             new Weapon(item, raw ? null : Pack.Equipped(item.id, Socket.Type),
                        raw ? 1 : Level(item), !raw && Builder==Builder.Oren,
-                       !raw && Pack.Equipped(item.id,Socket.Augment)?.family==RuneBase.Cadence,raw ? null : Mastery);
+                       !raw && Pack.Equipped(item.id,Socket.Augment)?.family==RuneBase.Cadence,raw ? null : Mastery,
+                       !raw && Pack.Equipped(item.id,Socket.Augment)?.family==RuneBase.Haste);
 
         public string CheckPlacement(TowerItem item, Point p, out Surface surface)
         {
-            string error = MineMap.Check(p, out surface);
+            string error = MineMap.Check(p, out surface, Reversed);
             if (Phase!=Phase.Plan || item==null || Pack.FindTower(item.id)!=item) return "Select an owned tower";
             if (error != null) return error;
             if (Count==Expedition.Capacity && Line.SlotOf(item.id)<0) return "All five slots occupied";
@@ -175,6 +181,7 @@ namespace RuneTD
             Clock=Spawned=Kills=0;
             Enemies.Clear();
             Reward="";
+            BuilderXP=0;
             Trace.Clear();
             echoes.Clear();
             Drops.Reset();
@@ -229,21 +236,7 @@ namespace RuneTD
                 d.Aid+=d.WaveAid;
                 d.WaveDamage=d.WaveKills=d.WaveTaken=d.WaveAid=0;
             }
-            if (Drill) return;
-            // Escapes still leave the clear chest available for missing lessons.
-            if (Wave<=Mastery.paidThrough)
-            {
-                Drops.Pending.Clear();
-                Reward="Already collected on an earlier visit";
-                return;
-            }
-            Reward=Drops.Bank(Pack,Wave);
-            Mastery.paidThrough=Wave;
-            if (Wave==LastWave)
-            {
-                Mastery.clears++;
-                Mastery.paidThrough=0;
-            }
+            SettleWave();
         }
 
         // One step per tenth of a second. XP stays provisional until the cart survives.
@@ -252,13 +245,7 @@ namespace RuneTD
             if (Phase!=Phase.Fight) return;
             if (Spawned<Size && Clock==Spawned*(Drill ? 21 : Wave<=2 ? 22 : 11))
             {
-                bool boss=!Drill && Wave==LastWave && Spawned==Size-1;
-                int hp=Drill ? 23 : boss ? 86 : Wave<=2 ? 8 : Wave==3 ? 10 : 15+2*(Wave-4);
-                Enemies.Add(new Crawler { Health=hp, MaxHealth=hp, Number=Spawned+1, Boss=boss,
-                    Attack=Drill ? (Spawned%2==0 ? Attack.Slash : Attack.Spit) :
-                        boss || (Wave>=7 && Spawned%5==2) ? Attack.Spit :
-                        Wave>=4 && Spawned%3==0 ? Attack.Slash : Attack.None,
-                    Hateful=Drill || Wave>=8 });
+                Enemies.Add(Spawn());
                 Spawned++;
             }
             PulseEffects();
@@ -276,7 +263,7 @@ namespace RuneTD
             {
                 if (e.Health<=0) continue;
                 if (Attacking(e)) continue;
-                e.Progress=++e.Age/(e.Boss ? 18f : 12f);
+                e.Progress=++e.Age/(e.Boss ? 18f : e.Sapper ? 10f : 12f);
                 if (e.Progress<12) continue;
                 if (e.Boss) { Cargo=0; Brace=false; }
                 else if (!Brace) Cargo--;
