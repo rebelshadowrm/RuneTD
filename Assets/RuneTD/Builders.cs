@@ -13,7 +13,7 @@ namespace RuneTD
             "Give all towers 0.5 m more reach.",
             "Give every tower 10 extra health.",
             "First shot each wave deals +4 damage.",
-            "Hits, heals and wards echo over time.\nStagger half of incoming damage.",
+            "Fateweave repeats hits, heals and wards.\nTake half of incoming damage later.",
             "Every 3 seconds, restore 2 health\nto each surviving tower."
         };
         public static readonly string[] Replies={

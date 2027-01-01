@@ -34,6 +34,16 @@ namespace RuneTD
         bool ClickAt(Vector2 position)
         {
             pointer = position;
+            if (page==Page.Builders && !talents)
+            {
+                for(int n=Outlines.Length-1;n>=0;n--)
+                    if (Inside(Outlines[n],position.x*1672/1600,position.y*941/900))
+                    {
+                        builder=Guild.Order[n];
+                        ResetFocus();
+                        return true;
+                    }
+            }
             for (int i = actions.Count - 1; i >= 0; i--)
                 if (actions[i].Area.Contains(position))
                 {
@@ -132,13 +142,6 @@ namespace RuneTD
             else Cell(gear,role == Role.Vanguard ? 0 : 1, Square(center,size*.84f));
         }
 
-        void Portrait(Builder who, Rect r)
-        {
-            Frame(r,Copper,Ink);
-            GUI.DrawTextureWithTexCoords(In(r,4), tavern, who == Builder.Mara
-                ? R(.155f,.50f,.15f,.266f) : R(.698f,.494f,.15f,.266f));
-        }
-
         static void Bar(Rect r, float fraction, Color color)
         {
             Fill(r,Ink);
@@ -186,7 +189,7 @@ namespace RuneTD
 
         void Tavern()
         {
-            GUI.DrawTexture(Full,tavern,ScaleMode.ScaleAndCrop);
+            if (page!=Page.Builders) GUI.DrawTexture(Full,tavern,ScaleMode.ScaleAndCrop);
             if (page == Page.Title)
             {
                 Gem(new Vector2(800,36),21,Ice);
@@ -199,14 +202,12 @@ namespace RuneTD
             }
             else if (page == Page.Builders)
             {
-                Text(R(0,43,1600,80),"Choose a Builder",53,Cream,true);
-                Text(R(0,125,1600,42),"Select a builder to preview their talents.",21,Gold);
-                for(int i=0;i<Guild.Order.Length;i++) BuilderChoice(Guild.Order[i],i);
+                CompanyChoice();
                 Button(R(1192,809,327,66),"Practice   •   Threat",()=>EnterMine(true));
-                Button(R(446,809,150,66),"Back",Back);
+                Button(R(81,809,242,66),"Back",Back);
                 int points = roster.For(builder).Points;
-                Button(R(608,809,232,66),points > 0 ? $"Talents  (+{points})" : "Talents",OpenTraining);
-                Button(R(852,809,302,66),StoryLabel(roster.For(builder)),Primary,true,24);
+                Button(R(412,809,343,66),points > 0 ? $"Talents  (+{points})" : "Talents",OpenTraining);
+                Button(R(776,809,395,66),StoryLabel(roster.For(builder)),Primary,true,24);
             }
             else if (page==Page.Contracts) Contracts();
             else if (page==Page.Surveys) SurveyBoard();

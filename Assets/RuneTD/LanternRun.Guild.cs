@@ -8,43 +8,6 @@ namespace RuneTD
         int inspected;
         static Color Banner(int region) => region==0 ? Gold : region==1 ? Ice : RGB(0xdda0ff);
 
-        void Emblem(Builder who,Rect rect)
-        {
-            if (who==Builder.Mara || who==Builder.Oren) Portrait(who,rect);
-            else
-            {
-                Frame(rect,Banner(Guild.Region(who)),Ink);
-                if (who==Builder.Fletch) Cell(sheet,0,In(rect,4));
-                else Cell(gear,who==Builder.Warden ? 0 : who==Builder.Hag ? 3 : 1,In(rect,6));
-            }
-        }
-
-        void BuilderChoice(Builder who,int index)
-        {
-            int group=index/2, x=60+500*group, y=404+186*(index%2);
-            var m=roster.For(who);
-            bool active=builder==who;
-            var tint=Banner(group);
-            if (index%2==0)
-            {
-                Fill(R(x,351,480,48),Fade(Ink,.90f));
-                Text(R(x,350,480,48),Guild.Regions[group],23,tint,true);
-                Gem(new Vector2(x+42,375),12,tint);
-                Gem(new Vector2(x+438,375),12,tint);
-            }
-            Rect card=R(x,y,480,174);
-            bool over=Hot(card,()=>builder=who);
-            Frame(card,active ? tint : over ? Cream : Edge,active ? RGB(0x263044) : Ink);
-            Emblem(who,R(x+17,y+20,96,96));
-            Text(R(x+130,y+12,337,44),Guild.Titles[(int)who],24,active ? tint : Cream,true,-1);
-            Text(R(x+131,y+57,336,58),Guild.Perks[(int)who],18,Muted,false,-1);
-            if (m.pack.towers.Count>0)
-                Text(R(x+21,y+119,265,30),"In progress",16,Muted,false,-1);
-            if (active || m.discipline!=Discipline.None)
-                Text(R(x+312,y+119,146,30),m.discipline==Discipline.None ? "SELECTED" : Quests.Title(m.discipline),16,tint,false,1,true);
-
-        }
-
         void OpenTraining()
         {
             talents=true;
