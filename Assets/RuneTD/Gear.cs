@@ -5,7 +5,7 @@ namespace RuneTD
 {
     public enum FrameKind { Standard, Repeater, Longbow }
     public enum Quality { Common, Magic, Rare }
-    public enum Stat { Impact, Reach, Speed, Volley, Blast, Cinders, Armor, Arc }
+    public enum Stat { Impact, Reach, Speed, Volley, Blast, Cinders, Armor, Arc, FireWard }
 
     [Serializable]
     public sealed class Affix
@@ -26,6 +26,7 @@ namespace RuneTD
                     case Stat.Blast: return $"+{value/50f:0.00} m splash radius";
                     case Stat.Cinders: return "+"+value+" burn per tick for 3 s";
                     case Stat.Armor: return "+"+value+" tower health";
+                    case Stat.FireWard: return "+"+value+"% fire resistance";
                     default: return "+"+value+" chain per contact";
                 }
             }
@@ -72,7 +73,8 @@ namespace RuneTD
         static readonly Rule[] Rules={
             new Rule(15,1,2,1), new Rule(12,8,16,8), new Rule(6,1,1,1,Tags.Weapon,2),
             new Rule(10,2,4,2), new Rule(9,20,35,15,Tags.Area), new Rule(7,1,1,1,Tags.Periodic),
-            new Rule(15,8,14,6,Tags.Guard), new Rule(3,1,1,0,Tags.Elemental,1)
+            new Rule(15,8,14,6,Tags.Guard), new Rule(3,1,1,0,Tags.Elemental,1),
+            new Rule(10,10,16,6,Tags.Guard)
         };
 
         static int Ceiling(Gear item,Rule rule) => Math.Min(rule.MaxTier,item.itemLevel>=5 ? 3 : item.itemLevel>=3 ? 2 : 1);
@@ -133,7 +135,7 @@ namespace RuneTD
         {
             if (item.rolls.Length!=0 || minimum<0 || minimum>Slots) throw new ArgumentException("Invalid drop");
             var rng=new Random(Convert.ToInt32(item.id.Substring(8,7),16));
-            if (item is TowerItem t && t.family==TowerBase.Arrow && t.itemLevel>=3)
+            if (item is TowerItem t && t.family==TowerBase.Arrow && string.IsNullOrEmpty(t.baseKey) && t.itemLevel>=3)
                 t.frame=rng.Next(2)==0 ? FrameKind.Longbow : FrameKind.Repeater;
             int chance=rng.Next(100);
             int count=Math.Max(minimum,chance<7 ? 3 : chance<20 ? 2 : chance<50 ? 1 : 0);

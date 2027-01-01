@@ -21,39 +21,37 @@ namespace RuneTD
         public readonly List<Contact> Contacts=new List<Contact>();
         public event Action<Point, Point, bool> Jump;
 
-        Crawler Nearest(Crawler source, HashSet<Crawler> visited, int radius)
+        int ShotBonus(Defender d,Weapon weapon)
         {
-            Crawler found=null;
-            float best=radius;
-            foreach (var other in Enemies)
-            {
-                if (other.Health<=0 || other==source || (visited!=null && visited.Contains(other))) continue;
-                float distance=other.Position.Distance(source.Position);
-                if (distance>best || (distance==best && found!=null)) continue;
-                found=other;
-                best=distance;
-            }
-            return found;
+            int bonus=++d.Shots%4==0 ? weapon.Fourth : 0;
+            if (Builder==Builder.Fletch && d.Shots==1) bonus+=Mastery.Has(Discipline.FirstFlight) ? 19 : 4;
+            return bonus;
         }
 
+        internal void Resolve(Defender d,Crawler first,Weapon weapon) =>
+            ImpactShot(d,first,weapon,ShotBonus(d,weapon));
+
         // Only primary contacts start chains. Each branch gets a fresh visited set.
-        internal void Resolve(Defender d,Crawler first,Weapon weapon)
+        void ImpactShot(Defender d,Crawler first,Weapon weapon,int bonus)
         {
             var visited=new HashSet<Crawler>();
             Crawler primary=first, previous=null;
-            int bonus=++d.Shots%4==0 ? weapon.Fourth : 0;
-            if (Builder==Builder.Fletch && d.Shots==1) bonus+=Mastery.Has(Discipline.FirstFlight) ? 19 : 4;
+            var chain=TowerCatalog.Action("Chain");
+            var splash=TowerCatalog.Action("Splash");
             for(int i=0;i<=weapon.Bounces && primary!=null;i++)
             {
                 visited.Add(primary);
                 Contacts.Add(new Contact(primary.Number,previous?.Number ?? 0,primary.Number,false));
                 if (previous!=null) Jump?.Invoke(previous.Position,primary.Position,false);
-                Damage(d,primary,weapon.Hit+bonus,i==0);
+                int hp=primary.Health;
+                Damage(d,primary,weapon.Hit+bonus,i==0 && weapon.Speed==0);
+                if (hp==primary.Health) break;
+                RunPassives(d,Trigger.PrimaryDamage,primary,hp-primary.Health);
                 if (primary.Health>0) ApplyPrimary(d,primary,weapon,weapon.Hit+bonus);
                 if (weapon.Splash>0)
                     foreach (var other in Enemies)
                         if (other!=primary && primary.Position.Distance(other.Position)<=weapon.Splash)
-                            Damage(d,other,Math.Max(1,weapon.Hit/2),false);
+                            Secondary(d,other,splash,weapon.Hit);
 
                 if (weapon.Chains>0)
                 {
@@ -61,20 +59,20 @@ namespace RuneTD
                     var from=primary;
                     for (int j=0;j<weapon.Chains;j++)
                     {
-                        var target=Nearest(from,branch,weapon.ArcRadius);
+                        var target=Acquire(from.Position,weapon.ArcRadius,chain.Select,branch);
                         if (target==null) break;
                         branch.Add(target);
                         Contacts.Add(new Contact(primary.Number,from.Number,target.Number,true));
                         Jump?.Invoke(from.Position,target.Position,true);
                         int before=target.Health;
-                        Damage(d,target,Math.Max(1,weapon.Hit/2),false);
+                        Secondary(d,target,chain,weapon.Hit);
                         RecordRune(d,weapon.Effect==Operation.Arc ? weapon.RuneId : null,target,"Arc",before-target.Health,
                             primary.Number,j+1);
                         from=target;
                     }
                 }
                 previous=primary;
-                if (i<weapon.Bounces) primary=Nearest(previous,visited,160);
+                if (i<weapon.Bounces) primary=Acquire(previous.Position,160,Target.Nearest,visited);
             }
         }
     }

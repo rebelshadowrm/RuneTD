@@ -1,0 +1,28 @@
+{
+  "bases": [
+    { "key":"Arrow", "family":"Arrow", "level":1, "attack":4, "interval":8, "range":175, "health":32 },
+    { "key":"Repeater", "family":"Arrow", "level":3, "attack":3, "interval":5, "range":160, "health":32 },
+    { "key":"Longbow", "family":"Arrow", "level":3, "attack":8, "interval":13, "range":220, "health":32, "projectileSpeed":500 },
+    { "key":"Cannon", "family":"Cannon", "level":1, "attack":7, "interval":16, "range":162, "area":101, "health":32 },
+    { "key":"Bounce", "family":"Bounce", "level":1, "attack":3, "interval":12, "range":175, "bounces":2, "health":32 },
+    { "key":"Vanguard", "family":"Vanguard", "level":1, "attack":1, "interval":14, "range":150, "health":68,
+      "passives":["Challenge"] },
+    { "key":"Chime", "family":"Chime", "level":1, "attack":1, "interval":15, "range":160, "health":25,
+      "passives":["Mend"] },
+    { "key":"Cinder", "family":"Vanguard", "level":4, "attack":1, "interval":17, "range":140, "health":60,
+      "armor":2, "fire":25, "evasion":10, "passives":["Challenge","Retaliate"],
+      "modifiers":[{"kind":"Gain", "source":"Fire", "stat":"Hit", "amount":10}],
+      "contract":"Foundry", "wave":2 }
+  ],
+  "grants": [
+    { "origin":"Talent", "name":"Shell", "modifiers":[{"kind":"Add","stat":"Area","amount":70}] },
+    { "origin":"Discipline", "name":"Shatter", "family":"Cannon", "modifiers":[{"kind":"Add","stat":"Area","amount":60}] }
+  ],
+  "keywords": [
+    { "key":"Challenge", "trigger":"Pulse", "target":"All", "payload":"Threat", "radius":220, "period":8, "falloff":26 },
+    { "key":"Mend", "trigger":"Pulse", "target":"MostMissing", "payload":"Aid", "radius":240, "period":16, "amount":4, "ward":3 },
+    { "key":"Retaliate", "trigger":"Hurt", "target":"Attacker", "payload":"Damage", "radius":160, "amount":2 },
+    { "key":"Chain", "trigger":"PrimaryDamage", "target":"Nearest", "payload":"Damage", "radius":180, "percent":50 },
+    { "key":"Splash", "trigger":"PrimaryDamage", "target":"All", "payload":"Damage", "percent":50 }
+  ]
+}

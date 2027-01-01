@@ -200,7 +200,11 @@ static class CheckExpedition
 
     static void Main(string[] args)
     {
+        string content=System.IO.Path.GetDirectoryName(args.Length>0 ? args[0] : "Assets/RuneTD/Resources/Runes.json");
+        var towers=System.IO.File.ReadAllText(System.IO.Path.Combine(content,"Towers.json"));
+        TowerCatalog.Install(new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<TowerCatalog>(towers));
         CheckRunes.Run(System.IO.File.ReadAllText(args.Length>0 ? args[0] : "Assets/RuneTD/Resources/Runes.json"));
+        CheckEngine.Run(towers);
         CheckQuests.Run();
         CheckSurveys.Run();
         CheckGear.Run();

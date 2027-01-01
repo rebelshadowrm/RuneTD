@@ -74,6 +74,7 @@ namespace RuneTD
 
         void CloseDetails()
         {
+            if (showStats) { showStats=false; return; }
             if (order!=null) { order.Cancel(); order=null; }
             else
             {
@@ -130,6 +131,7 @@ namespace RuneTD
             Gear other=rune==null ? (Gear)pinned : run.Pack.Equipped(pinned?.id,rune.Slot);
             if (other==selected) other=null;
             Frame(R(109,77,1382,745),Copper,Ink);
+            if (showStats) { StatReport(); return; }
             if (order!=null)
             {
                 var cost=order.Cost;
@@ -147,6 +149,7 @@ namespace RuneTD
             if (unlocked) Bench(selected);
             else Text(R(140,99,1320,63),"Equipment",38,Cream,true);
             GearCard(selected,152,"INVENTORY");
+            if (rune==null) Button(R(503,191,248,48),"Stat sources",()=>{ showStats=true; statPage=0; },true,18);
             GearCard(other,819,other==null ? "ROLL POOL" :
                 rune==null ? "ON THE FIELD" : "IN THIS SOCKET");
             if (unlocked) return;

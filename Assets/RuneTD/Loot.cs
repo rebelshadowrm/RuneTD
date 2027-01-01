@@ -101,6 +101,13 @@ namespace RuneTD
                     Forge.RollDrop(drop,item==Find.Arrow ? 1 : 0);
             }
             string result=string.Join("   ·   ",Pending);
+            foreach(var b in TowerCatalog.All)
+            {
+                if (b.wave==0 || b.Mission!=mission || wave!=b.wave || pack.towers.Exists(t=>t.Name==b.key)) continue;
+                var bonus=pack.AddBase(b.key,1+(int)mission);
+                Forge.RollDrop(bonus);
+                result=b.key+(result.Length==0 ? "" : "   ·   "+result);
+            }
             Pending.Clear();
             return result;
         }

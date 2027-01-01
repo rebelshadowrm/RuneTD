@@ -7,8 +7,8 @@ namespace RuneTD
     {
         public bool Tank => Item.family==TowerBase.Vanguard;
         public bool Support => Item.family==TowerBase.Chime;
-        public int ExtraHP, Debt;
-        public int MaxHP => ExtraHP+(Tank ? 68 : Support ? 25 : 32);
+        public int ExtraHP, Debt, Dodge;
+        public int MaxHP => ExtraHP+Item.Base.health;
         public int HP, Ward, Taken, Aid, WaveTaken, WaveAid, TauntCooldown;
         public Defender Protector;
         public string LastHit;
@@ -16,6 +16,7 @@ namespace RuneTD
         public void Restore()
         {
             HP=MaxHP;
+            Dodge=0;
             Debt=Ward=WaveTaken=WaveAid=Cooldown=Shots=WaveDamage=WaveKills=TauntCooldown=0;
             Protector=null;
             LastHit=null;
@@ -50,7 +51,7 @@ namespace RuneTD
                 d.Surface==Surface.Floor && Position.Distance(d.Position)<=157+ExtraReach;
         }
 
-        public static int Pulse(float distance) => Math.Max(0, (int)Math.Ceiling((220-distance)/26));
+        public static int Pulse(float distance) => TowerCatalog.Action("Challenge").Threat(distance);
 
         // Rank the living list before checking reach. Forced focus temporarily wins
         // without overwriting organic threat. Equal scores keep the lower slot.
@@ -101,18 +102,18 @@ namespace RuneTD
             return success;
         }
 
-        void Assist(Defender d)
+        void Assist(Defender d,Keyword rule)
         {
             Defender ally=null;
             for(int i=0;i<Expedition.Capacity;i++)
             {
                 var other=At(i);
-                if (other==null || other==d || other.HP==0 || d.Position.Distance(other.Position)>240) continue;
+                if (other==null || other==d || other.HP==0 || d.Position.Distance(other.Position)>rule.radius) continue;
                 if (other.HP==other.MaxHP && other.Ward>0) continue;
                 if (ally==null || other.MaxHP-other.HP>ally.MaxHP-ally.HP) ally=other;
             }
             if (ally==null) return;
-            ApplyAid(d,ally,4+Mastery.Bonus(Gift.Salve,2),ally.Ward==0 ? (Mastery.Has(Discipline.Chorus) ? 8 : 3) : 0);
+            ApplyAid(d,ally,rule.amount+Mastery.Bonus(Gift.Salve,2),ally.Ward==0 ? rule.ward+(Mastery.Has(Discipline.Chorus) ? 5 : 0) : 0);
         }
 
         internal void Strike(Crawler e,Defender d,bool secondary)
@@ -120,10 +121,19 @@ namespace RuneTD
             if (d==null) return;
             if (!e.Reaches(d)) { Log(e,"Missed "+Name(d)); return; }
             int damage=(secondary ? 6 : 10)+e.ExtraDamage;
+            d.Dodge+=Stats(d.Item).Evasion;
+            if (d.Dodge>=100)
+            {
+                d.Dodge-=100;
+                Log(e,"Evaded by "+Name(d));
+                return;
+            }
             int absorbed=Math.Min(d.Ward,damage);
             d.Ward-=absorbed;
             if (absorbed>0) d.Protector.WaveAid+=absorbed;
-            int net=Math.Max(0,damage-absorbed-Mastery.Bonus(Gift.Plate)-(Mastery.Has(Discipline.Bulwark) ? 3 : 0));
+            int net=Mitigate(d,e.Element,damage-absorbed);
+            if (damage-absorbed!=net || absorbed>0)
+                Log(e,$"{e.Element} {damage} to {Name(d)}   ·   ward {absorbed}   ·   after defense {net}");
             int debt=Builder==Builder.Hag ? net/2 : 0;
             if (debt>0)
             {
@@ -131,6 +141,20 @@ namespace RuneTD
                 Repeat(new Echo { Source=d, Ally=d, Enemy=e, Debt=debt, Secondary=secondary });
             }
             Wound(e,d,net-debt,secondary,false);
+            if (d.HP>0 && net>0) RunPassives(d,Trigger.Hurt,e,net);
+        }
+
+        // A melee unit cannot follow threat onto a ridge. Preserve the full
+        // threat table for telemetry and never promote rank three for a hateful.
+        internal Defender ReachableFallback(Crawler enemy)
+        {
+            Defender best=null;
+            for(int i=0;i<Expedition.Capacity;i++)
+            {
+                var d=At(i);
+                if (enemy.Reaches(d) && enemy.Threat(d)>enemy.Threat(best)) best=d;
+            }
+            return best;
         }
 
         // A wind-up stops movement. Each enemy commits at most twice, so even
@@ -151,6 +175,11 @@ namespace RuneTD
             }
             if (e.Attacks>=2) return false;
             e.Rank(this,out var first,out var second);
+            if (e.Attack==Attack.Slash && first!=null && first.Surface==Surface.Ridge)
+            {
+                first=ReachableFallback(e);
+                second=null;
+            }
             if (e.Target!=first)
             {
                 Log(e,$"{Name(e.Target)} → {Name(first)}  {e.Threat(first)} threat");

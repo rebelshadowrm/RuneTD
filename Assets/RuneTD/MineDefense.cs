@@ -9,73 +9,61 @@ namespace RuneTD
         public readonly Operation Effect;
         public readonly RuneRule Rule;
         public readonly string RuneId;
-        public int ArcRadius => Effect==Operation.Arc ? Rule.Radius : 180;
+        public int ArcRadius => TowerCatalog.Action("Chain").radius;
         public int BurnPeriod => (Effect==Operation.Burn ? Rule.Period : 10)*Period;
         public int BurnCount => (Effect==Operation.Burn ? Rule.Duration : 30)*10/BurnPeriod;
         public int TickDamage(int hit) => Burn+(Effect==Operation.Burn ? Math.Max(1,hit*Rule.Amount/100) : 0);
-        static int Sum(Stat stat,TowerItem item,RuneItem type,RuneItem aug,RuneItem mod) =>
-            item.Bonus(stat)+(type?.Bonus(stat) ?? 0)+(aug?.Bonus(stat) ?? 0)+(mod?.Bonus(stat) ?? 0);
+        public readonly int Health, Armor, Evasion, FireRes, LightningRes, IceRes, MysticRes, Speed, Threat;
+        public int Resistance(Element element) => element==Element.Fire ? FireRes :
+            element==Element.Ice ? IceRes : element==Element.Lightning ? LightningRes :
+            element==Element.Mystic ? MysticRes : 0;
 
-        public Weapon(TowerItem item, RuneItem type, int level, bool survey, Mastery skills=null, int talents=0, RuneItem aug=null, RuneItem mod=null,int rangeAdjustment=0,int tempo=0)
+        public Weapon(TowerItem item, RuneItem type, int level, bool survey, Mastery skills=null, int talents=0, RuneItem aug=null, RuneItem mod=null,int rangeAdjustment=0,int tempo=0,bool warden=false,List<string> trace=null)
         {
             Rule=type?.Rule;
             RuneId=type?.id;
             Effect=Rule?.On(item.family) ?? Operation.None;
             bool cadence=aug?.Rule.On(item.family)==Operation.IntervalRate;
-            bool cannon = item.family == TowerBase.Cannon;
-            Hit = (cannon ? 7 : 4) + level - 1;
-            Interval = cannon ? 16 : 8;
-            if (item.frame==FrameKind.Longbow) { Hit+=4; Interval=13; }
-            if (item.frame==FrameKind.Repeater) { Hit--; Interval=5; }
-            Radius = (cannon ? 162 : 175) + (survey ? 25 : 0);
-            Splash = (cannon ? 101 : 0) + (Effect==Operation.Splash ? Rule.Radius : 0);
-            if (item.family==TowerBase.Vanguard) { Hit=level; Radius=150+(survey ? 25 : 0); Interval=14; }
-            if (item.family==TowerBase.Chime) { Hit=level; Radius=160+(survey ? 25 : 0); Interval=15; }
-            Bounces=item.family==TowerBase.Bounce ? 2 : 0;
-            Chains=Effect==Operation.Arc ? Rule.Amount : 0;
-            Period=10;
-            if (Bounces>0) { Hit=level+2; Interval=12; }
-            if (Effect==Operation.Arc) { Radius+=Rule.Reach; Interval-=Rule.Faster; }
-            Burn=0;
-            Hit+=Sum(Stat.Impact,item,type,aug,mod);
-            Radius+=Sum(Stat.Reach,item,type,aug,mod)+(item.frame==FrameKind.Longbow ? 45 : item.frame==FrameKind.Repeater ? -15 : 0);
-            Radius+=rangeAdjustment;
-            Interval-=Sum(Stat.Speed,item,type,aug,mod);
-            Fourth=Sum(Stat.Volley,item,type,aug,mod)+(skills?.Fourth ?? 0);
-            Splash+=Sum(Stat.Blast,item,type,aug,mod);
-            Burn+=Sum(Stat.Cinders,item,type,aug,mod);
-            Chains+=Sum(Stat.Arc,item,type,aug,mod);
-            if (aug?.Rule.Attack==Operation.FasterShots) Interval=Math.Max(1,Interval*(100-aug.Rule.Amount)/100);
-            if (skills!=null)
+            var pool=new StatPool(trace);
+            pool.Collect(item,level,skills,talents,type,aug,mod,survey,rangeAdjustment,warden);
+            Hit=Math.Max(1,pool[Axis.Hit]);
+            Interval=pool[Axis.Interval];
+            Radius=Math.Max(0,pool[Axis.Range]);
+            Splash=Math.Max(0,pool[Axis.Area]);
+            Bounces=Math.Min(32,Math.Max(0,pool[Axis.Bounces]));
+            Chains=Math.Min(32,Math.Max(0,pool[Axis.Chains]));
+            Burn=Math.Max(0,pool[Axis.Burn]);
+            Fourth=pool[Axis.Fourth];
+            Period=skills!=null && skills.Has(Gift.Rhythm) ? 6 : 10;
+            Health=Math.Max(1,pool[Axis.Health]);
+            Armor=Math.Max(0,pool[Axis.Armor]);
+            Evasion=Math.Min(90,Math.Max(0,pool[Axis.Evasion]));
+            FireRes=pool[Axis.Fire];
+            LightningRes=pool[Axis.Lightning];
+            IceRes=pool[Axis.Ice];
+            MysticRes=pool[Axis.Mystic];
+            Speed=Effect==Operation.Arc ? 0 : Math.Max(0,pool[Axis.ProjectileSpeed]);
+            Threat=Math.Max(0,pool[Axis.Threat]);
+            if (Speed==0 && Effect==Operation.Arc) trace?.Add("Chain    Instant impact");
+            if (Period==6) trace?.Add("Rhythm    Tick interval -40%");
+            if (aug?.Rule.Attack==Operation.FasterShots)
             {
-                Hit+=skills.Bonus(Gift.Powder)+skills.Bonus(Gift.Bastion)+(type!=null ? skills.Bonus(Gift.Inscription,2) : 0);
-                Radius+=skills.Bonus(Gift.Reach,12);
-                Interval-=skills.Bonus(Gift.Draw);
-                if (Burn>0 || Effect==Operation.Burn) Burn+=skills.Bonus(Gift.Kindle);
-                if (skills.Has(Discipline.Shatter) && cannon) Splash+=60;
-                if (skills.Has(Discipline.Watch)) Radius+=30;
-                if (skills.Has(Discipline.Crossfire)) Fourth+=8;
-                if (skills.Has(Discipline.Fork) && item.family==TowerBase.Arrow) Bounces++;
-                if (skills.Has(Gift.Rhythm)) Period=6;
-            }
-            if (talents!=0)
-            {
-                var tree=item.tree;
-                Hit+=2*tree.Value(talents,Knack.Punch)+5*tree.Value(talents,Knack.Volley);
-                Interval=Math.Max(2,Interval-tree.Value(talents,Knack.Spring)-2*tree.Value(talents,Knack.Overdrive));
-                Radius+=25*tree.Value(talents,Knack.Sights);
-                Splash+=70*tree.Value(talents,Knack.Shell);
-                Burn+=tree.Value(talents,Knack.Flint)+3*tree.Value(talents,Knack.Furnace);
-                Bounces+=tree.Value(talents,Knack.Skip);
-                Chains+=tree.Value(talents,Knack.Spark);
+                trace?.Add($"{aug.family}    Attack interval -{aug.Rule.Amount}%");
+                Interval=Interval*(100-aug.Rule.Amount)/100;
             }
             Interval=Math.Max(2,Interval);
-            if (cadence) Period=Math.Max(1,Period/aug.Rule.Amount);
+            if (cadence)
+            {
+                trace?.Add($"{aug.family}    Tick rate x{aug.Rule.Amount}");
+                Period=Math.Max(1,Period/aug.Rule.Amount);
+            }
             if (mod?.Rule.Attack==Operation.HeavyHit)
             {
+                trace?.Add($"{mod.family}    Hit +{mod.Rule.Amount}%, interval +{mod.Rule.Slower}%");
                 Hit+=Hit*mod.Rule.Amount/100;
                 Interval+=(Interval*mod.Rule.Slower+99)/100;
             }
+            if (tempo>0) trace?.Add($"Tempo aura    Attack speed +{tempo}%");
             if (tempo>0) Interval=Math.Max(2,(Interval*100+50)/(100+tempo));
         }
     }
@@ -176,13 +164,13 @@ namespace RuneTD
             ? new Weapon(item,null,1,false)
             : Project(item,Chosen(item));
 
-        public Weapon Project(TowerItem item,int mask,RuneItem incoming=null,bool withAura=true)
+        public Weapon Project(TowerItem item,int mask,RuneItem incoming=null,bool withAura=true,List<string> trace=null)
         {
             var type=incoming?.Slot==Socket.Type ? incoming : Pack.Equipped(item.id,Socket.Type);
             var aug=incoming?.Slot==Socket.Augment ? incoming : Pack.Equipped(item.id,Socket.Augment);
             var mod=incoming?.Slot==Socket.Modification ? incoming : Pack.Equipped(item.id,Socket.Modification);
             return new Weapon(item,type,Level(item),Builder==Builder.Oren,
-                Mastery,mask,aug,mod,RangeAdjustment(item),withAura ? Tempo(item) : 0);
+                Mastery,mask,aug,mod,RangeAdjustment(item),withAura ? Tempo(item) : 0,Builder==Builder.Warden,trace);
         }
 
         public string CheckPlacement(TowerItem item, Point p, out Surface surface)
@@ -244,7 +232,23 @@ namespace RuneTD
 
         public void Start()
         {
-            if (Phase==Phase.Plan && Count>0 && (!Paid || CommitAttempt())) Phase=Phase.Fight;
+            if (Phase!=Phase.Plan || Count==0 || Paid && !CommitAttempt()) return;
+            RefreshHealth();
+            Phase=Phase.Fight;
+        }
+
+        public void RefreshHealth()
+        {
+            if (Phase!=Phase.Plan) return;
+            for(int i=0;i<Expedition.Capacity;i++)
+            {
+                var d=At(i);
+                if (d==null) continue;
+                int extra=ExtraHealth(d.Item,Chosen(d.Item));
+                if (extra==d.ExtraHP) continue;
+                d.ExtraHP=extra;
+                d.HP=d.MaxHP;
+            }
         }
 
         public void Prepare()
@@ -264,6 +268,7 @@ namespace RuneTD
             Drops.Reset();
             Contacts.Clear();
             RuneEvents.Clear();
+            Flights.Clear();
             foreach (var d in Records) d.Restore();
         }
 
@@ -273,7 +278,7 @@ namespace RuneTD
             amount=Amplify(d,e,amount);
             e.Health-=amount;
             d.WaveDamage+=amount;
-            e.AddThreat(d,amount);
+            e.AddThreat(d,amount*Stats(d.Item).Threat/100);
             if (e.Health==0)
             {
                 d.WaveKills++;
@@ -285,25 +290,20 @@ namespace RuneTD
             Hit?.Invoke(d,e.Position,amount,beam);
         }
 
-        public int PulseTicks => Mastery.Has(Discipline.Rally) ? 4 : 8;
+        public int PulseTicks => Frequency(TowerCatalog.Action("Challenge"));
 
         void Fire(Defender d)
         {
             if (d.HP==0) return;
             if (d.TauntCooldown>0) d.TauntCooldown--;
-            if (d.Tank && Clock%PulseTicks==0)
-                foreach(var e in Enemies) e.AddThreat(d,Crawler.Pulse(d.Position.Distance(e.Position)));
-            if (d.Support && Clock%16==0) Assist(d);
+            RunPassives(d,Trigger.Pulse,null,0);
             if (d.Cooldown>0 && --d.Cooldown>0) return;
             var weapon=Stats(d.Item);
-            Crawler leader=null;
-            foreach (var e in Enemies)
-                if (e.Health>0 && d.Covers(e.Position,weapon) && (leader==null || e.Progress>leader.Progress))
-                    leader=e;
+            var leader=Acquire(d.Position,weapon.Radius,d.Item.Base.Aim);
             if (leader==null) return;
             RecordTempo(d,leader,weapon);
             d.Cooldown=weapon.Interval;
-            Resolve(d,leader,weapon);
+            Shoot(d,leader,weapon);
         }
 
         void Clear()
@@ -331,6 +331,7 @@ namespace RuneTD
             }
             PulseEffects();
             PulseRunes();
+            AdvanceFlights();
             for (int i=0;i<Expedition.Capacity;i++)
                 if (At(i)!=null) Fire(At(i));
             foreach (var e in Enemies)
