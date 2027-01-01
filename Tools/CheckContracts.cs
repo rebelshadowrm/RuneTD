@@ -154,6 +154,8 @@ static class CheckContracts
                 Check(stale.Result.rolls[0].Description==cancel.Result.rolls[0].Description,"Cannot fish for rerolls");
                 for(int k=0;k<4;k++)
                 {
+                    Check(g.PreviewCraft(arrow,SupplyKind.Scrap)==null && m.Scrap==2,
+                        "No rare downgrade or scouring");
                     var order=g.PreviewCraft(arrow,(SupplyKind)k);
                     var after=order.Result;
                     Check(order.Confirm(roster.IsValid) && !order.Confirm(()=>true) && !stale.Confirm(()=>true) &&

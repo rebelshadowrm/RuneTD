@@ -35,7 +35,10 @@ namespace RuneTD
             if (Phase!=Phase.Plan || Drill || !Mastery.Workshop) return "Open the workbench during preparation.";
             if ((uint)mat>=5 || item==null || !(item is TowerItem t ? Pack.towers.Contains(t) : Pack.runes.Contains(item as RuneItem)))
                 return "Choose an owned item.";
-            if (mat==SupplyKind.Scrap && item.rolls.Length==0) return "There is no affix to repair.";
+            // Rarity is derived from affix count. Repairs cannot undo promotion
+            // or restore a pristine base by peeling off one roll at a time.
+            if (mat==SupplyKind.Scrap && item.rolls.Length!=Forge.Slots)
+                return "Repair only removes the fourth affix of a rare item.";
             if (mat!=SupplyKind.Scrap && NextStep(item)!=mat) return "Use the next material for this item.";
             if (Mastery.stock[(int)mat]<Price(mat)) return "Earn more "+mat+" at the Foundry.";
             return null;

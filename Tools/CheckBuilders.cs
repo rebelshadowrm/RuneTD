@@ -69,6 +69,9 @@ static class CheckBuilders
                 second.PreviewCraft(gear,SupplyKind.Pin).Confirm(roster.IsValid) &&
                 gear.rolls.Length==2 && gear.Rarity==Quality.Magic && m.stock.All(n=>n==0),
                 "Craft before Foundry");
+            m.stock[(int)SupplyKind.Scrap]=2;
+            Expect(second.PreviewCraft(gear,SupplyKind.Scrap)==null && gear.Rarity==Quality.Magic &&
+                m.Scrap==2,"No magic downgrades on towers or runes");
             m.xp+=50;
             Expect(!m.Learn(who,node+1) && m.Learn(who,node+3) && roster.IsValid(),"Branch");
         }

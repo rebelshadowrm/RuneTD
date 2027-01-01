@@ -105,7 +105,7 @@ namespace RuneTD
         {
             var m=run.Mastery;
             var step=MineDefense.NextStep(selected);
-            string[] lessons={"Make magic","Add affix","Make rare","Fill last slot","Remove last"};
+            string[] lessons={"Plain to magic","Add magic affix","Promote to rare","Add rare affix","Repair fourth affix"};
             for (int i=0;i<5;i++)
             {
                 var supply=(SupplyKind)i;
@@ -118,8 +118,8 @@ namespace RuneTD
                 Text(R(x,776,207,32),lessons[i],16,available ? Cream : Muted);
             }
             Button(R(1220,717,221,57),"Back",Back);
-            string info=step==SupplyKind.Scrap ? "Four affixes. Repair for 2 Scrap to recover the last material." :
-                $"Preview for free. Spend 1 {step} to add a roll. Repair removes the last roll for 2 Scrap.";
+            string info=step==SupplyKind.Scrap ? "Repair the fourth affix for 2 Scrap. Recover 1 Crest and keep the item rare." :
+                $"Preview for free. Spend 1 {step} to add a roll. Only the fourth affix can be removed.";
             if (m.stock[(int)step]<MineDefense.Price(step)) info="Earn more "+step+" by defending the Foundry.";
             Text(R(132,87,1336,43),"Workbench",29,Gold,true);
             Text(R(132,132,1336,38),notice ?? info,21,notice==null ? Cream : saved ? Mint : Red);
@@ -135,7 +135,7 @@ namespace RuneTD
             if (order!=null)
             {
                 var cost=order.Cost;
-                string description=cost==SupplyKind.Scrap ? $"Remove last affix   ·   Recover 1 {MineDefense.NextStep(order.Result)}" :
+                string description=cost==SupplyKind.Scrap ? $"Remove fourth affix   ·   Recover 1 {MineDefense.NextStep(order.Result)}" :
                     $"Add one affix   ·   {order.Result.Rarity}";
                 Text(R(140,99,1320,63),"Workbench    /    "+description,29,Gold,true);
                 GearCard(order.Item,152,"BEFORE");
