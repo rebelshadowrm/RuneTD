@@ -17,11 +17,11 @@ namespace RuneTD
         int Slot(TowerItem t) => run.Line.SlotOf(t.id)+1;
         string SocketName(TowerItem t, Socket slot) => run.Pack.Equipped(t.id,slot)?.family.ToString() ?? "Open";
         string FocusEffect(Weapon w) => w.Burn>0 ? $"Burn   {w.Burn} / s for 3 s" :
-            w.Splash>0 ? $"Splash   {w.Hit/2} in {w.Splash/50f:0.00} m" : "Single target";
+            w.Splash>0 ? $"Splash   {Math.Max(1,w.Hit/2)} in {w.Splash/50f:0.00} m" : "Single target";
         static string ShotLine(Weapon w) => $"{w.Hit} hit    ·    {w.Interval/10f:0.0} s    ·    {w.Radius/50f:0.00} m";
 
         int Contribution(Defender d) => metric==0 ? d.Damage+d.WaveDamage :
-            metric==1 ? d.Kills+d.WaveKills : run.XP(d.Item.id);
+            metric==1 ? d.Taken+d.WaveTaken : metric==3 ? d.Aid+d.WaveAid : run.XP(d.Item.id);
 
         void Inspector()
         {
@@ -37,19 +37,21 @@ namespace RuneTD
             else
             {
                 var w=run.Stats(t,!liveStats);
-                Text(R(1300,134,282,40),Label(t),26,Cream,true,-1);
+                Text(R(1300,134,282,40),Label(t),24,Cream,true,-1);
+                Text(R(1489,134,91,40),$"Slot {Slot(t)}",16,Ice,false,1,true);
                 var d=run.Record(t.id);
                 int xp=run.Line.XP(t.id);
                 Text(R(1300,177,280,30),liveStats ? $"{d.Surface}   ·   Lv {1+xp/MineDefense.LevelXP}   ·   {xp%MineDefense.LevelXP}/{MineDefense.LevelXP} XP" :
                     $"Common   ·   Item level {t.itemLevel}",18,Ice,false,-1);
                 Text(R(1300,211,280,29),ShotLine(w),19,Cream,false,-1,true);
-                Text(R(1300,243,280,28),FocusEffect(w),18,Gold,false,-1);
+                Text(R(1300,243,280,28),d.Tank ? "Threat pulse   ·   4.4 m" : d.Support ? "Heal + ward   ·   4.8 m" : FocusEffect(w),18,Gold,false,-1);
                 if (liveStats)
                 {
-                    Text(R(1300,274,280,29),$"Level  +{xp/MineDefense.LevelXP} hit   ·   {w.Hit*10f/w.Interval:0.#} hit DPS",17,Muted,false,-1);
-                    Text(R(1300,304,280,27),builder==Builder.Oren ? "Surveyor    +0.5 m" : run.Brace ? "Brace    Ready" : "Brace    Spent",17,Muted,false,-1);
-                    Text(R(1300,333,280,28),$"Type    {SocketName(t,Socket.Type)}" +
-                        (run.Mastery.force>0 ? $"    •    4th +{run.Mastery.force}" : ""),17,Gold,false,-1);
+                    Text(R(1300,274,280,29),$"{d.HP}/{d.MaxHP} HP   +{d.Ward} ward   ·   {run.Pressure(d)} threat",17,d.HP==0 ? Red : Mint,false,-1);
+                    Text(R(1300,304,280,27),$"Lv +{xp/MineDefense.LevelXP} hit  ·  {w.Hit*10f/w.Interval:0.#} DPS  ·  {d.Kills+d.WaveKills} slain",16,Muted,false,-1);
+                    Text(R(1300,333,280,28),d.HP==0 ? d.LastHit : $"{SocketName(t,Socket.Type)}" +
+                        (builder==Builder.Oren ? "   +0.5 m" : "   •   Mara") +
+                        (run.Mastery.force>0 ? $"   4th +{run.Mastery.force}" : ""),17,Gold,false,-1);
                 }
                 else
                 {
@@ -58,14 +60,26 @@ namespace RuneTD
                     Text(R(1300,333,280,28),"Base values before bonuses",16,Muted,false,-1);
                 }
                 bool edit=run.Phase==Phase.Plan && placing==null;
-                Button(R(1295,370,142,46),"Move",edit ? ()=>Aim(t) : null,false,18);
-                Button(R(1439,370,144,46),"Recall",edit ? Recall : null,false,18);
+                if (run.Phase==Phase.Fight)
+                {
+                    if (d.Tank)
+                        Button(R(1295,370,288,46),d.TauntCooldown>0 ? $"Taunt   {d.TauntCooldown/10f:0.0} s" : "Taunt nearby",
+                            d.HP>0 && d.TauntCooldown==0 && run.Enemies.Any(e=>e.Position.Distance(d.Position)<=220)
+                                ? ()=>run.Taunt(d) : null,true,17);
+                    else Text(R(1300,370,278,46),d.LastHit ?? "No incoming hits",17,Muted,false,-1);
+                }
+                else
+                {
+                    Button(R(1295,370,142,46),"Move",edit ? ()=>Aim(t) : null,false,18);
+                    Button(R(1439,370,144,46),"Recall",edit ? Recall : null,false,18);
+                }
             }
             Flourish(1440,434,274);
             Text(R(1300,445,277,41),"Combat log",23,Cream,true,-1);
-            Button(R(1294,489,112,40),"Damage",()=>metric=0,metric==0,15);
-            Button(R(1407,489,91,40),"Kills",()=>metric=1,metric==1,15);
-            Button(R(1499,489,84,40),"XP",()=>metric=2,metric==2,15);
+            Button(R(1294,489,78,40),"Dmg",()=>metric=0,metric==0,14);
+            Button(R(1373,489,80,40),"Taken",()=>metric=1,metric==1,14);
+            Button(R(1454,489,64,40),"Aid",()=>metric=3,metric==3,14);
+            Button(R(1519,489,64,40),"XP",()=>metric=2,metric==2,15);
             int y=534;
             var sorted=run.Records.Where(d=>Slot(d.Item)>0).OrderByDescending(Contribution).ToArray();
             int total=sorted.Sum(Contribution);
@@ -133,7 +147,8 @@ namespace RuneTD
                 Text(R(38,445,375,33),$"{Label(candidate)}   ·   Common   ·   iLvl {candidate.itemLevel}",19,Cream,true,-1);
                 Text(R(38,481,375,29),ShotLine(w)+(raw ? "    (base)" : "    (projected)"),18,Ice,false,-1);
                 Text(R(38,512,375,29),$"{FocusEffect(w)}   ·   Type   {SocketName(candidate,Socket.Type)}",17,Muted,false,-1);
-                string comparison="Place on the floor or a raised stone ledge.";
+                string comparison=candidate.family==TowerBase.Vanguard ? "Pulses threat. Taunt nearby attackers." :
+                    candidate.family==TowerBase.Chime ? "Heals and shields a nearby ally." : "Place on the floor or a raised stone ledge.";
                 if (pinned!=null)
                 {
                     var basis=run.Stats(pinned,raw);
@@ -169,7 +184,7 @@ namespace RuneTD
                 : "This change stays with your gear between runs.",21,Muted);
             Button(R(510,534,280,65),"Cancel",Back);
             Button(R(800,534,290,65),"Confirm",()=>{
-                if (run.Phase==Phase.Plan && transfer.Confirm()) Save();
+                if (run.Phase==Phase.Plan && transfer.Confirm() && !run.Drill) Save();
                 transfer=null;
             },true);
         }

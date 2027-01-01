@@ -177,6 +177,38 @@ namespace RuneTD
             Check(run.Finished && run.Mastery.xp==0,"No early builder XP");
             Capture("victory");
             Tap(1000,666); yield return null;
+            string before=File.ReadAllText(profile);
+            Tap(1320,845); yield return null;
+            Check(run.Drill && run.Count==0,"Start drill");
+            int[] rows={226,280,173,335}, xs={598,510,450,976}, ys={290,222,473,510};
+            for(int i=0;i<4;i++)
+            {
+                if (i!=0) { Tap(1400,740); yield return null; }
+                Tap(144,rows[i]); yield return null;
+                Tap(202,632); yield return null;
+                Tap(xs[i],ys[i]); yield return null;
+                Check(run.Count==i+1,"Deploy drill "+i);
+            }
+            Tap(105,800); yield return null;
+            Tap(1410,801); yield return null;
+            Until(97); yield return null;
+            Check(run.Enemies.Exists(e=>e.Windup>0 && e.Second!=null && e.Attack==Attack.Spit),"Second shot");
+            Capture("spit");
+            Tap(1404,505); yield return null;
+            Until(114); yield return null;
+            Check(run.Enemies.Exists(e=>e.Windup>0 && e.Second!=null && e.Attack==Attack.Slash),"Second slash");
+            Capture("slash");
+            Tap(1480,505); yield return null;
+            Until(146); yield return null;
+            Check(run.At(1).HP==0 && run.At(1).WaveAid>0 && metric==3,"Support fell");
+            Capture("fallen");
+            Until(); yield return null;
+            Check(run.Finished && File.ReadAllText(profile)==before,"Practice isolated");
+            Tap(758,455); yield return null;
+            Tap(1070,728); yield return null;
+            Capture("trace");
+            Tap(776,725); yield return null;
+            Tap(1000,666); yield return null;
             Tap(294,628); yield return null;
             Tap(990,838); yield return null;
             Tap(1300,703); yield return null;

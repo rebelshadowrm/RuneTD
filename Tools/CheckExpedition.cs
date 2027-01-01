@@ -193,6 +193,7 @@ static class CheckExpedition
 
     static void Main()
     {
+        CheckThreat.Run();
         MineRules(Builder.Mara);
         MineRules(Builder.Oren);
         InventoryRules();

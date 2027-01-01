@@ -13,8 +13,8 @@ namespace RuneTD
         Builder builder;
         Roster roster;
         MineDefense run;
-        int line, metric, speed = 1, packPage;
-        bool paused, saved = true, talents, packOpen, liveStats;
+        int tracePage, line, metric, speed = 1, packPage;
+        bool reviewing, paused, saved = true, talents, packOpen, liveStats;
         TowerItem pinned, candidate, placing;
         RuneItem rune;
         Inventory.Transfer transfer;
@@ -123,7 +123,7 @@ namespace RuneTD
         void Show(Page next)
         {
             page = next;
-            paused = talents = packOpen = false;
+            reviewing = paused = talents = packOpen = false;
             pinned = candidate = placing = null;
             rune = null;
             transfer = null;
@@ -131,10 +131,17 @@ namespace RuneTD
             ResetFocus();
         }
 
-        void Begin()
+        void Begin() => EnterMine(false);
+        void Restart() => EnterMine(run.Drill);
+        void EnterMine(bool practice)
         {
             Show(Page.Field);
-            run = new MineDefense(builder, roster.For(builder));
+            run = new MineDefense(builder, roster.For(builder),practice);
+            run.Impact += (e,d,damage,hateful) =>
+            {
+                strikes.Add(new Strike { From=e.Position, To=d.Position, Damage=-damage, Direct=hateful });
+                speaker.PlayOneShot(thump,.7f);
+            };
             run.Hit += (d, pos, amount, direct) =>
             {
                 strikes.Add(new Strike { From=d.Position, To=pos, Damage=amount, Direct=direct });
@@ -151,7 +158,7 @@ namespace RuneTD
             liveStats = true;
             metric = 0;
             ResetField();
-            Save();
+            if (!practice) Save();
         }
 
         void ResetField()
@@ -217,6 +224,7 @@ namespace RuneTD
 
         void Primary()
         {
+            if (reviewing) { Back(); return; }
             if (transfer != null) return;
             switch (page)
             {
@@ -233,7 +241,8 @@ namespace RuneTD
 
         void Back()
         {
-            if (transfer != null) transfer = null;
+            if (reviewing) reviewing=false;
+            else if (transfer != null) transfer = null;
             else if (talents) talents = false;
             else if (paused) paused = false;
             else if (page == Page.Builders) Show(Page.Title);
@@ -277,7 +286,7 @@ namespace RuneTD
                 if (run.Phase == Phase.Report)
                 {
                     packOpen = false;
-                    if (run.Cargo > 0) Save();
+                    if (run.Cargo > 0 && !run.Drill) Save();
                     ResetFocus();
                     speaker.PlayOneShot(run.Cargo > 0 ? glass : thump);
                 }
