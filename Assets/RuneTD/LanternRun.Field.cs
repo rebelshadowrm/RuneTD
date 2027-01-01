@@ -166,10 +166,12 @@ namespace RuneTD
             {
                 switch(run.Wave)
                 {
-                    case 2: hint="Select your Arrow and open Tree to spend a point. Tower talents reset on the next map."; break;
+                    case 2:
+                        if (run.Records.Any(d=>run.Unspent(d.Item)>0))
+                            hint="Tower point available. Select your tower and open Tree to spend it.";
+                        break;
                     case 3: hint="Try Fireburst   •   Select a tower, press I, then select the Type rune to preview splash damage."; break;
                     case 4: hint="Cannon has built-in splash. Place it from Inventory to catch beetles past your Arrow."; break;
-                    case 5: hint="Ignite spreads its remaining ticks to nearby enemies. Try it on either base or keep your current setup."; break;
                     case 7: hint="Bounce can strike three different targets. Look for a bend where enemies travel close together."; break;
                     case 8: hint="Chain forks from every bounce. Each fork can return to targets already hit by the main attack."; break;
                     case 10: hint="The Quarry King follows the pack. If he reaches the cart, the rescue fails."; break;
@@ -347,6 +349,16 @@ namespace RuneTD
             bool fight=run.Phase==Phase.Fight;
             Button(R(1290,786,295,101),fight ? "Pause" : placing!=null ? "Cancel" : "Start Wave",
                 placing!=null ? ()=>placing=null : run.Count==0 ? null : Primary,true,25);
+            // Paint only. The banner must never register an input target.
+            if (bannerTime>0 && !packOpen && placing==null && !modal)
+            {
+                float a=Mathf.Clamp01(bannerTime*2);
+                bool loot=!string.IsNullOrEmpty(lootNotice);
+                Fill(R(382,79,516,loot ? 86 : 56),Fade(Ink,.91f*a));
+                Fill(R(382,79,516,2),Fade(Copper,a));
+                Text(R(392,83,496,46),$"Wave {clearedWave} clear    ·    {clearTicks/10f:0.0} s",25,Fade(Gold,a),true);
+                if (loot) Text(R(394,126,492,31),lootNotice,17,Fade(Cream,a),false,0,true);
+            }
             if (packOpen) PackPanel();
         }
 
@@ -380,16 +392,20 @@ namespace RuneTD
         void ReviewFight()
         {
             Frame(R(301,92,998,716),Copper,Ink);
-            Text(R(339,115,914,62),reviewRunes ? "Rune record" : "Attack record",33,Cream,true);
-            Text(R(339,177,914,40),reviewRunes ? "This wave    ·    Bonus damage is already included in the attacker’s total." : "Enemy number    •    target slot and threat at commitment    •    actual damage",19,Muted);
+            var attacks=clearedWave>0 ? lastAttacks : run.Trace;
+            var events=clearedWave>0 ? lastRunes : run.RuneEvents;
+            Text(R(345,114,460,60),$"Wave {(clearedWave>0 ? clearedWave : run.Wave)}   ·   Combat log",30,Cream,true,-1);
+            Button(R(831,119,187,49),"Attacks",attacks.Count>0 ? ()=>{reviewRunes=false; tracePage=0;} : null,!reviewRunes,18);
+            Button(R(1028,119,187,49),"Runes",events.Count>0 ? ()=>{reviewRunes=true; tracePage=0;} : null,reviewRunes,18);
+            Text(R(339,177,914,40),reviewRunes ? "Bonus damage is already included in the attacker’s total." : "Enemy number    •    target slot and threat at commitment    •    actual damage",19,Muted);
             Flourish(800,238,876);
             const int rows=11;
-            int count=reviewRunes ? run.RuneEvents.Count : run.Trace.Count;
+            int count=reviewRunes ? events.Count : attacks.Count;
             for (int i=0;i<rows;i++)
             {
                 int index=count-1-tracePage*rows-i;
                 if (index<0) break;
-                string entry=reviewRunes ? run.RuneEvents[index].Line : run.Trace[index];
+                string entry=reviewRunes ? events[index].Line : attacks[index];
                 if (i%2==0) Fill(R(354,258+i*37,892,36),Panel);
                 Text(R(370,258+i*37,860,36),entry,19,entry.Contains("destroyed") ? Red :
                     entry.Contains("Hateful") ? RGB(0xe7a0ff) : Cream,false,-1);
@@ -421,17 +437,16 @@ namespace RuneTD
             {
                 Text(R(385,506,830,77),run.Summary,21,Gold);
                 Button(R(417,632,332,65),run.Closed ? "Tavern" : "Save and leave",LeaveField);
-                Button(R(760,632,418,65),!saved ? "Retry save" : run.Closed ? "Expeditions" : won ? "Prepare Next Wave" : "Use last retry",Next,true,23);
+                Button(R(760,632,418,65),!saved ? "Retry save" : run.Closed ? "Expeditions" : "Use last retry",Next,true,23);
                 return;
             }
             Text(R(385,506,830,77),!won && run.BossWave && run.Enemies.Count==0 ? $"{run.BossName} reached the cart. Cover a longer stretch of trail." : !won ? "Move your towers to cover more of the trail.\nRetry keeps your gear and resets this wave's XP."
                 : run.Drill ? "Practice complete. Temporary towers stay here."
                 : run.Returning ? (run.BuilderXP>0 ? $"+{run.BuilderXP} builder XP    ·    Level {run.Mastery.Level}    ·    {run.Mastery.Points} points available\n" : "")+run.Reward
-                : run.Finished ? "Quarry King defeated   •   Cadence fits an Augment socket.\n"+run.Reward
-                : run.Reward!="" ? "Added to inventory\n"+run.Reward : "Towers earned experience. Inspect their new stats before the next wave.",21,Gold);
+                : "Quarry King defeated   •   Cadence fits an Augment socket.\n"+run.Reward,21,Gold);
             bool replay=run.Finished && PendingStory(run.Mastery,Page.Builders)==Page.Builders;
             Button(R(417,632,332,65),replay ? "Replay" : "Change Builder",replay ? Restart : ()=>Show(Page.Builders));
-            Button(R(760,632,418,65),run.Finished ? (replay ? "Return to Tavern" : StoryLabel(run.Mastery)) : won ? "Prepare Next Wave" : "Retry Wave",Next,true,23);
+            Button(R(760,632,418,65),run.Finished ? (replay ? "Return to Tavern" : StoryLabel(run.Mastery)) : "Retry Wave",Next,true,23);
         }
     }
 }

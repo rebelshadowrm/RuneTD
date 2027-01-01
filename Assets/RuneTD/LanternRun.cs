@@ -230,6 +230,7 @@ namespace RuneTD
         void EnterMine(bool practice, Contract mission=Contract.Rescue,MineDefense booked=null)
         {
             Show(Page.Field);
+            ClearHistory();
             run = booked ?? new MineDefense(builder, roster.For(builder),practice,mission);
             run.Impact += (e,d,damage,hateful) =>
             {
@@ -254,6 +255,33 @@ namespace RuneTD
             metric = 0;
             ResetField();
             if (!practice && booked==null) Save();
+        }
+
+        readonly List<string> lastAttacks=new List<string>();
+        readonly List<RuneEvent> lastRunes=new List<RuneEvent>();
+        int clearedWave, clearTicks;
+        string lootNotice;
+        float bannerTime;
+
+        void ClearHistory()
+        {
+            lastAttacks.Clear();
+            lastRunes.Clear();
+            clearedWave=0;
+            bannerTime=0;
+        }
+
+        void PlanAfterClear()
+        {
+            // Capture the settled wave before Prepare resets counters and restores towers.
+            clearedWave=run.Wave;
+            clearTicks=run.Clock;
+            lootNotice=run.Reward;
+            lastAttacks.AddRange(run.Trace);
+            lastRunes.AddRange(run.RuneEvents);
+            run.Prepare();
+            ResetField();
+            bannerTime=3;
         }
 
         void ResetField()
@@ -309,6 +337,7 @@ namespace RuneTD
             if (placing != null || run.Count == 0) return;
             packOpen = false;
             run.Start();
+            if (run.Phase==Phase.Fight) ClearHistory();
             ResetFocus();
         }
 
@@ -380,6 +409,7 @@ namespace RuneTD
             time += delta;
             if (page != Page.Field) return;
             breachAge += delta;
+            bannerTime=Mathf.Max(0,bannerTime-delta);
             for (int i = strikes.Count - 1; i >= 0; i--)
             {
                 var hit = strikes[i];
@@ -397,7 +427,8 @@ namespace RuneTD
                 {
                     packOpen = false;
                     if (run.Cargo > 0 && !run.Drill) Save();
-                    ResetFocus();
+                    if (run.Cargo>0 && !run.Closed && (!run.Paid || saved)) PlanAfterClear();
+                    else ResetFocus();
                     speaker.PlayOneShot(run.Cargo > 0 ? glass : thump);
                 }
             }
@@ -458,7 +489,7 @@ namespace RuneTD
                 if (kb.upArrowKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame)
                     builder=Guild.Order[index^1];
             }
-            if (page != Page.Field || paused || inspecting || swapping || treeItem!=null || transfer != null || run.Phase == Phase.Report) return;
+            if (page != Page.Field || reviewing || paused || inspecting || swapping || treeItem!=null || transfer != null || run.Phase == Phase.Report) return;
             if (kb.iKey.wasPressedThisFrame) { TogglePack(); return; }
             for (int i = 0; i < 5; i++)
                 if (kb[Key.Digit1 + i].wasPressedThisFrame && run.At(i) != null)
