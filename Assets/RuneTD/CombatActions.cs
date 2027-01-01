@@ -109,13 +109,13 @@ namespace RuneTD
         }
 
         // Secondary payouts cannot dispatch another primary trigger.
-        int Secondary(Defender d,Crawler target,Keyword rule,int basis)
+        int Secondary(Defender d,Crawler target,Keyword rule,int basis,Delivery delivery=Delivery.Passive)
         {
             int hp=target.Health;
             if (hp<=0) return 0;
             int amount=rule.amount+rule.percent*basis/100;
             if (amount<=0 && basis<=0) return 0;
-            Damage(d,target,Math.Max(1,amount),false);
+            Damage(d,target,Math.Max(1,amount),false,delivery);
             return hp-target.Health;
         }
 

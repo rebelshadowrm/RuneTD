@@ -130,7 +130,11 @@ namespace RuneTD
             }
             int absorbed=Math.Min(d.Ward,damage);
             d.Ward-=absorbed;
-            if (absorbed>0) d.Protector.WaveAid+=absorbed;
+            if (absorbed>0)
+            {
+                d.Protector.WaveAid+=absorbed;
+                d.Protector.Meter.absorbed+=absorbed;
+            }
             int net=Mitigate(d,e.Element,damage-absorbed);
             if (damage-absorbed!=net || absorbed>0)
                 Log(e,$"{e.Element} {damage} to {Name(d)}   ·   ward {absorbed}   ·   after defense {net}");

@@ -81,7 +81,7 @@ namespace RuneTD
                 {
                     fire.Progress-=fire.Period;
                     int before=e.Health;
-                    Damage(fire.Source,e,fire.Damage,false,true);
+                    Damage(fire.Source,e,fire.Damage,false,fire.Radius>0 ? Delivery.Ignite : Delivery.Burn);
                     RecordRune(fire.Source,fire.RuneId,e,"Burn",before-e.Health);
                     if (--fire.Remaining==0) { e.Fire=null; break; }
                     if (fire.Radius==0 || e.Health<=0) continue;
@@ -103,7 +103,7 @@ namespace RuneTD
                     {
                         if (enemy.Health<=0 || !d.Covers(enemy.Position,w)) continue;
                         int hp=enemy.Health;
-                        Damage(d,enemy,w.Rule.Aura,false,true);
+                        Damage(d,enemy,w.Rule.Aura,false,Delivery.Flame);
                         RecordRune(d,w.RuneId,enemy,"Flame",hp-enemy.Health);
                     }
             }
@@ -163,7 +163,12 @@ namespace RuneTD
             if (extra==0) return;
             amount+=extra;
             // Bonus is a subset of the attacker's useful damage, never a second hit.
-            if (source!=d) source.WaveAid+=extra;
+            if (source!=d)
+            {
+                source.WaveAid+=extra;
+                source.Meter.granted+=extra;
+                d.Meter.received+=extra;
+            }
             RecordRune(source,Pack.Equipped(source.Item.id,Socket.Type).id,e,kind,extra,Line.SlotOf(d.Item.id)+1);
         }
     }

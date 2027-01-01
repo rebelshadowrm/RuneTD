@@ -234,6 +234,7 @@ namespace RuneTD
         {
             if (Phase!=Phase.Plan || Count==0 || Paid && !CommitAttempt()) return;
             RefreshHealth();
+            StartMeters();
             Phase=Phase.Fight;
         }
 
@@ -256,6 +257,7 @@ namespace RuneTD
             if (Phase!=Phase.Report || Closed) return;
             if (Paid && Cargo==0) RetrySpent=true;
             if (Cargo>0) Wave++;
+            else foreach (var d in Records) d.Meter=new CombatSlice();
             Phase=Phase.Plan;
             Cargo=3;
             Brace=Builder==Builder.Mara;
@@ -272,12 +274,13 @@ namespace RuneTD
             foreach (var d in Records) d.Restore();
         }
 
-        void Damage(Defender d, Crawler e, int amount, bool beam, bool periodic=false)
+        void Damage(Defender d, Crawler e, int amount, bool beam, Delivery delivery=Delivery.Hit)
         {
             if (e.Health<=0) return;
             amount=Amplify(d,e,amount);
             e.Health-=amount;
             d.WaveDamage+=amount;
+            d.Meter.damage[(int)delivery]+=amount;
             e.AddThreat(d,amount*Stats(d.Item).Threat/100);
             if (e.Health==0)
             {
@@ -285,7 +288,9 @@ namespace RuneTD
                 Kills++;
                 if (!Drill && !Paid) Drops.Roll(Wave,e.Number,e.Boss);
             }
-            if (!periodic && Builder==Builder.Hag && e.Health>0)
+            bool periodic=delivery==Delivery.Ignite || delivery==Delivery.Burn ||
+                delivery==Delivery.Flame || delivery==Delivery.Fateweave;
+            if (Builder==Builder.Hag && e.Health>0 && !periodic)
                 Repeat(new Echo { Source=d, Enemy=e, Damage=Math.Max(1,amount/5)+Mastery.Bonus(Gift.Kindle)+(Mastery.Has(Discipline.Blight) ? 2 : 0) });
             Hit?.Invoke(d,e.Position,amount,beam);
         }
@@ -317,6 +322,7 @@ namespace RuneTD
                 d.Aid+=d.WaveAid;
                 d.WaveDamage=d.WaveKills=d.WaveTaken=d.WaveAid=0;
             }
+            BankMeters();
             SettleWave();
         }
 

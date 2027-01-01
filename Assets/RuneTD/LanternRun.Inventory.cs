@@ -61,8 +61,7 @@ namespace RuneTD
                 {
                     Text(R(1300,274,280,29),$"{d.HP}/{d.MaxHP} HP   +{d.Ward} ward   ·   {run.Pressure(d)} threat",17,d.HP==0 ? Red : Mint,false,-1);
                     Text(R(1300,304,280,27),$"Lv +{level-1} hit  ·  {w.Hit*10f/w.Interval:0.#} DPS  ·  {d.Kills+d.WaveKills} slain",16,Muted,false,-1);
-                    Text(R(1300,333,280,28),d.HP==0 ? d.LastHit : builder==Builder.Hag ?
-                        $"Echo {w.Period/10f:0.0} s    ·    Debt {d.Debt} HP" : $"{SocketName(t,Socket.Type)}" +
+                    Text(R(1300,333,280,28),d.HP==0 ? d.LastHit : $"{SocketName(t,Socket.Type)}" +
                         (builder==Builder.Oren ? "   +0.5 m" : "   •   "+builder) +
                         (w.Fourth>0 ? $"   4th +{w.Fourth}" : ""),17,Gold,false,-1);
                 }
@@ -89,7 +88,7 @@ namespace RuneTD
                 }
             }
             Flourish(1440,434,274);
-            Text(R(1300,445,277,41),"Combat log",23,Cream,true,-1);
+            Button(R(1294,447,145,37),"Details",OpenMeter,false,17);
             if (clearedWave>0 && (lastAttacks.Count>0 || lastRunes.Count>0))
                 Button(R(1447,447,136,37),$"Wave {clearedWave} log",()=>{
                     reviewing=true;
@@ -288,7 +287,7 @@ namespace RuneTD
                     ShotLine(run.Stats(target))+"    →    "+ShotLine(after) :
                     transfer.Rune.Rule.Attack==Operation.FasterShots ?
                     $"Shot interval   {run.Stats(target).Interval/10f:0.0} s   →   {after.Interval/10f:0.0} s" :
-                    !type && builder==Builder.Hag ? "Hag echoes and stagger payments tick twice as fast." :
+                    !type && builder==Builder.Hag ? "Fateweave ticks twice as fast." :
                     !type && after.Burn==0 && after.Effect!=Operation.Burn && after.Effect!=Operation.FlameAura ? "Inactive until this tower gains a periodic effect." :
                     type ? (target.family==TowerBase.Chime ? "Chime    ·    " : target.family==TowerBase.Vanguard ? "Guard hit    ·    " : "")+
                         FocusEffect(after)+"    /    "+ShotLine(after) :

@@ -29,6 +29,7 @@ namespace RuneTD
             int restored=Math.Min(heal,target.MaxHP-target.HP);
             target.HP+=restored;
             source.WaveAid+=restored;
+            source.Meter.healed+=restored;
             if (ward>0 && (target.Ward==0 || source==target.Protector))
             {
                 target.Ward=Math.Min(9,target.Ward+ward);
@@ -47,11 +48,13 @@ namespace RuneTD
         {
             int taken=Math.Min(d.HP,amount);
             d.WaveTaken+=taken;
+            if (stagger) d.Meter.delayed+=taken;
+            else d.Meter.direct+=taken;
             d.HP-=taken;
             if (stagger) d.Debt-=amount;
             if (d.HP==0) d.Debt=0;
-            d.LastHit=$"#{e.Number} {e.Attack}"+(secondary ? " • hateful" : "")+(stagger ? " • debt" : "")+$"  −{taken}";
-            Log(e,(secondary ? "Hateful " : "")+(stagger ? "Stagger " : "")+Name(d)+$" −{taken} HP"+(d.HP==0 ? " destroyed" : ""));
+            d.LastHit=$"#{e.Number} {e.Attack}"+(secondary ? " • hateful" : "")+(stagger ? " • Fateweave" : "")+$"  −{taken}";
+            Log(e,(secondary ? "Hateful " : "")+(stagger ? "Fateweave " : "")+Name(d)+$" −{taken} HP"+(d.HP==0 ? " destroyed" : ""));
             if (taken>0) Impact?.Invoke(e,d,taken,secondary);
         }
 
@@ -88,7 +91,7 @@ namespace RuneTD
                         effect.Debt-=amount;
                         if (effect.Debt==0) effect.Remaining=0;
                     }
-                    else if (effect.Enemy!=null) Damage(effect.Source,effect.Enemy,effect.Damage,false,true);
+                    else if (effect.Enemy!=null) Damage(effect.Source,effect.Enemy,effect.Damage,false,Delivery.Fateweave);
                     else ApplyAid(effect.Source,effect.Ally,effect.Heal,effect.Ward,true);
                 }
                 if (effect.Remaining<=0) echoes.RemoveAt(i);
