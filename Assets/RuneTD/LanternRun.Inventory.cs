@@ -16,8 +16,26 @@ namespace RuneTD
         string Label(TowerItem item) => $"{item.family}  #{run.Pack.towers.IndexOf(item)+1}";
         int Slot(TowerItem t) => run.Line.SlotOf(t.id)+1;
         string SocketName(TowerItem t, Socket slot) => run.Pack.Equipped(t.id,slot)?.family.ToString() ?? "Open";
-        string FocusEffect(Weapon w) => w.Burn>0 ? $"Burn   {w.Burn} / s for 3 s" :
-            w.Splash>0 ? $"Splash   {Math.Max(1,w.Hit/2)} in {w.Splash/50f:0.00} m" : "Single target";
+        static string FocusEffect(Weapon w)
+        {
+            string basis=w.Bounces>0 ? "Bounce ×3" : w.Splash>0 ? $"Splash {Math.Max(1,w.Hit/2)} in {w.Splash/50f:0.00} m" : "";
+            string extra=w.Chains>0 ? "Chain ×2" : w.Burn>0 ? $"Burn {10*w.Burn/w.Period}/s" :
+                w.Bounces>0 && w.Splash>0 ? "Splash" : "";
+            if (basis!="" && extra!="") return basis+" + "+extra;
+            return basis!="" ? basis : extra!="" ? extra : "Single target";
+        }
+
+        static string RuneText(RuneItem r)
+        {
+            switch (r.family)
+            {
+                case RuneBase.Ignite: return "Burn for 2 each second over 3 seconds.";
+                case RuneBase.Chain: return "Each primary hit arcs up to twice.";
+                case RuneBase.Cadence: return "Double the rate of periodic ticks.";
+                default: return "Add 2.30 m splash at half hit damage.";
+            }
+        }
+
         static string ShotLine(Weapon w) => $"{w.Hit} hit    ·    {w.Interval/10f:0.0} s    ·    {w.Radius/50f:0.00} m";
 
         int Contribution(Defender d) => metric==0 ? d.Damage+d.WaveDamage :
@@ -40,15 +58,15 @@ namespace RuneTD
                 Text(R(1300,134,282,40),Label(t),24,Cream,true,-1);
                 Text(R(1489,134,91,40),$"Slot {Slot(t)}",16,Ice,false,1,true);
                 var d=run.Record(t.id);
-                int xp=run.Line.XP(t.id);
-                Text(R(1300,177,280,30),liveStats ? $"{d.Surface}   ·   Lv {1+xp/MineDefense.LevelXP}   ·   {xp%MineDefense.LevelXP}/{MineDefense.LevelXP} XP" :
+                int level=run.Level(t);
+                Text(R(1300,177,280,30),liveStats ? $"{d.Surface}   ·   Lv {level}   ·   {run.ProgressXP(t)}/{MineDefense.Cost(level)} XP" :
                     $"Common   ·   Item level {t.itemLevel}",18,Ice,false,-1);
                 Text(R(1300,211,280,29),ShotLine(w),19,Cream,false,-1,true);
                 Text(R(1300,243,280,28),d.Tank ? "Threat pulse   ·   4.4 m" : d.Support ? "Heal + ward   ·   4.8 m" : FocusEffect(w),18,Gold,false,-1);
                 if (liveStats)
                 {
                     Text(R(1300,274,280,29),$"{d.HP}/{d.MaxHP} HP   +{d.Ward} ward   ·   {run.Pressure(d)} threat",17,d.HP==0 ? Red : Mint,false,-1);
-                    Text(R(1300,304,280,27),$"Lv +{xp/MineDefense.LevelXP} hit  ·  {w.Hit*10f/w.Interval:0.#} DPS  ·  {d.Kills+d.WaveKills} slain",16,Muted,false,-1);
+                    Text(R(1300,304,280,27),$"Lv +{level-1} hit  ·  {w.Hit*10f/w.Interval:0.#} DPS  ·  {d.Kills+d.WaveKills} slain",16,Muted,false,-1);
                     Text(R(1300,333,280,28),d.HP==0 ? d.LastHit : $"{SocketName(t,Socket.Type)}" +
                         (builder==Builder.Oren ? "   +0.5 m" : "   •   Mara") +
                         (run.Mastery.force>0 ? $"   4th +{run.Mastery.force}" : ""),17,Gold,false,-1);
@@ -164,8 +182,7 @@ namespace RuneTD
             else
             {
                 Text(R(38,445,375,33),$"{rune.family}   ·   {rune.Slot} rune",21,Cream,true,-1);
-                Text(R(38,481,375,29),rune.family==RuneBase.Ignite ? "Ignite the target for 2 per second for 3 s." :
-                    "Add 2.30 m splash at half hit damage.",18,Ice,false,-1);
+                Text(R(38,481,375,29),RuneText(rune),18,Ice,false,-1);
                 bool remove=pinned!=null && pinned.id==rune.towerId;
                 Text(R(38,512,375,29),"Owner    "+Owner(rune.towerId),18,Muted,false,-1);
                 Text(R(38,547,375,36),pinned==null ? "Select a placed tower to socket this rune." :
@@ -180,7 +197,16 @@ namespace RuneTD
             Frame(R(445,250,710,397),Copper,Ink);
             Text(R(460,279,680,55),transfer.Rune.family+"   ·   "+transfer.Rune.Slot,31,Cream,true);
             Text(R(460,348,680,52),$"{Owner(transfer.From)}   →   {Owner(transfer.To)}",24,Ice);
-            Text(R(460,420,680,66),transfer.Displaced!=null ? $"{transfer.Displaced.family} will return to inventory."
+            var target=run.Pack.FindTower(transfer.To);
+            if (target!=null)
+            {
+                bool type=transfer.Rune.Slot==Socket.Type;
+                var after=new Weapon(target,type ? transfer.Rune : run.Pack.Equipped(target.id,Socket.Type),
+                    run.Level(target),builder==Builder.Oren,!type || run.Pack.Equipped(target.id,Socket.Augment)!=null);
+                Text(R(460,401,680,39),!type && after.Burn==0 ? "Inactive until this tower gains a periodic effect." :
+                    FocusEffect(run.Stats(target))+"   →   "+FocusEffect(after),19,Gold);
+            }
+            Text(R(460,450,680,54),transfer.Displaced!=null ? $"{transfer.Displaced.family} will return to inventory."
                 : "This change stays with your gear between runs.",21,Muted);
             Button(R(510,534,280,65),"Cancel",Back);
             Button(R(800,534,290,65),"Confirm",()=>{

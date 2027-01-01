@@ -84,6 +84,14 @@ namespace RuneTD
                 TowerArt(item.family==TowerBase.Vanguard ? Role.Vanguard : Role.Chime,center,size,false);
                 return;
             }
+            if (item.family==TowerBase.Bounce)
+            {
+                TowerArt(Role.Watch,center,size,true);
+                Vector2 orb=center-Vector2.up*size*.2f;
+                Ring(orb,size*.18f,Ice);
+                Gem(orb,size*.20f,Ice);
+                return;
+            }
             bool cannon=item.family==TowerBase.Cannon;
             TowerArt(Role.Watch,center,size,cannon);
             if (!cannon) return;
@@ -105,6 +113,18 @@ namespace RuneTD
             if (run.Drill) hint=run.Phase==Phase.Plan
                 ? "Practice only   •   Place all four towers. Use Vanguard to draw fire and Chime to protect nearby allies."
                 : "Red targets first threat. Purple targets second. Melee cannot reach ledges. Select Vanguard to taunt.";
+            if (!run.Drill && run.Phase==Phase.Plan && run.Count>0)
+            {
+                switch(run.Wave)
+                {
+                    case 3: hint="Try Fireburst   •   Select a tower, press I, then select the Type rune to preview splash damage."; break;
+                    case 4: hint="Cannon has built-in splash. Place it from Inventory to catch beetles past your Arrow."; break;
+                    case 5: hint="Ignite burns for 3 seconds. Try it on either base or keep your current setup."; break;
+                    case 7: hint="Bounce can strike three different targets. Look for a bend where enemies travel close together."; break;
+                    case 8: hint="Chain forks from every bounce. Each fork can return to targets already hit by the main attack."; break;
+                    case 10: hint="The Quarry King follows the pack. If he reaches the cart, the rescue fails."; break;
+                }
+            }
             TowerItem preview = placing ?? pinned;
             if (preview!=null)
             {
@@ -151,11 +171,12 @@ namespace RuneTD
                     if (e.Attack==Attack.Slash)
                         pos=Vector2.Lerp(pos,ScreenPoint(e.Target.Position),.58f*Mathf.Pow((8-e.Windup)/7f,3));
                 }
-                if (e.Attack==Attack.Spit) GUI.color=Ice;
-                Cell(sheet,3,Square(pos-Vector2.up*(12+2*Mathf.Sin(e.Age)),89),true);
+                if (e.Boss) GUI.color=Gold;
+                else if (e.Attack==Attack.Spit) GUI.color=Ice;
+                Cell(sheet,3,Square(pos-Vector2.up*(12+2*Mathf.Sin(e.Age)),e.Boss ? 143 : 89),true);
                 GUI.color=Color.white;
                 if (e.Attack!=Attack.None) Text(R(pos.x-69,pos.y-84,138,30),
-                    $"#{e.Number}  {e.Attack}",16,e.Attack==Attack.Spit ? Ice : Cream,false,0,true);
+                    e.Boss ? "Quarry King" : $"#{e.Number}  {e.Attack}",16,e.Attack==Attack.Spit ? Ice : Cream,false,0,true);
                 Bar(R(pos.x-31,pos.y-54,62,10),(float)e.Health/e.MaxHealth,e.Ticks>0 ? Gold : Red);
             }
             for (int i=0;i<5;i++)
@@ -188,6 +209,15 @@ namespace RuneTD
             foreach (var hit in strikes)
             {
                 Vector2 end=ScreenPoint(hit.To);
+                if (hit.Jump)
+                {
+                    Vector2 start=ScreenPoint(hit.From);
+                    var color=Fade(hit.Chain ? Ice : Gold,Mathf.Max(0,1-hit.Age*2));
+                    Vector2 mid=(start+end)/2+Vector2.up*(hit.Chain ? -24 : 13);
+                    Beam(start,mid,4,color);
+                    Beam(mid,end,4,color);
+                    continue;
+                }
                 if (hit.Damage<0)
                 {
                     var color=hit.Direct ? RGB(0xe7a0ff) : Red;
@@ -229,10 +259,10 @@ namespace RuneTD
                 Frame(r,chosen ? Ice : over ? Cream : Edge,Panel);
                 Art(d.Item,new Vector2(x+46,809),93);
                 Text(R(x+84,764,150,30),$"{i+1}   {d.Item.family}",20,chosen ? Ice : Cream,true,-1);
-                int xp=run.Line.XP(d.Item.id);
-                Text(R(x+84,797,150,25),d.HP==0 ? "Fallen" : $"Lv {1+xp/MineDefense.LevelXP}   ·   {d.Surface}",17,Muted,false,-1);
+                int level=run.Level(d.Item);
+                Text(R(x+84,797,150,25),d.HP==0 ? "Fallen" : $"Lv {level}   ·   {d.Surface}",17,Muted,false,-1);
                 Text(R(x+84,824,150,25),run.Pack.Equipped(d.Item.id,Socket.Type)?.family.ToString() ?? "Open Type",17,Gold,false,-1);
-                Bar(R(x+15,858,215,13),xp%MineDefense.LevelXP/(float)MineDefense.LevelXP,Ice);
+                Bar(R(x+15,858,215,13),run.ProgressXP(d.Item)/(float)MineDefense.Cost(level),Ice);
             }
             Button(R(1290,716,295,63),$"Inventory   [ I ]      {run.Count} / 5",TogglePack);
             bool fight=run.Phase==Phase.Fight;
@@ -302,10 +332,10 @@ namespace RuneTD
                 Text(R(391,358,818,53),down!=null ? $"{Label(down.Item)} fell to {down.LastHit}" : "Your towers survived.",22,down!=null ? Red : Mint);
                 Button(R(590,429,420,61),"Review attacks",()=>{reviewing=true; tracePage=0;});
             }
-            Text(R(385,506,830,77),!won ? "Move your towers to cover more of the trail.\nRetry keeps your gear and resets this wave's XP."
+            Text(R(385,506,830,77),!won && run.Wave==10 && run.Enemies.Count==0 ? "The Quarry King reached the cart. Cover a longer stretch of trail." : !won ? "Move your towers to cover more of the trail.\nRetry keeps your gear and resets this wave's XP."
                 : run.Drill ? "Practice complete. Temporary towers stay here."
-                : run.Finished ? "Your gear stays with this builder. Tower levels reset in the next mine."
-                : run.Reward!="" ? run.Reward : "Towers earned experience. Inspect their new stats before the next wave.",21,Gold);
+                : run.Finished ? "Quarry King defeated   •   Cadence fits an Augment socket.\n"+run.Reward
+                : run.Reward!="" ? "Added to inventory\n"+run.Reward : "Towers earned experience. Inspect their new stats before the next wave.",21,Gold);
             Button(R(417,632,332,65),run.Finished ? "Replay" : "Change Builder",run.Finished ? Restart : ()=>Show(Page.Builders));
             Button(R(760,632,418,65),run.Finished ? "Return to Tavern" : won ? "Prepare Next Wave" : "Retry Wave",Next,true,23);
         }

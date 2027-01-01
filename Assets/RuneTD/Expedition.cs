@@ -12,7 +12,7 @@ namespace RuneTD
     public sealed class Mastery
     {
         public Inventory pack = new Inventory();
-        public int xp;
+        public int xp, clears, paidThrough;
         public int force;
         public int insight;
         public int Level => 1 + xp / 50;
@@ -36,7 +36,7 @@ namespace RuneTD
         public Mastery For(Builder builder) => builder == Builder.Mara ? mara : oren;
 
         public bool IsValid() => version == Version && Valid(mara) && Valid(oren);
-        static bool Valid(Mastery m) => m != null && m.xp >= 0 && m.force >= 0 && m.insight >= 0
+        static bool Valid(Mastery m) => m != null && m.xp >= 0 && m.clears >= 0 && m.paidThrough >= 0 && m.paidThrough < MineDefense.LastWave && m.force >= 0 && m.insight >= 0
             && (long)m.force + m.insight <= m.Level - 1 && m.pack != null && m.pack.IsValid();
     }
 

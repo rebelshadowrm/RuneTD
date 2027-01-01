@@ -27,7 +27,7 @@ namespace RuneTD
         AudioSource speaker;
         AudioClip click, glass, thump, shot;
         readonly List<Strike> strikes = new List<Strike>();
-        struct Strike { public Point From, To; public bool Direct; public int Damage; public float Age; }
+        struct Strike { public Point From, To; public bool Direct, Jump, Chain; public int Damage; public float Age; }
 
         void Awake()
         {
@@ -144,6 +144,7 @@ namespace RuneTD
                 strikes.Add(new Strike { From=e.Position, To=d.Position, Damage=-damage, Direct=hateful });
                 speaker.PlayOneShot(thump,.7f);
             };
+            run.Jump += (from,to,chain) => strikes.Add(new Strike { From=from, To=to, Jump=true, Chain=chain });
             run.Hit += (d, pos, amount, direct) =>
             {
                 strikes.Add(new Strike { From=d.Position, To=pos, Damage=amount, Direct=direct });
