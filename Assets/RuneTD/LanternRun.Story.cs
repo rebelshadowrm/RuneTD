@@ -9,7 +9,7 @@ namespace RuneTD
 
         static string StoryLabel(Mastery m) => m.AwaitingPell ? "Speak to Pell" :
             m.NeedsTraining ? "Read the ledger" : m.NeedsEnding ? "Return the cargo" :
-            m.rescued ? "Contracts" : "Enter the Mine";
+            m.rescued ? "Contracts" : "Answer Pell";
 
         void ChoosePath(int side)
         {
