@@ -418,6 +418,7 @@ namespace RuneTD
         void Report()
         {
             bool won=run.Cargo>0;
+            Button(R(1280,198,260,54),"Combat details",OpenMeter);
             Frame(R(350,166,900,568),Copper,Ink);
             Text(R(370,199,860,70),!won ? "Cart overrun" : run.Drill ? "Line held" : run.Finished ? (run.Returning ? run.Location+" secured" : "Glowstone recovered") : $"Wave {run.Wave} cleared",42,won ? Cream : Red,true);
             Text(R(386,276,828,45),$"{run.Kills} beetles slain    ·    {run.Cargo} crystals safe    ·    {run.Clock*.1f:0.0} seconds",22,Muted);

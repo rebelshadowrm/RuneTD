@@ -166,6 +166,7 @@ static class CheckExpedition
         for(int i=0;i<400;i++) g.Tick();
         Assert(g.Cargo==0 && m.xp==0 && g.Line.XP(arrow.id)==0, "Failed attempt");
         g.Prepare();
+        Assert(g.Measure(arrow.id,-1).ticks==0 && g.History.Count==0,"Failed attempt discarded");
         Assert(g.Place(arrow,new Point(450,473)) && g.XP(arrow.id)==0, "Retry");
         for (int wave=1;wave<=MineDefense.LastWave;wave++)
         {
@@ -185,6 +186,9 @@ static class CheckExpedition
             Assert(g.Drops.Rolls==g.Kills,"Ordinary rolls");
             Console.WriteLine(builder+" mine "+wave+" cargo "+g.Cargo+" slain "+g.Kills);
             Assert(g.Phase==Phase.Report && g.Cargo>0 && m.xp==0, "Mine clear "+wave);
+            Assert(g.Records.All(d=>g.Measure(d.Item.id,-1).Total==d.Damage &&
+                g.Measure(d.Item.id,-1).Taken==d.Taken) && g.Measure(arrow.id,wave).ticks==g.Clock,
+                "Segments match useful combat totals "+wave);
             int xp=g.XP(arrow.id);
             g.Prepare();
             if (wave==1)

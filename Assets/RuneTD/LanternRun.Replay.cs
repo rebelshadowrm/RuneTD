@@ -141,7 +141,7 @@ namespace RuneTD
                         Tap(990,838); yield return null;
                         Tap(1270,835); yield return null;
                         Tap(1270,790); yield return null;
-                        Check(run.Count==5 && run.Wave==6 && run.XP(id)==earned && earned>0 &&
+                        Check(run.Count==5 && run.Wave==6 && run.History.Any(r=>r.wave==5) && run.XP(id)==earned && earned>0 &&
                             run.Mastery.Scrap==stock && !run.RetrySpent,"Resume checkpoint");
                         Tap(1400,740); yield return null;
                     }
@@ -808,6 +808,23 @@ namespace RuneTD
                         Capture("noSockets");
                     }
                     Until(); yield return null;
+                    if (wave==5 && attempt==0)
+                    {
+                        Tap(1355,465); yield return null;
+                        Check(meterOpen && run.History.Any(r=>r.wave==1),"Meter archive");
+                        Tap(1200,122); yield return null;
+                        Tap(1200,268); yield return null;
+                        var firstWave=run.Measure(run.At(0).Item.id,segment);
+                        Check(segment==1 && firstWave.Total>0 && firstWave.Total==run.History.Single(r=>
+                            r.wave==1 && r.id==run.At(0).Item.id).Total,"First wave Hag");
+                        Tap(1200,122); yield return null;
+                        Tap(1200,185); yield return null;
+                        Check(segment==-1 && run.Records.All(d=>run.Measure(d.Item.id,-1).Total==d.Damage),"Overall history");
+                        Tap(300,265); yield return null;
+                        Check(run.Measure(meterItem.id,-1).damage[(int)Delivery.Fateweave]>0,"Hag periodic damage");
+                        Capture("fateweave");
+                        Tap(1250,750); yield return null;
+                    }
                     Check(Cleared(wave) && run.Mastery.xp==attempt*50 &&
                           run.Pack.runes.TrueForAll(r=>string.IsNullOrEmpty(r.towerId)),"Hag wave "+wave);
                     if (wave==MineDefense.LastWave) { Tap(1000,666); yield return null; }

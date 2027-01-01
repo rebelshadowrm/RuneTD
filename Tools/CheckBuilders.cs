@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using RuneTD;
 
@@ -38,6 +38,8 @@ static class CheckBuilders
         Expect(d.Debt==(cadence ? 0 : 2),"Pay debt faster");
         for(int n=0;n<30;n++) g.PulseEffects();
         Expect(d.WaveTaken==10 && d.HP==before-10 && d.Debt==0 && g.PendingEchoes==0,"No extra debt or feedback");
+        Expect(d.Meter.damage[(int)Delivery.Fateweave]==extra && d.Meter.Total==4+extra &&
+            d.Meter.direct==5 && d.Meter.delayed==5 && source.Meter.healed==4+extra,"Fateweave attribution");
         e.Health=100;
         g.Resolve(d,e,g.Stats(arrow));
         g.ApplyAid(source,d,4,3);

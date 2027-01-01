@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace RuneTD
@@ -23,6 +23,7 @@ namespace RuneTD
         public int tier, wave;
         public bool spent;
         public List<TowerMark> marks=new List<TowerMark>();
+        public List<CombatSlice> history=new List<CombatSlice>();
         public Survey Route => new Survey(site,tier,risks);
         public bool Active => state==Outcome.Ready || state==Outcome.Retry;
         public bool Valid(Mastery m)
@@ -54,6 +55,8 @@ namespace RuneTD
                     if (other!=null && other!=mark && other.slot>=0 &&
                         other.Position.Distance(mark.Position)<MineMap.Footprint*2+10) return false;
             }
+            if (history!=null && (history.Count>Expedition.Capacity*(wave-1) ||
+                history.Exists(row=>row==null || !row.Valid(wave) || !ids.Contains(row.id)))) return false;
             return slots.Count>0 || state==Outcome.Ready;
         }
     }
@@ -75,6 +78,7 @@ namespace RuneTD
                 Route=t.Route, Wave=t.wave, RetrySpent=t.spent || t.state==Outcome.Retry,
                 ticket=t, persist=save
             };
+            if (t.history!=null) game.History.AddRange(t.history);
             foreach(var row in t.marks)
             {
                 var item=m.pack.FindTower(row.id);
@@ -94,6 +98,7 @@ namespace RuneTD
         Ticket Snapshot(int next,Outcome state)
         {
             var t=new Ticket { wave=next,state=state,site=Mission,risks=Route.Risks,tier=Route.Tier,spent=RetrySpent };
+            if (t.Active) t.history.AddRange(History);
             if (t.Active)
                 foreach(var d in Records)
                     t.marks.Add(new TowerMark {

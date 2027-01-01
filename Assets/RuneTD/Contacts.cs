@@ -44,14 +44,14 @@ namespace RuneTD
                 Contacts.Add(new Contact(primary.Number,previous?.Number ?? 0,primary.Number,false));
                 if (previous!=null) Jump?.Invoke(previous.Position,primary.Position,false);
                 int hp=primary.Health;
-                Damage(d,primary,weapon.Hit+bonus,i==0 && weapon.Speed==0);
+                Damage(d,primary,weapon.Hit+bonus,i==0 && weapon.Speed==0,i==0 ? Delivery.Hit : Delivery.Bounce);
                 if (hp==primary.Health) break;
                 RunPassives(d,Trigger.PrimaryDamage,primary,hp-primary.Health);
                 if (primary.Health>0) ApplyPrimary(d,primary,weapon,weapon.Hit+bonus);
                 if (weapon.Splash>0)
                     foreach (var other in Enemies)
                         if (other!=primary && primary.Position.Distance(other.Position)<=weapon.Splash)
-                            Secondary(d,other,splash,weapon.Hit);
+                            Secondary(d,other,splash,weapon.Hit,Delivery.Splash);
 
                 if (weapon.Chains>0)
                 {
@@ -65,7 +65,7 @@ namespace RuneTD
                         Contacts.Add(new Contact(primary.Number,from.Number,target.Number,true));
                         Jump?.Invoke(from.Position,target.Position,true);
                         int before=target.Health;
-                        Secondary(d,target,chain,weapon.Hit);
+                        Secondary(d,target,chain,weapon.Hit,Delivery.Chain);
                         RecordRune(d,weapon.Effect==Operation.Arc ? weapon.RuneId : null,target,"Arc",before-target.Health,
                             primary.Number,j+1);
                         from=target;
