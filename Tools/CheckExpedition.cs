@@ -153,14 +153,20 @@ static class CheckExpedition
         Assert(g.Place(arrow,new Point(450,473)) && g.XP(arrow.id)==0, "Retry");
         for (int wave=1;wave<=MineDefense.LastWave;wave++)
         {
-            if (wave==3) Assert(g.Pack.Preview(g.Pack.runes.Single().id,arrow.id).Confirm(), "Socket");
+            if (wave==3) Assert(g.Pack.Preview(g.Pack.runes.First(r=>r.family==RuneBase.Fireburst).id,arrow.id).Confirm(), "Socket");
             if (wave==4)
             {
                 var cannon=g.Pack.towers[1];
                 Assert(!g.Place(cannon,new Point(447,471)) && g.Place(cannon,new Point(976,510)), "Overlap");
             }
+            if(wave==7)
+            {
+                var bounce=g.Pack.towers.First(t=>t.family==TowerBase.Bounce);
+                Assert(g.Place(bounce,new Point(560,245)),"Deploy Bounce");
+            }
             g.Start();
-            for(int i=0;i<400;i++) g.Tick();
+            for(int i=0;i<500;i++) g.Tick();
+            Assert(g.Drops.Rolls==g.Kills,"Ordinary rolls");
             Console.WriteLine(builder+" mine "+wave+" cargo "+g.Cargo+" slain "+g.Kills);
             Assert(g.Phase==Phase.Report && g.Cargo>0 && m.xp==0, "Mine clear "+wave);
             int xp=g.XP(arrow.id);
@@ -174,6 +180,7 @@ static class CheckExpedition
         for (int wave=1;wave<=MineDefense.LastWave;wave++)
         {
             if (wave==4) Assert(plain.Place(plain.Pack.towers[1],new Point(976,510)), "No-socket Cannon");
+            if (wave==7) Assert(plain.Place(plain.Pack.towers.First(t=>t.family==TowerBase.Bounce),new Point(450,473)), "No-socket Bounce");
             plain.Start();
             for (int i=0;i<400;i++) plain.Tick();
             Assert(plain.Phase==Phase.Report && plain.Cargo>0, "No-socket wave "+wave+" "+builder);
@@ -188,12 +195,13 @@ static class CheckExpedition
                five.At(1).Item==extra && five.Count==5,"Release and replace one of five");
         var restart=new MineDefense(builder,m);
         Assert(g.Finished && restart.Count==0 && restart.XP(arrow.id)==0 &&
-            m.pack.towers.Count==2 && m.pack.runes.Count==2, "Collection persists across maps");
+            m.pack.towers.Count>=3 && m.pack.runes.Count>=4 && m.clears==1, "Collection persists across maps");
     }
 
     static void Main()
     {
         CheckThreat.Run();
+        CheckLoot.Run();
         MineRules(Builder.Mara);
         MineRules(Builder.Oren);
         InventoryRules();

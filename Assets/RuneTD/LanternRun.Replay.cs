@@ -127,19 +127,22 @@ namespace RuneTD
             Check(run.At(0).Surface==Surface.Floor && run.XP(arrow.id)==xp && xp>0,"Floor");
             Tap(1410,801); yield return null;
             Until(); yield return null;
-            Check(run.Cargo>0 && run.Pack.runes.Count==1,"Fireburst");
+            Check(run.Cargo>0 && run.Pack.runes.Exists(r=>r.family==RuneBase.Fireburst),"Fireburst");
             Tap(1000,666); yield return null;
             Tap(1400,740); yield return null;
-            Tap(150,226); yield return null;
+            int fireIndex=run.Pack.towers.Count;
+            while (packPage<fireIndex/PageSize) { Tap(343,118); yield return null; }
+            Tap(150,173+53*(fireIndex%PageSize)); yield return null;
             Tap(220,632); yield return null;
             Tap(951,563); yield return null;
             var burst=rune;
             Check(burst.towerId==arrow.id,"Socket");
             Tap(1410,801); yield return null;
             Until(); yield return null;
-            Check(run.Cargo>0 && run.Pack.towers.Count==2,"Cannon");
+            Check(run.Cargo>0 && run.Pack.towers.Count>=2,"Cannon");
             Tap(1000,666); yield return null;
             Tap(1400,740); yield return null;
+            ScrollPack(-packPage); yield return null;
             Tap(150,226); yield return null;
             Tap(1330,103); yield return null;
             Capture("comparison");
@@ -151,7 +154,9 @@ namespace RuneTD
             Tap(150,171); yield return null;
             Tap(150,226); yield return null;
             Tap(1540,508); yield return null;
-            Tap(150,278); yield return null;
+            fireIndex=run.Pack.towers.Count;
+            while (packPage<fireIndex/PageSize) { Tap(343,118); yield return null; }
+            Tap(150,173+53*(fireIndex%PageSize)); yield return null;
             Tap(220,632); yield return null;
             Capture("transfer");
             Tap(642,563); yield return null;
@@ -166,16 +171,46 @@ namespace RuneTD
             Tap(976,470); yield return null;
             Tap(1500,104); yield return null;
             Check(pinned==cannon && liveStats && burst.towerId==arrow.id,"Field select");
-            for(int wave=4;wave<=5;wave++)
+            for(int wave=4;wave<=MineDefense.LastWave;wave++)
             {
+                if (wave==7)
+                {
+                    Tap(1400,740); yield return null;
+                    int index=run.Pack.towers.FindIndex(t=>t.family==TowerBase.Bounce);
+                    Check(index>=0,"Bounce available");
+                    ScrollPack(index/PageSize-packPage); yield return null;
+                    Tap(150,173+53*(index%PageSize)); yield return null;
+                    Tap(220,632); yield return null;
+                    Tap(450,473); yield return null;
+                    Check(pinned.family==TowerBase.Bounce,"Bounce deployed");
+                }
+                if (wave==8)
+                {
+                    int chain=run.Pack.runes.FindIndex(r=>r.family==RuneBase.Chain);
+                    Check(chain>=0,"Chain available");
+                    Tap(1400,740); yield return null;
+                    int index=run.Pack.towers.Count+chain;
+                    while (packPage<index/PageSize) { Tap(343,118); yield return null; }
+                    Tap(150,173+53*(index%PageSize)); yield return null;
+                    Tap(220,632); yield return null;
+                    Capture("chain");
+                    Tap(951,563); yield return null;
+                    Check(run.Stats(pinned).Chains==2 && run.Stats(pinned).Bounces==2,"Combined");
+                }
                 Tap(1410,801); yield return null;
                 Until(71); yield return null;
                 if (wave==4) Capture("battle2");
+                if (wave==10)
+                {
+                    Until(169); yield return null;
+                    Check(run.Enemies.Exists(e=>e.Boss),"Quarry King spawn");
+                    Capture("boss");
+                }
                 Until(); yield return null;
                 Check(run.Cargo>0 && run.Phase==Phase.Report,"Wave "+wave);
-                if(wave==4) { Tap(1000,666); yield return null; }
+                if(wave<MineDefense.LastWave) { Tap(1000,666); yield return null; }
             }
-            Check(run.Finished && run.Mastery.xp==0,"No early builder XP");
+            Check(run.Finished && run.Mastery.xp==0 && LoadRoster().oren.pack.runes.Exists(r=>r.family==RuneBase.Cadence),"Boss reward");
             Check(speaker.mute,"Game audio must remain muted through combat");
             Capture("victory");
             Tap(1000,666); yield return null;

@@ -5,8 +5,8 @@ namespace RuneTD
 {
     public readonly struct Weapon
     {
-        public readonly int Hit, Interval, Radius, Splash, Burn;
-        public Weapon(TowerItem item, RuneItem type, int level, bool survey)
+        public readonly int Hit, Interval, Radius, Splash, Burn, Bounces, Chains, Period;
+        public Weapon(TowerItem item, RuneItem type, int level, bool survey, bool cadence=false)
         {
             bool cannon = item.family == TowerBase.Cannon;
             Hit = (cannon ? 7 : 4) + level - 1;
@@ -15,6 +15,10 @@ namespace RuneTD
             Splash = (cannon ? 101 : 0) + (type?.family == RuneBase.Fireburst ? 115 : 0);
             if (item.family==TowerBase.Vanguard) { Hit=level; Radius=150+(survey ? 25 : 0); Interval=14; }
             if (item.family==TowerBase.Chime) { Hit=level; Radius=160+(survey ? 25 : 0); Interval=15; }
+            Bounces=item.family==TowerBase.Bounce ? 2 : 0;
+            Chains=type?.family==RuneBase.Chain ? 2 : 0;
+            Period=cadence ? 5 : 10;
+            if (Bounces>0) { Hit=level+2; Interval=12; }
             Burn = type?.family == RuneBase.Ignite ? 2 : 0;
         }
     }
@@ -31,7 +35,8 @@ namespace RuneTD
 
     public sealed partial class Crawler
     {
-        public int Health, MaxHealth, Age;
+        public bool Boss;
+        public int Health, MaxHealth, Age, Period;
         public float Progress;
         public Point Position => MineMap.Trail(Progress);
         public Defender IgnitedBy;
@@ -52,8 +57,24 @@ namespace RuneTD
         public int Clock, Cargo = 3, Spawned, Kills;
         public bool Brace;
         public string Reward = "";
+        public readonly Loot Drops;
         public int Count { get; private set; }
-        public const int LastWave = 5, LevelXP = 120;
+        public const int LastWave = 10, LevelXP = 120;
+        public int Level(TowerItem t)
+        {
+            int xp=Line.XP(t.id), level=1;
+            while (xp>=Cost(level)) { xp-=Cost(level); level++; }
+            return level;
+        }
+
+        public static int Cost(int level) => LevelXP+Math.Max(0,level-3)*75;
+        public int ProgressXP(TowerItem t)
+        {
+            int xp=Line.XP(t.id), level=Level(t);
+            for (int i=1;i<level;i++) xp-=Cost(i);
+            return xp;
+        }
+
         public bool Finished => (Drill || Wave == LastWave) && Cargo > 0 && Phase == Phase.Report;
         public int Size => Drill ? 6 : 4 + Wave;
         public event Action<Defender, Point, int, bool> Hit;
@@ -67,6 +88,7 @@ namespace RuneTD
             Line = new Deployment(Pack);
             Brace = builder == Builder.Mara;
             if (Pack.towers.Count==0) Pack.Add(TowerBase.Arrow);
+            Drops=new Loot(Pack.towers[0].id,Mastery.clears);
             if (Drill)
             {
                 Pack.Add(TowerBase.Vanguard);
@@ -86,7 +108,8 @@ namespace RuneTD
         public int XP(string id) => Line.XP(id) + (Record(id)?.WaveCredit(Mastery.insight) ?? 0);
         public Weapon Stats(TowerItem item, bool raw = false) =>
             new Weapon(item, raw ? null : Pack.Equipped(item.id, Socket.Type),
-                       raw ? 1 : 1+Line.XP(item.id)/MineDefense.LevelXP, !raw && Builder==Builder.Oren);
+                       raw ? 1 : Level(item), !raw && Builder==Builder.Oren,
+                       !raw && Pack.Equipped(item.id,Socket.Augment)?.family==RuneBase.Cadence);
 
         public string CheckPlacement(TowerItem item, Point p, out Surface surface)
         {
@@ -144,6 +167,8 @@ namespace RuneTD
             Enemies.Clear();
             Reward="";
             Trace.Clear();
+            Drops.Reset();
+            Contacts.Clear();
             foreach (var d in Records) d.Restore();
         }
 
@@ -154,7 +179,12 @@ namespace RuneTD
             e.Health-=amount;
             d.WaveDamage+=amount;
             e.AddThreat(d,amount);
-            if (e.Health==0) { d.WaveKills++; Kills++; }
+            if (e.Health==0)
+            {
+                d.WaveKills++;
+                Kills++;
+                if (!Drill) Drops.Roll(Wave,e.Number,e.Boss);
+            }
             Hit?.Invoke(d,e.Position,amount,beam);
         }
 
@@ -173,18 +203,7 @@ namespace RuneTD
                     leader=e;
             if (leader==null) return;
             d.Cooldown=weapon.Interval;
-            Damage(d,leader,weapon.Hit+(++d.Shots%4==0 ? Mastery.force : 0),true);
-            if (weapon.Burn>0)
-            {
-                leader.IgnitedBy=d;
-                if (leader.Ticks==0) leader.NextTick=10;
-                leader.Ticks=30;
-                leader.Burn=weapon.Burn;
-            }
-            if (weapon.Splash>0)
-                foreach (var other in Enemies)
-                    if (other!=leader && leader.Position.Distance(other.Position)<=weapon.Splash)
-                        Damage(d,other,Math.Max(1,weapon.Hit/2),false);
+            Resolve(d,leader,weapon);
         }
 
         void Clear()
@@ -199,21 +218,19 @@ namespace RuneTD
                 d.WaveDamage=d.WaveKills=d.WaveTaken=d.WaveAid=0;
             }
             if (Drill) return;
-            // First lessons only. Normal rolling drops and the ten-wave contract follow in M3.
-            if (Wave==2 && !Pack.runes.Exists(r=>r.family==RuneBase.Fireburst))
+            // Escapes still leave the clear chest available for missing lessons.
+            if (Wave<=Mastery.paidThrough)
             {
-                Pack.Add(RuneBase.Fireburst);
-                Reward="Fireburst  •  Socket this Type rune to add splash damage.";
+                Drops.Pending.Clear();
+                Reward="Already collected on an earlier visit";
+                return;
             }
-            if (Wave==3 && !Pack.towers.Exists(t=>t.family==TowerBase.Cannon))
+            Reward=Drops.Bank(Pack,Wave);
+            Mastery.paidThrough=Wave;
+            if (Wave==LastWave)
             {
-                Pack.Add(TowerBase.Cannon);
-                Reward="Cannon  •  A heavier tower with built-in splash. Try it beside your Arrow.";
-            }
-            if (Wave==4 && !Pack.runes.Exists(r=>r.family==RuneBase.Ignite))
-            {
-                Pack.Add(RuneBase.Ignite);
-                Reward="Ignite  •  Swap this Type rune in to burn a target over time.";
+                Mastery.clears++;
+                Mastery.paidThrough=0;
             }
         }
 
@@ -223,11 +240,13 @@ namespace RuneTD
             if (Phase!=Phase.Fight) return;
             if (Spawned<Size && Clock==Spawned*(Drill ? 21 : Wave<=2 ? 22 : 11))
             {
-                int hp=Drill ? 23 : Wave<=2 ? 8 : Wave==3 ? 10 : 15+3*(Wave-4);
-                Enemies.Add(new Crawler { Health=hp, MaxHealth=hp, Number=Spawned+1,
+                bool boss=!Drill && Wave==LastWave && Spawned==Size-1;
+                int hp=Drill ? 23 : boss ? 86 : Wave<=2 ? 8 : Wave==3 ? 10 : 15+2*(Wave-4);
+                Enemies.Add(new Crawler { Health=hp, MaxHealth=hp, Number=Spawned+1, Boss=boss,
                     Attack=Drill ? (Spawned%2==0 ? Attack.Slash : Attack.Spit) :
+                        boss || (Wave>=7 && Spawned%5==2) ? Attack.Spit :
                         Wave>=4 && Spawned%3==0 ? Attack.Slash : Attack.None,
-                    Hateful=Drill });
+                    Hateful=Drill || Wave>=8 });
                 Spawned++;
             }
             foreach (var e in Enemies)
@@ -236,7 +255,7 @@ namespace RuneTD
                 e.Ticks--;
                 if (--e.NextTick>0) continue;
                 Damage(e.IgnitedBy,e,e.Burn,false);
-                e.NextTick=10;
+                e.NextTick=e.Period;
             }
             for (int i=0;i<Expedition.Capacity;i++)
                 if (At(i)!=null) Fire(At(i));
@@ -244,9 +263,10 @@ namespace RuneTD
             {
                 if (e.Health<=0) continue;
                 if (Attacking(e)) continue;
-                e.Progress=++e.Age/12f;
+                e.Progress=++e.Age/(e.Boss ? 18f : 12f);
                 if (e.Progress<12) continue;
-                if (!Brace) Cargo--;
+                if (e.Boss) { Cargo=0; Brace=false; }
+                else if (!Brace) Cargo--;
                 Breach?.Invoke(Brace);
                 Brace=false;
                 if (Cargo==0) break;
