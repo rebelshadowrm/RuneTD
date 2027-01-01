@@ -92,8 +92,49 @@ static class CheckExpedition
         Console.WriteLine($"{builder} victory, {m.xp} builder XP, {game.Cargo} cargo");
     }
 
+    static void InventoryRules()
+    {
+        var roster = new Roster();
+        var pack = roster.mara.pack;
+        var items = Enumerable.Range(0, 6).Select(i => pack.Add(TowerBase.Arrow)).ToArray();
+        var field = new Deployment(pack);
+        Assert(field.Deploy(items[0].id, 0) && !field.Deploy(items[0].id, 1), "Duplicate deployment");
+        Assert(!field.Deploy(roster.oren.pack.Add(TowerBase.Arrow).id, 1), "Borrowed tower");
+        for (int i=1; i<5; i++) Assert(field.Deploy(items[i].id,i), "Deploy");
+        Assert(!field.Deploy(items[5].id,5) && !field.Deploy(items[5].id,1), "Five active");
+        field.Credit(items[0].id,60);
+        Assert(field.Recall(items[0].id) && field.Deploy(items[5].id,0), "Substitute");
+        field.Credit(items[0].id,60);
+        Assert(field.XP(items[5].id)==0 && field.XP(items[0].id)==60, "Map XP followed slot");
+        Assert(field.Recall(items[5].id) && field.Deploy(items[0].id,0) && field.XP(items[0].id)==60,
+            "Reposition erased XP");
+        Assert(new Deployment(pack).XP(items[0].id)==0, "XP crossed maps");
+        var fire = pack.Add(RuneBase.Fireburst);
+        var chain = pack.Add(RuneBase.Chain);
+        var cadence = pack.Add(RuneBase.Cadence);
+        string a = items[0].id, b = items[1].id;
+        Assert(pack.Preview(fire.id,a).Confirm() && pack.Preview(cadence.id,b).Confirm(), "Equip slots");
+        var stale = pack.Preview(fire.id,b);
+        Assert(pack.Preview(chain.id,b).Confirm() && !stale.Confirm(), "Stale transfer");
+        var preview = pack.Preview(fire.id,b);
+        Assert(preview.Displaced==chain && fire.towerId==a && chain.towerId==b, "Preview mutated sockets");
+        Assert(preview.Confirm() && !preview.Confirm() && chain.towerId=="" && fire.towerId==b &&
+            cadence.towerId==b && roster.IsValid(), "Move and replace");
+        Assert(pack.Preview(fire.id,"").Confirm() && fire.towerId=="", "Unequip");
+        chain.towerId=b;
+        fire.towerId=b;
+        Assert(!roster.IsValid(), "Conflicting rune owners");
+        fire.towerId="missing";
+        Assert(!roster.IsValid(), "Missing tower");
+        fire.towerId="";
+        items[1].id=a;
+        Assert(!roster.IsValid(), "Duplicate item ID");
+        Console.WriteLine("Inventory, sockets, ownership and map XP passed");
+    }
+
     static void Main()
     {
+        InventoryRules();
         OpeningMatrix();
         Run(Builder.Mara);
         Run(Builder.Oren);
