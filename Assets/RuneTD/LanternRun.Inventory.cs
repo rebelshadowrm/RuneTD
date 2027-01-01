@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace RuneTD
@@ -13,7 +14,7 @@ namespace RuneTD
             return item==null ? "Inventory" : Label(item);
         }
 
-        string Label(TowerItem item) => $"{item.family}  #{run.Pack.towers.IndexOf(item)+1}";
+        string Label(TowerItem item) => $"{item.Name}  #{run.Pack.towers.IndexOf(item)+1}";
         int Slot(TowerItem t) => run.Line.SlotOf(t.id)+1;
         string SocketName(TowerItem t, Socket slot) => run.Pack.Equipped(t.id,slot)?.family.ToString() ?? "Open";
         static string FocusEffect(Weapon w)
@@ -61,7 +62,7 @@ namespace RuneTD
                 var d=run.Record(t.id);
                 int level=run.Level(t);
                 Text(R(1300,177,280,30),liveStats ? $"{d.Surface}   ·   Lv {level}   ·   {run.ProgressXP(t)}/{MineDefense.Cost(level)} XP" :
-                    $"Common   ·   Item level {t.itemLevel}",18,Ice,false,-1);
+                    $"{t.Rarity}   ·   Item level {t.itemLevel}",18,Ice,false,-1);
                 Text(R(1300,211,280,29),ShotLine(w),19,Cream,false,-1,true);
                 Text(R(1300,243,280,28),d.Tank ? "Threat pulse   ·   4.4 m" : d.Support ? "Heal + ward   ·   4.8 m" : FocusEffect(w),18,Gold,false,-1);
                 if (liveStats)
@@ -71,13 +72,13 @@ namespace RuneTD
                     Text(R(1300,333,280,28),d.HP==0 ? d.LastHit : builder==Builder.Hag ?
                         $"Echo {w.Period/10f:0.0} s    ·    Debt {d.Debt} HP" : $"{SocketName(t,Socket.Type)}" +
                         (builder==Builder.Oren ? "   +0.5 m" : "   •   "+builder) +
-                        (run.Mastery.Fourth>0 ? $"   4th +{run.Mastery.Fourth}" : ""),17,Gold,false,-1);
+                        (w.Fourth>0 ? $"   4th +{w.Fourth}" : ""),17,Gold,false,-1);
                 }
                 else
                 {
                     Text(R(1300,274,280,29),$"Type    {SocketName(t,Socket.Type)}",17,Gold,false,-1);
                     Text(R(1300,304,280,27),$"Aug    {SocketName(t,Socket.Augment)}     Mod    {SocketName(t,Socket.Modification)}",17,Muted,false,-1);
-                    Text(R(1300,333,280,28),"Base values before bonuses",16,Muted,false,-1);
+                    Text(R(1300,333,280,28),"Item stats before sockets",16,Muted,false,-1);
                 }
                 bool edit=run.Phase==Phase.Plan && placing==null;
                 if (run.Phase==Phase.Fight)
@@ -118,9 +119,40 @@ namespace RuneTD
             Text(R(1296,675,288,24),run.Phase==Phase.Fight ? "Live totals • banked on clear" : "Deployed towers this run",15,Muted);
         }
 
+        enum Filter { All, Towers, Type, Aug, Mod, Rare }
+        Filter filter;
+        bool inspecting;
+        readonly List<Gear> visible=new List<Gear>();
+
+        void RefreshList()
+        {
+            visible.Clear();
+            foreach (var t in run.Pack.towers)
+                if (filter==Filter.All || filter==Filter.Towers || filter==Filter.Rare && t.Rarity==Quality.Rare)
+                    visible.Add(t);
+            foreach (var j in run.Pack.runes)
+                if (filter==Filter.All || (int)filter==2+(int)j.Slot || filter==Filter.Rare && j.Rarity==Quality.Rare)
+                    visible.Add(j);
+        }
+
+        void ChooseGear(Gear item)
+        {
+            candidate=item as TowerItem;
+            rune=item as RuneItem;
+        }
+
+        void ApplyFilter(Filter choice)
+        {
+            filter=choice;
+            RefreshList();
+            packPage=0;
+            ChooseGear(visible.FirstOrDefault());
+        }
+
         void ScrollPack(int direction)
         {
-            int last=(run.Pack.towers.Count+run.Pack.runes.Count-1)/PageSize;
+            RefreshList();
+            int last=Math.Max(0,(visible.Count-1)/PageSize);
             packPage=Mathf.Clamp(packPage+direction,0,last);
             ResetFocus();
         }
@@ -128,7 +160,9 @@ namespace RuneTD
         void PackPanel()
         {
             var pack=run.Pack;
-            int count=pack.towers.Count+pack.runes.Count;
+            RefreshList();
+            int count=visible.Count;
+            if (count>0 && candidate==null && rune==null) ChooseGear(visible[0]);
             int pages=(count+PageSize-1)/PageSize;
             var panel=R(14,81,425,606);
             Hot(panel,()=>{});
@@ -141,31 +175,44 @@ namespace RuneTD
                 Button(R(325,99,42,40),"›",packPage+1<pages ? ()=>packPage++ : null);
             }
             Button(R(376,98,45,42),"×",TogglePack);
+            for(int k=0;k<6;k++)
+            {
+                var choice=(Filter)k;
+                Button(R(31+65*k,145,65,39),choice.ToString(),()=>ApplyFilter(choice),filter==choice,14);
+            }
+            if (count==0)
+            {
+                Text(R(30,280,390,95),"No matching items",22,Muted);
+                Button(R(90,414,270,61),"Show all",()=>ApplyFilter(Filter.All));
+                return;
+            }
             for(int j=0;j<PageSize;j++)
             {
                 int i=j+packPage*PageSize;
-                int y=153+j*53;
-                var r=R(33,y,386,50);
+                int y=186+j*47;
+                var r=R(33,y,386,46);
                 if (i>=count) { Fill(r,Fade(Panel,.5f)); continue; }
-                bool tower=i<pack.towers.Count;
-                var t=tower ? pack.towers[i] : null;
-                var jewel=tower ? null : pack.runes[i-pack.towers.Count];
+                var entry=visible[i];
+                var t=entry as TowerItem;
+                var jewel=entry as RuneItem;
+                bool tower=t!=null;
                 bool active=tower ? rune==null && candidate==t : rune==jewel;
-                bool over=Hot(r,()=>{candidate=t; rune=jewel;});
+                bool over=Hot(r,()=>ChooseGear(entry));
                 Frame(r,active ? Gold : over ? Cream : Panel,active ? RGB(0x353441) : Panel);
-                if (tower) Art(t,r.center+Vector2.left*160,49);
-                else Cell(gear,3,R(44,y+3,44,44));
-                Text(R(95,y,175,50),tower ? Label(t) : jewel.family.ToString(),19,tower ? Cream : Gold,false,-1,true);
-                Text(R(251,y,154,50),tower ? (Slot(t)==0 ? "Reserve" : $"Field  {Slot(t)}") :
+                if (tower) Art(t,r.center+Vector2.left*160,44);
+                else Cell(gear,3,R(44,y+2,42,42));
+                Text(R(93,y,185,46),tower ? Label(t) : jewel.family.ToString(),18,GradeColor(entry),false,-1,true);
+                Text(R(251,y,154,46),tower ? (Slot(t)==0 ? "Reserve" : $"Field  {Slot(t)}") :
                      Owner(jewel.towerId),17,tower && Slot(t)>0 ? Ice : Muted,false,1);
             }
             Flourish(226,431,360);
+            Button(R(329,598,89,65),"Details",run.Phase==Phase.Plan && placing==null ? ()=>inspecting=true : null,false,17);
             bool edit=run.Phase==Phase.Plan && placing==null;
             if (rune==null)
             {
                 bool raw=pinned!=null && !liveStats;
                 var w=run.Stats(candidate,raw);
-                Text(R(38,445,375,33),$"{Label(candidate)}   ·   Common   ·   iLvl {candidate.itemLevel}",19,Cream,true,-1);
+                Text(R(38,445,375,33),$"{Label(candidate)}   ·   {candidate.Rarity}   ·   iLvl {candidate.itemLevel}",18,GradeColor(candidate),true,-1);
                 Text(R(38,481,375,29),ShotLine(w)+(raw ? "    (base)" : "    (projected)"),18,Ice,false,-1);
                 Text(R(38,512,375,29),$"{FocusEffect(w)}   ·   Type   {SocketName(candidate,Socket.Type)}",17,Muted,false,-1);
                 string comparison=candidate.family==TowerBase.Vanguard ? "Pulses threat. Taunt nearby attackers." :
@@ -179,20 +226,21 @@ namespace RuneTD
                 Text(R(38,547,375,36),comparison,17,Gold,false,-1);
                 bool active=Slot(candidate)>0;
                 bool full=!active && run.Count>=5;
-                Button(R(275,598,143,65),TreeLabel(candidate),edit ? ()=>OpenTree(candidate) : null,false,19);
-                Button(R(34,598,238,65),!edit ? "Locked" : full ? (pinned==null ? "Select a field tower" : "Swap with slot "+Slot(pinned)) :
-                    active ? "Reposition" : "Place "+candidate.family,
-                    !edit ? null : !full ? ()=>Aim(candidate) : pinned!=null ? ()=>swapping=true : null,true,19);
+                bool locked=candidate.Required>run.Mastery.Level;
+                Button(R(231,598,96,65),TreeLabel(candidate),edit ? ()=>OpenTree(candidate) : null,false,16);
+                Button(R(34,598,195,65),!edit ? "Locked" : locked ? "Builder Lv "+candidate.Required : full ? (pinned==null ? "Select a field tower" : "Swap with slot "+Slot(pinned)) :
+                    active ? "Reposition" : "Place "+candidate.Name,
+                    !edit || locked ? null : !full ? ()=>Aim(candidate) : pinned!=null ? ()=>swapping=true : null,true,16);
             }
             else
             {
-                Text(R(38,445,375,33),$"{rune.family}   ·   {rune.Slot} rune",21,Cream,true,-1);
+                Text(R(38,445,375,33),$"{rune.family}   ·   {rune.Rarity}   ·   {rune.Slot}",18,GradeColor(rune),true,-1);
                 Text(R(38,481,375,29),RuneText(rune),18,Ice,false,-1);
                 bool remove=pinned!=null && pinned.id==rune.towerId;
                 Text(R(38,512,375,29),"Owner    "+Owner(rune.towerId),18,Muted,false,-1);
                 Text(R(38,547,375,36),pinned==null ? "Select a placed tower to socket this rune." :
                     $"On {Label(pinned)}    •    {SocketName(pinned,rune.Slot)}",17,Gold,false,-1);
-                Button(R(34,598,384,65),!edit ? "Locked during combat" : remove ? "Unsocket" : "Preview socket",
+                Button(R(34,598,292,65),!edit ? "Locked during combat" : remove ? "Unsocket" : "Preview socket",
                     edit && pinned!=null ? ()=>transfer=pack.Preview(rune.id,remove ? "" : pinned.id) : null,true);
             }
         }
@@ -221,6 +269,7 @@ namespace RuneTD
                     var old=pinned;
                     Pin(candidate);
                     candidate=old;
+                    filter=Filter.All;
                     packPage=run.Pack.towers.IndexOf(candidate)/PageSize;
                 }
                 swapping=false;

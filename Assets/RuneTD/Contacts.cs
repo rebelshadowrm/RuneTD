@@ -41,7 +41,7 @@ namespace RuneTD
         {
             var visited=new HashSet<Crawler>();
             Crawler primary=first, previous=null;
-            int bonus=++d.Shots%4==0 ? Mastery.Fourth : 0;
+            int bonus=++d.Shots%4==0 ? weapon.Fourth : 0;
             if (Builder==Builder.Fletch && d.Shots==1) bonus+=4;
             for(int i=0;i<=weapon.Bounces && primary!=null;i++)
             {

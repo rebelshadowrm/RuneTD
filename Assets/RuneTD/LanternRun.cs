@@ -120,6 +120,25 @@ namespace RuneTD
                                 if (t!=null && Guid.TryParseExact(t.id,"N",out _) && Enum.IsDefined(typeof(TowerBase),t.family))
                                     t.tree=TowerTree.Generate(t);
                         }
+                        loaded.version=4;
+                    }
+                    if (loaded.version==4)
+                    {
+                        foreach (var who in Guild.Order)
+                        {
+                            var pack=loaded.For(who)?.pack;
+                            if (pack?.towers==null || pack.runes==null) continue;
+                            foreach (var t in pack.towers)
+                            {
+                                t.frame=FrameKind.Standard;
+                                t.rolls=Array.Empty<Affix>();
+                            }
+                            foreach (var jewel in pack.runes)
+                            {
+                                jewel.itemLevel=1;
+                                jewel.rolls=Array.Empty<Affix>();
+                            }
+                        }
                         loaded.version=Roster.Version;
                     }
                     if (!loaded.IsValid()) continue;
@@ -154,7 +173,8 @@ namespace RuneTD
         void Show(Page next)
         {
             page = next;
-            swapping = reviewing = paused = talents = packOpen = false;
+            filter=Filter.All;
+            inspecting = swapping = reviewing = paused = talents = packOpen = false;
             treeItem = pinned = candidate = placing = null;
             rune = null;
             transfer = null;
@@ -236,6 +256,7 @@ namespace RuneTD
             candidate = pinned;
             rune = null;
             pinned = null;
+            filter=Filter.All;
             packPage = run.Pack.towers.IndexOf(candidate) / PageSize;
             packOpen = true;
         }
@@ -256,7 +277,7 @@ namespace RuneTD
 
         void Primary()
         {
-            if (swapping || treeItem!=null) return;
+            if (inspecting || swapping || treeItem!=null) return;
             if (reviewing) { Back(); return; }
             if (transfer != null) return;
             switch (page)
@@ -280,7 +301,8 @@ namespace RuneTD
 
         void Back()
         {
-            if (swapping) swapping=false;
+            if (inspecting) inspecting=false;
+            else if (swapping) swapping=false;
             else if (treeItem!=null) treeItem=null;
             else if (reviewing) reviewing=false;
             else if (transfer != null) transfer = null;
@@ -347,7 +369,7 @@ namespace RuneTD
                 if (placing==null || moved || mouse.leftButton.wasPressedThisFrame)
                     pointer=(p-Offset)/Scale;
                 float wheel=mouse.scroll.ReadValue().y;
-                if (packOpen && !swapping && treeItem==null && !paused && transfer==null && wheel!=0) ScrollPack(wheel>0 ? -1 : 1);
+                if (packOpen && !inspecting && !swapping && treeItem==null && !paused && transfer==null && wheel!=0) ScrollPack(wheel>0 ? -1 : 1);
                 if (mouse.leftButton.wasPressedThisFrame) { ClickAt(pointer); return; }
                 if (mouse.rightButton.wasPressedThisFrame) { Back(); return; }
             }
@@ -389,7 +411,7 @@ namespace RuneTD
                 if (kb.upArrowKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame)
                     builder=Guild.Order[index^1];
             }
-            if (page != Page.Field || paused || swapping || treeItem!=null || transfer != null || run.Phase == Phase.Report) return;
+            if (page != Page.Field || paused || inspecting || swapping || treeItem!=null || transfer != null || run.Phase == Phase.Report) return;
             if (kb.iKey.wasPressedThisFrame) { TogglePack(); return; }
             for (int i = 0; i < 5; i++)
                 if (kb[Key.Digit1 + i].wasPressedThisFrame && run.At(i) != null)

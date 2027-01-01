@@ -82,8 +82,10 @@ namespace RuneTD
             else Tutorial(pack,wave);
             foreach (var item in Pending)
             {
-                if (Tower(item)) pack.Add(Base(item),1+(int)mission);
-                else pack.Add(Rune(item));
+                int level=1+(int)mission;
+                Gear drop=Tower(item) ? (Gear)pack.Add(Base(item),level) : pack.Add(Rune(item),level);
+                if (mission==Contract.Sluice && item!=Find.Payload)
+                    Forge.RollDrop(drop,item==Find.Arrow ? 1 : 0);
             }
             string result=string.Join("   ·   ",Pending);
             Pending.Clear();
