@@ -130,6 +130,8 @@ namespace RuneTD
         public string At(int slot) => active[slot];
         public int XP(string id) => experience.TryGetValue(id, out int value) ? value : 0;
 
+        internal void RestoreXP(string id,int xp) => experience[id]=xp;
+
         public bool Deploy(string id, int slot)
         {
             if (slot < 0 || slot >= active.Length || active[slot] != null ||

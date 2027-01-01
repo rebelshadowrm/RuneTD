@@ -78,6 +78,132 @@ namespace RuneTD
             for (int i=0; i<500 && run.Phase==Phase.Fight && run.Clock<tick; i++) Step(.1f);
         }
 
+        IEnumerator ExpeditionRoute(TowerBase[] team,string id,int initial)
+        {
+            int[] x={450,976,560,710,356},y={473,510,245,584,469};
+            int towers=roster.oren.pack.towers.Count;
+            int stock=initial-1, xp=350;
+            for(int trip=0;trip<3;trip++)
+            {
+                int level=Math.Max(1,trip);
+                if (trip!=0)
+                {
+                    Check(page==Page.Surveys && tier==level && roster.oren.OpenTier==level,"Next tier");
+                    Tap(trip==2 ? 250 : 260,trip==2 ? 385 : 306); yield return null;
+                    Tap(780,458); yield return null;
+                    Tap(1230,458); yield return null;
+                    Tap(1270,790); yield return null;
+                    stock-=level;
+                }
+                Check(run.Paid && run.Mission==(trip==2 ? Contract.Hoist : Contract.Rescue) &&
+                    run.Count==0 && run.XP(id)==0 && LoadRoster().oren.Scrap==stock,"New paid trip "+trip);
+                for(int i=0;i<team.Length;i++)
+                {
+                    if (!packOpen) { Tap(1400,740); yield return null; }
+                    int index=run.Pack.towers.FindIndex(t=>t.family==team[i]);
+                    ScrollPack(index/PageSize-packPage); yield return null;
+                    Tap(150,209+47*(index%PageSize)); yield return null;
+                    Tap(220,632); yield return null;
+                    Tap(x[i],y[i]); yield return null;
+                    Check(run.Count==i+1,"Trip deployment");
+                }
+                int last=trip==0 ? 9 : 10;
+                for(int wave=1;wave<=last;wave++)
+                {
+                    if (trip==0 && wave==9)
+                    {
+                        Tap(120,807); yield return null;
+                        Tap(1430,390); yield return null;
+                        Tap(390,320); yield return null;
+                        Tap(1210,645); yield return null;
+                        Tap(1240,765); yield return null;
+                        Check(run.Chosen(run.At(0).Item)==1,"Allocated tower point");
+                        // Strip coverage with the ordinary recall controls. Leave only Chime.
+                        for(int slot=0;slot<4;slot++)
+                        {
+                            Tap(120+252*slot,807); yield return null;
+                            Tap(1500,390); yield return null;
+                            Tap(1400,740); yield return null;
+                        }
+                        Check(run.Count==1 && run.At(4).Support,"Thin line");
+                    }
+                    if (trip==2 && wave==6)
+                    {
+                        int earned=run.XP(id);
+                        Tap(1500,34); yield return null;
+                        Tap(755,543); yield return null;
+                        roster=LoadRoster();
+                        Tap(990,838); yield return null;
+                        Tap(1270,835); yield return null;
+                        Tap(1270,790); yield return null;
+                        Check(run.Count==5 && run.Wave==6 && run.XP(id)==earned && earned>0 &&
+                            run.Mastery.Scrap==stock && !run.RetrySpent,"Resume checkpoint");
+                        Tap(1400,740); yield return null;
+                    }
+                    int before=run.XP(id);
+                    Tap(1410,801); yield return null;
+                    if (wave==1)
+                    {
+                        Until(3); yield return null;
+                        Check(run.Enemies.Single().Risks==(Risk.Reach|Risk.Fury) &&
+                            run.Enemies[0].MaxHealth==(trip==2 ? 20 : 10),"Scaled enemy");
+                        var disk=LoadRoster().oren;
+                        Check(disk.ticket.state==Outcome.Retry && disk.ticket.wave==1 && disk.Scrap==stock,
+                            "Interrupted wave counts once");
+                    }
+                    Until(); yield return null;
+                    Check(run.Phase==Phase.Report && saved,"Expedition settled");
+                    if (wave<last)
+                    {
+                        Check(run.Cargo>0 && roster.oren.xp==xp && roster.oren.Scrap==stock,"Hold trip "+trip+" wave "+wave);
+                        Tap(1000,666); yield return null;
+                        continue;
+                    }
+                    if (trip==0)
+                    {
+                        Check(run.Cargo==0 && !run.Exhausted,"Late loss");
+                        Capture("lastChance");
+                        Tap(531,660); yield return null;
+                        roster=LoadRoster();
+                        Tap(990,838); yield return null;
+                        Tap(1270,835); yield return null;
+                        Check(roster.oren.ticket.state==Outcome.Retry && roster.oren.Scrap==stock,"Retry pending");
+                        Capture("returnTrip");
+                        Tap(1270,790); yield return null;
+                        Check(run.Count==1 && run.At(4).Support && run.Wave==9 && run.RetrySpent &&
+                            run.XP(id)==before && before>0 && run.Chosen(run.Pack.FindTower(id))==1,
+                            "Reserve XP and talent restored");
+                        Tap(1400,740); yield return null;
+                        Tap(1410,801); yield return null;
+                        Until(); yield return null;
+                        Check(run.Exhausted && run.Closed && run.Cargo==0,"Retry exhausted");
+                        Capture("exhausted");
+                    }
+                    else
+                    {
+                        Check(run.Finished && run.Cargo>0,"Endgame win "+trip);
+                        xp+=25*trip+20;
+                        towers++;
+                        stock+=trip+3;
+                        Capture(trip==1 ? "tierOne" : "tierTwo");
+                    }
+                    roster=LoadRoster();
+                    var m=roster.oren;
+                    Check(m.ticket.state==(trip==0 ? Outcome.Defeat : Outcome.Victory) &&
+                        m.highestTier==trip && m.xp==xp && m.Scrap==stock && m.pack.towers.Count==towers &&
+                        m.clears==1 && m.Progress(Contract.Hoist).runs==1 && speaker.mute,"Durable result "+trip);
+                    if (trip>0) Check(m.pack.towers.Last().Rarity==Quality.Rare &&
+                        m.pack.towers.Last().itemLevel==5+2*trip,"Rare payout");
+                    Tap(1000,666); yield return null;
+                    Check(page==Page.Surveys && !m.ticket.Active && LoadRoster().oren.Scrap==stock,"Return once");
+                }
+            }
+            Check(tier==3 && roster.oren.OpenTier==3,"Top tier unlocked");
+            Capture("topTier");
+            Tap(220,790); yield return null;
+            Tap(778,826); yield return null;
+        }
+
         IEnumerator Sequence()
         {
             yield return null;
@@ -584,14 +710,8 @@ namespace RuneTD
             Tap(1230,458); yield return null;
             Tap(1270,790); yield return null;
             Check(run.Paid && roster.oren.Scrap==scrap-1 && LoadRoster().oren.Scrap==scrap-1,"Pay once");
-            Tap(220,632); yield return null;
-            Tap(450,473); yield return null;
-            Tap(1410,801); yield return null;
-            Until(3); yield return null;
-            Check(run.Enemies.Single().Risks==(Risk.Reach|Risk.Fury) && run.Enemies[0].MaxHealth==10,"Paid modifiers");
-            Until(); yield return null;
-            Check(run.Cargo>0 && roster.oren.xp==350,"No campaign rewards on survey");
-            Tap(531,660); yield return null;
+            var trips=ExpeditionRoute(team,arrow.id,scrap);
+            while (trips.MoveNext()) yield return null;
             // Take a second builder through a fresh socket-free rescue and a full replay.
             Tap(1240,474); yield return null;
             Check(builder==Builder.Hag && roster.hag.pack.towers.Count==0,"Fresh Hag");
@@ -708,7 +828,7 @@ namespace RuneTD
             roster=LoadRoster();
             Check(!v5.Contains("\"stock\":") && roster.IsValid() && roster.oren.stock.All(n=>n==0) &&
                 roster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,"Upgrade v5 workshop");
-            foreach (int previous in new[]{6,7})
+            foreach (int previous in new[]{6,7,8,9})
             {
                 string prior=JsonUtility.ToJson(roster).Replace("\"version\":"+Roster.Version,"\"version\":"+previous)
                     .Replace(",\"discipline\":0","").Replace(",\"returnedCargo\":false","");

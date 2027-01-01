@@ -36,7 +36,7 @@ namespace RuneTD
                 ContractCard(Contract.Vault,1068,"Sealed Vault","VI   ·   The Collector",
                     "The ledger points to the old vault.\nStop the Collector and reclaim the cargo.",
                     "Eclipses cut ridge range by 1 m","From the east   ·   Bosses on 5 and 10");
-                if (m.ExpeditionsUnlocked) Button(R(1100,800,404,66),"Expeditions   ›",OpenSurveys,true);
+                if (m.ExpeditionsUnlocked) Button(R(1100,800,404,66),m.ticket.Active ? "Resume expedition   ›" : "Expeditions   ›",OpenSurveys,true);
                 Button(R(95,800,404,66),"‹   Mine contracts",()=>chapter=0);
             }
             Button(R(598,800,404,66),"Back to builders",Back);

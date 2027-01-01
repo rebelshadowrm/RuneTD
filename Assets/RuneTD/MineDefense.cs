@@ -105,9 +105,10 @@ namespace RuneTD
         public readonly Loot Drops;
         public int Count { get; private set; }
         public const int LastWave = 10, LevelXP = 120;
-        public int Level(TowerItem t)
+        public int Level(TowerItem t) => Rank(Line.XP(t.id));
+        internal static int Rank(int xp)
         {
-            int xp=Line.XP(t.id), level=1;
+            int level=1;
             while (xp>=Cost(level)) { xp-=Cost(level); level++; }
             return level;
         }
@@ -228,7 +229,7 @@ namespace RuneTD
 
         public void Start()
         {
-            if (Phase==Phase.Plan && Count>0) Phase=Phase.Fight;
+            if (Phase==Phase.Plan && Count>0 && (!Paid || CommitAttempt())) Phase=Phase.Fight;
         }
 
         public void Prepare()

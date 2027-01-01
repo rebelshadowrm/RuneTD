@@ -404,8 +404,8 @@ namespace RuneTD
             if (run.Paid)
             {
                 Text(R(385,506,830,77),run.Summary,21,Gold);
-                Button(R(417,632,332,65),run.Closed ? "Tavern" : "Forfeit expedition",()=>Show(Page.Builders));
-                Button(R(760,632,418,65),run.Closed ? "Expeditions" : won ? "Prepare Next Wave" : "Use last retry",Next,true,23);
+                Button(R(417,632,332,65),run.Closed ? "Tavern" : "Save and leave",LeaveField);
+                Button(R(760,632,418,65),!saved ? "Retry save" : run.Closed ? "Expeditions" : won ? "Prepare Next Wave" : "Use last retry",Next,true,23);
                 return;
             }
             Text(R(385,506,830,77),!won && run.BossWave && run.Enemies.Count==0 ? $"{run.BossName} reached the cart. Cover a longer stretch of trail." : !won ? "Move your towers to cover more of the trail.\nRetry keeps your gear and resets this wave's XP."
