@@ -195,14 +195,14 @@ namespace RuneTD
             {
                 Text(R(0,43,1600,80),"Choose a Builder",53,Cream,true);
                 Text(R(0,125,1600,42),"Your gear carries over. Tower levels reset each run.",21,Gold);
-                BuilderChoice(Builder.Mara,77);
-                BuilderChoice(Builder.Oren,1043);
+                for(int i=0;i<Guild.Order.Length;i++) BuilderChoice(Guild.Order[i],i);
                 Button(R(1192,809,327,66),"Practice   •   Threat",()=>EnterMine(true));
                 Button(R(446,809,150,66),"Back",Back);
                 int points = roster.For(builder).Points;
-                Button(R(608,809,232,66),points > 0 ? $"Talents  (+{points})" : "Talents",()=>talents=true);
-                Button(R(852,809,302,66),"Enter the Mine",()=>Show(Page.Story),true,24);
+                Button(R(608,809,232,66),points > 0 ? $"Talents  (+{points})" : "Talents",OpenTraining);
+                Button(R(852,809,302,66),roster.For(builder).AwaitingPell ? "Speak to Pell" : "Enter the Mine",Primary,true,24);
             }
+            else if (page==Page.Homecoming) Homecoming();
             else
             {
                 Frame(R(140,631,1320,220),Copper,Ink);
@@ -215,40 +215,6 @@ namespace RuneTD
                 Button(R(1216,676,205,61),line == 0 ? "Next" : "To Battle",Primary,true);
                 Button(R(1216,754,205,52),"Skip",Begin);
             }
-        }
-
-        void BuilderChoice(Builder who, int x)
-        {
-            var m = roster.For(who);
-            bool active = who == builder;
-            bool hot = Hot(R(x,224,480,547),()=>builder=who);
-            Frame(R(x,594,480,177), active ? Gold : hot ? Cream : Edge,active ? RGB(0x252536) : Ink);
-            if (active) Gem(new Vector2(x+240,594),23,Ice);
-            Text(R(x+22,606,440,49),who == Builder.Mara ? "Mara the Mason" : "Oren the Surveyor",30,active ? Gold : Cream,true,-1);
-            Text(R(x+23,661,440,36),who == Builder.Mara ? "Block the first breach each wave." : "All towers gain 0.5 m of reach.",22,Cream,false,-1);
-            Text(R(x+24,707,430,31),$"LEVEL {m.Level}      {m.xp%50} / 50 XP",17,Muted,false,-1,true);
-            if (active) Text(R(x+24,707,430,31),"SELECTED",16,Ice,false,1,true);
-            Bar(R(x+22,741,436,10),m.xp%50/50f,Ice);
-        }
-
-        void Training()
-        {
-            Mastery m = roster.For(builder);
-            Frame(R(375,170,850,560),Copper,Ink);
-            Portrait(builder,R(420,206,115,115));
-            Text(R(565,209,600,60),$"{builder}  ·  Level {m.Level}",37,Cream,true,-1);
-            Text(R(567,272,610,39),$"Available points  {m.Points}   /   Earn one every 50 builder XP",20,Gold,false,-1);
-            Flourish(800,344,740);
-            for (int i = 0; i < 2; i++)
-            {
-                bool power = i == 0;
-                int y = 372 + 118*i;
-                Cell(gear, power ? 3 : 2, R(425,y,82,82));
-                Text(R(529,y,490,40),power ? $"Forge fire   {m.force}" : $"Apprenticeship   {m.insight}",25,Cream,true,-1);
-                Text(R(530,y+39,510,43), power ? "+1 damage on every fourth shot per tower." : "+1 tower XP per damage, block or aid.",20,Muted,false,-1);
-                Button(R(1029,y+13,152,60),"Train",m.Points > 0 ? ()=>{m.Train(power); Save();} : null);
-            }
-            Button(R(674,632,252,62),"Done",Back,true);
         }
 
         void PauseMenu()

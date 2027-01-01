@@ -3,20 +3,20 @@ using System.Collections.Generic;
 
 namespace RuneTD
 {
-    public enum Builder { Mara, Oren }
+    public enum Builder { Mara, Oren, Warden, Fletch, Hag, Cantor }
     public enum Role { Watch, Vanguard, Chime }
     public enum Rune { None, Ember, Lens }
     public enum Phase { Plan, Fight, Report }
 
     [Serializable]
-    public sealed class Mastery
+    public sealed partial class Mastery
     {
         public Inventory pack = new Inventory();
         public int xp, clears, paidThrough;
         public int force;
         public int insight;
         public int Level => 1 + xp / 50;
-        public int Points => Level - 1 - force - insight;
+        public int Points => Level - 1 - force - insight - Spent;
 
         public void Train(bool power)
         {
@@ -29,15 +29,38 @@ namespace RuneTD
     [Serializable]
     public sealed class Roster
     {
-        public const int Version = 1;
-        public int version = Version;
-        public Mastery mara = new Mastery();
-        public Mastery oren = new Mastery();
-        public Mastery For(Builder builder) => builder == Builder.Mara ? mara : oren;
+        public const int Version=2;
+        public int version=Version;
+        public Mastery mara=new Mastery(), oren=new Mastery(), warden=new Mastery(),
+            fletch=new Mastery(), hag=new Mastery(), cantor=new Mastery();
 
-        public bool IsValid() => version == Version && Valid(mara) && Valid(oren);
-        static bool Valid(Mastery m) => m != null && m.xp >= 0 && m.clears >= 0 && m.paidThrough >= 0 && m.paidThrough < MineDefense.LastWave && m.force >= 0 && m.insight >= 0
-            && (long)m.force + m.insight <= m.Level - 1 && m.pack != null && m.pack.IsValid();
+        public Mastery For(Builder builder)
+        {
+            switch (builder)
+            {
+                case Builder.Mara: return mara;
+                case Builder.Oren: return oren;
+                case Builder.Warden: return warden;
+                case Builder.Fletch: return fletch;
+                case Builder.Hag: return hag;
+                case Builder.Cantor: return cantor;
+                default: throw new ArgumentOutOfRangeException(nameof(builder));
+            }
+        }
+
+        public bool IsValid()
+        {
+            if (version!=Version) return false;
+            foreach (var who in Guild.Order)
+            {
+                var m=For(who);
+                if (m==null || m.xp<0 || m.xp>int.MaxValue-50 || m.clears<0 || (m.rescued && m.clears==0) ||
+                    m.paidThrough<0 || m.paidThrough>=MineDefense.LastWave || m.force<0 || m.insight<0 ||
+                    (long)m.force+m.insight+m.Spent>m.Level-1 || !Grid.Connected(who,m.passives) ||
+                    m.pack==null || !m.pack.IsValid()) return false;
+            }
+            return true;
+        }
     }
 
     public sealed class Tower

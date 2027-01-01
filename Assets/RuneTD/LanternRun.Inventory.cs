@@ -19,7 +19,7 @@ namespace RuneTD
         static string FocusEffect(Weapon w)
         {
             string basis=w.Bounces>0 ? "Bounce ×3" : w.Splash>0 ? $"Splash {Math.Max(1,w.Hit/2)} in {w.Splash/50f:0.00} m" : "";
-            string extra=w.Chains>0 ? "Chain ×2" : w.Burn>0 ? $"Burn {10*w.Burn/w.Period}/s" :
+            string extra=w.Chains>0 ? "Chain ×2" : w.Burn>0 ? $"Burn {10f*w.Burn/w.Period:0.#}/s" :
                 w.Bounces>0 && w.Splash>0 ? "Splash" : "";
             if (basis!="" && extra!="") return basis+" + "+extra;
             return basis!="" ? basis : extra!="" ? extra : "Single target";
@@ -67,9 +67,10 @@ namespace RuneTD
                 {
                     Text(R(1300,274,280,29),$"{d.HP}/{d.MaxHP} HP   +{d.Ward} ward   ·   {run.Pressure(d)} threat",17,d.HP==0 ? Red : Mint,false,-1);
                     Text(R(1300,304,280,27),$"Lv +{level-1} hit  ·  {w.Hit*10f/w.Interval:0.#} DPS  ·  {d.Kills+d.WaveKills} slain",16,Muted,false,-1);
-                    Text(R(1300,333,280,28),d.HP==0 ? d.LastHit : $"{SocketName(t,Socket.Type)}" +
-                        (builder==Builder.Oren ? "   +0.5 m" : "   •   Mara") +
-                        (run.Mastery.force>0 ? $"   4th +{run.Mastery.force}" : ""),17,Gold,false,-1);
+                    Text(R(1300,333,280,28),d.HP==0 ? d.LastHit : builder==Builder.Hag ?
+                        $"Echo {w.Period/10f:0.0} s    ·    Debt {d.Debt} HP" : $"{SocketName(t,Socket.Type)}" +
+                        (builder==Builder.Oren ? "   +0.5 m" : "   •   "+builder) +
+                        (run.Mastery.Fourth>0 ? $"   4th +{run.Mastery.Fourth}" : ""),17,Gold,false,-1);
                 }
                 else
                 {
@@ -202,12 +203,13 @@ namespace RuneTD
             {
                 bool type=transfer.Rune.Slot==Socket.Type;
                 var after=new Weapon(target,type ? transfer.Rune : run.Pack.Equipped(target.id,Socket.Type),
-                    run.Level(target),builder==Builder.Oren,!type || run.Pack.Equipped(target.id,Socket.Augment)!=null);
-                Text(R(460,401,680,39),!type && after.Burn==0 ? "Inactive until this tower gains a periodic effect." :
+                    run.Level(target),builder==Builder.Oren,!type || run.Pack.Equipped(target.id,Socket.Augment)!=null,run.Mastery);
+                Text(R(460,401,680,39),!type && builder==Builder.Hag ? "Hag echoes and stagger payments tick twice as fast." :
+                    !type && after.Burn==0 ? "Inactive until this tower gains a periodic effect." :
                     FocusEffect(run.Stats(target))+"   →   "+FocusEffect(after),19,Gold);
             }
             Text(R(460,450,680,54),transfer.Displaced!=null ? $"{transfer.Displaced.family} will return to inventory."
-                : "This change stays with your gear between runs.",21,Muted);
+                : run.Drill ? "Practice gear stays here." : "This change stays with your gear between runs.",21,Muted);
             Button(R(510,534,280,65),"Cancel",Back);
             Button(R(800,534,290,65),"Confirm",()=>{
                 if (run.Phase==Phase.Plan && transfer.Confirm() && !run.Drill) Save();

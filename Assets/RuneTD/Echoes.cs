@@ -1,0 +1,95 @@
+﻿using System;
+using System.Collections.Generic;
+
+namespace RuneTD
+{
+    public sealed partial class MineDefense
+    {
+        sealed class Echo
+        {
+            public Defender Source, Ally;
+            public Crawler Enemy;
+            public int Delay, Period, Remaining, Damage, Heal, Ward, Debt;
+            public bool Secondary;
+        }
+
+        readonly List<Echo> echoes=new List<Echo>();
+        internal int PendingEchoes => echoes.Count;
+
+        void Repeat(Echo echo)
+        {
+            echo.Delay=echo.Period=Stats(echo.Source.Item).Period;
+            echo.Remaining=20;
+            echoes.Add(echo);
+        }
+
+        internal void ApplyAid(Defender source,Defender target,int heal,int ward,bool periodic=false)
+        {
+            if (target.HP<=0) return;
+            int restored=Math.Min(heal,target.MaxHP-target.HP);
+            target.HP+=restored;
+            source.WaveAid+=restored;
+            if (ward>0 && (target.Ward==0 || source==target.Protector))
+            {
+                target.Ward=Math.Min(9,target.Ward+ward);
+                target.Protector=source;
+            }
+            foreach (var enemy in Enemies)
+                if (enemy.Position.Distance(target.Position)<250) enemy.AddThreat(source,restored);
+            if (!periodic && Builder==Builder.Hag && (restored>0 || ward>0))
+                Repeat(new Echo { Source=source, Ally=target, Heal=restored>0 ? 1 : 0, Ward=ward>0 ? 1 : 0 });
+        }
+
+        void Wound(Crawler e,Defender d,int amount,bool secondary,bool stagger)
+        {
+            int taken=Math.Min(d.HP,amount);
+            d.WaveTaken+=taken;
+            d.HP-=taken;
+            if (stagger) d.Debt-=amount;
+            if (d.HP==0) d.Debt=0;
+            d.LastHit=$"#{e.Number} {e.Attack}"+(secondary ? " • hateful" : "")+(stagger ? " • debt" : "")+$"  −{taken}";
+            Log(e,(secondary ? "Hateful " : "")+(stagger ? "Stagger " : "")+Name(d)+$" −{taken} HP"+(d.HP==0 ? " destroyed" : ""));
+            if (taken>0) Impact?.Invoke(e,d,taken,secondary);
+        }
+
+        internal void PulseEffects()
+        {
+            if (Builder==Builder.Cantor && Clock>0 && Clock%30==0)
+                for(int i=0;i<Expedition.Capacity;i++)
+                {
+                    var d=At(i);
+                    if (d!=null && d.HP>0) d.HP=Math.Min(d.MaxHP,d.HP+2);
+                }
+
+            // Fixed-duration boons gain ticks. Stagger instead pays a fixed debt
+            // in two instalments, even when the attacker has already died.
+            for(int i=echoes.Count-1;i>=0;i--)
+            {
+                var effect=echoes[i];
+                bool debt=effect.Debt>0;
+                if (effect.Source.HP==0 || effect.Ally?.HP==0 ||
+                    (!debt && effect.Enemy!=null && (effect.Enemy.Health<=0 || effect.Enemy.Progress>=12)))
+                {
+                    echoes.RemoveAt(i);
+                    continue;
+                }
+                effect.Remaining--;
+                if (--effect.Delay==0)
+                {
+                    effect.Delay=effect.Period;
+                    if (debt)
+                    {
+                        int amount=(effect.Debt+1)/2;
+                        if (effect.Remaining<=20-2*effect.Period) amount=effect.Debt;
+                        Wound(effect.Enemy,effect.Ally,amount,effect.Secondary,true);
+                        effect.Debt-=amount;
+                        if (effect.Debt==0) effect.Remaining=0;
+                    }
+                    else if (effect.Enemy!=null) Damage(effect.Source,effect.Enemy,effect.Damage,false,true);
+                    else ApplyAid(effect.Source,effect.Ally,effect.Heal,effect.Ward,true);
+                }
+                if (effect.Remaining<=0) echoes.RemoveAt(i);
+            }
+        }
+    }
+}
