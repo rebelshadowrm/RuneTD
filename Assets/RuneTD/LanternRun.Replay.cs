@@ -408,6 +408,80 @@ namespace RuneTD
             Check(page==Page.Builders && roster.oren.Progress(Contract.Sluice).runs==1 &&
                 roster.oren.xp==170 && roster.oren.pack.Equipped(arrow.id,Socket.Modification)?.family==RuneBase.Payload,
                 "Sluice reload");
+            Tap(990,838); yield return null;
+            Check(chapter==1 && page==Page.Contracts,"Foundry unlocked");
+            Tap(280,833); yield return null;
+            Check(chapter==0,"Return to mines");
+            Tap(1260,833); yield return null;
+            Tap(800,682); yield return null;
+            Check(run.Mission==Contract.Foundry && !run.Mastery.Workshop,"Foundry entry");
+            var original=run.Pack.FindTower(arrow.id);
+            string originalTree=JsonUtility.ToJson(original.tree);
+            for(int i=0;i<5;i++)
+            {
+                if (!packOpen) { Tap(1400,740); yield return null; }
+                int index=run.Pack.towers.FindIndex(t=>t.family==team[i]);
+                ScrollPack(index/PageSize-packPage); yield return null;
+                Tap(150,209+47*(index%PageSize)); yield return null;
+                Tap(220,632); yield return null;
+                Tap(i==4 ? 356 : px[i],i==4 ? 469 : py[i]); yield return null;
+                Check(run.Count==i+1,"Foundry placement "+i);
+            }
+            for(int wave=1;wave<=10;wave++)
+            {
+                if (wave==2)
+                {
+                    Tap(120,807); yield return null;
+                    Tap(1400,740); yield return null;
+                    Tap(120,162); yield return null;
+                    Tap(365,628); yield return null;
+                    Check(inspecting && candidate==original && run.Mastery.Workshop,"Forge unlocked");
+                    Capture("bench");
+                    Tap(241,741); yield return null;
+                    Check(order!=null && order.Result.rolls.Length==1,"Preview magic");
+                    string proposed=JsonUtility.ToJson(order.Result);
+                    Tap(1020,764); yield return null;
+                    Check(original.rolls.Length==0 && run.Mastery.stock[0]==1 && order==null,"Canceled craft");
+                    for(int stage=0;stage<4;stage++)
+                    {
+                        Tap(241+211*stage,741); yield return null;
+                        Check(order!=null && (stage!=0 || proposed==JsonUtility.ToJson(order.Result)),"Stable roll");
+                        if (stage==2) Capture("seal");
+                        Tap(1270,751); yield return null;
+                        var banked=LoadRoster().oren;
+                        Check(banked.stock[stage]==0 && banked.pack.FindTower(original.id).rolls.Length==stage+1 &&
+                            banked.pack.Equipped(original.id,Socket.Type).id==burst.id,"Banked craft "+stage);
+                    }
+                    Tap(1085,741); yield return null;
+                    Capture("repair");
+                    Tap(1270,751); yield return null;
+                    Check(original.rolls.Length==3 && run.Mastery.stock[3]==1 && run.Mastery.stock[4]==0,"Repair refund");
+                    Tap(874,741); yield return null;
+                    Tap(1270,751); yield return null;
+                    Check(original.rolls.Length==4 && JsonUtility.ToJson(original.tree)==originalTree,"Refit");
+                    Tap(1330,749); yield return null;
+                }
+                if (wave==4)
+                {
+                    Tap(1400,740); yield return null;
+                    Tap(385,166); yield return null;
+                    int idx=visible.FindIndex(item=>item is TowerItem t && t.family==TowerBase.Arrow && t.itemLevel>=4);
+                    Check(idx>=0,"Rare Arrow reward");
+                    ScrollPack(idx/PageSize-packPage); yield return null;
+                    Tap(150,209+47*(idx%PageSize)); yield return null;
+                    Tap(365,628); yield return null;
+                    Check(inspecting && pinned==original && candidate.Rarity==Quality.Rare,"Compare rare");
+                    Capture("crafted");
+                    Back(); yield return null;
+                }
+                Tap(1410,801); yield return null;
+                Until(); yield return null;
+                Check(run.Phase==Phase.Report && run.Cargo>0,"Foundry wave "+wave);
+                Tap(1000,666); yield return null;
+            }
+            roster=LoadRoster();
+            Check(roster.oren.xp==230 && roster.oren.Progress(Contract.Foundry).runs==1 &&
+                roster.oren.pack.FindTower(arrow.id).rolls.Length==4 && speaker.mute,"Foundry persisted");
             // Take a second builder through a fresh socket-free rescue and a full replay.
             Tap(1240,474); yield return null;
             Check(builder==Builder.Hag && roster.hag.pack.towers.Count==0,"Fresh Hag");
@@ -518,6 +592,12 @@ namespace RuneTD
             Check(!v4.Contains("\"rolls\":") && roster.IsValid() && migrated.Rarity==Quality.Common &&
                 JsonUtility.ToJson(migrated.tree)==legacyTower && roster.oren.pack.Equipped(migrated.id,Socket.Type)?.id==oldRune.id,
                 "Upgrade v4 inventory");
+            string v5=JsonUtility.ToJson(roster).Replace("\"version\":"+Roster.Version,"\"version\":5")
+                .Replace(",\"stock\":[0,0,0,0,0]","").Replace(",\"refits\":0","");
+            File.WriteAllText(profile,v5);
+            roster=LoadRoster();
+            Check(!v5.Contains("\"stock\":") && roster.IsValid() && roster.oren.stock.All(n=>n==0) &&
+                roster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,"Upgrade v5 workshop");
             const string future = "{\"version\":999}";
             File.WriteAllText(profile,future);
             roster = LoadRoster();

@@ -120,5 +120,70 @@ static class CheckContracts
         drops.Bank(m.pack,5);
         Check(drops.Guarantees.Count==0 && size==m.pack.towers.Count+m.pack.runes.Count,"Covered rewards");
         Console.WriteLine(who+" Sluice clear, "+m.xp+" XP");
+        Foundry(who,roster,arrow,tank);
+    }
+
+    static void Foundry(Builder who,Roster roster,TowerItem arrow,TowerItem tank)
+    {
+        var m=roster.For(who);
+        var g=new MineDefense(who,m,false,Contract.Foundry);
+        Formation(g);
+        Check(g.Place(tank,new Point(710,584)) &&
+            g.Place(m.pack.towers.First(t=>t.family==TowerBase.Chime),new Point(356,469)),"Foundry deployment");
+        Check(!m.Workshop && g.PreviewCraft(arrow,SupplyKind.Ink)==null,"Locked workshop");
+        var tree=arrow.tree;
+        var id=arrow.id;
+        var fire=m.pack.Equipped(id,Socket.Type);
+        for(int wave=1;wave<=10;wave++)
+        {
+            if(wave==2)
+            {
+                Check(m.Workshop && m.stock.SequenceEqual(new[]{1,1,1,1,2}),"Unlock supplies");
+                Check(g.PreviewCraft(arrow,SupplyKind.Scrap)==null && g.PreviewCraft(arrow,SupplyKind.Seal)==null &&
+                    g.PreviewCraft(new Inventory().Add(TowerBase.Arrow),SupplyKind.Ink)==null,"Wrong step or item");
+                var cancel=g.PreviewCraft(arrow,SupplyKind.Ink);
+                cancel.Cancel();
+                Check(!cancel.Confirm(()=>true) && m.stock[0]==1 && arrow.rolls.Length==0,"Cancel");
+                Check(!g.PreviewCraft(arrow,SupplyKind.Ink).Confirm(()=>false) && m.stock[0]==1 &&
+                    arrow.rolls.Length==0 && arrow.refits==0,"Write failure rollback");
+                var stale=g.PreviewCraft(arrow,SupplyKind.Ink);
+                Check(stale.Result.rolls[0].Description==cancel.Result.rolls[0].Description,"Cannot fish for rerolls");
+                for(int k=0;k<4;k++)
+                {
+                    var order=g.PreviewCraft(arrow,(SupplyKind)k);
+                    var after=order.Result;
+                    Check(order.Confirm(roster.IsValid) && !order.Confirm(()=>true) && !stale.Confirm(()=>true) &&
+                        arrow.rolls.Length==k+1 && m.stock[k]==0 && arrow.refits==k+1 &&
+                        arrow.rolls[k].Description==after.rolls[k].Description,"One preview, one charge");
+                }
+                Check(arrow.Rarity==Quality.Rare && g.Stats(arrow).Hit>g.Stats(arrow,true).Hit &&
+                    g.PreviewCraft(arrow,SupplyKind.Ink)==null,"Full, boosted weapon");
+                Check(!g.PreviewCraft(arrow,SupplyKind.Scrap).Confirm(()=>false) && m.stock[4]==2 &&
+                    m.stock[3]==0 && arrow.rolls.Length==4,"Repair failure rollback");
+                Check(g.PreviewCraft(arrow,SupplyKind.Scrap).Confirm(roster.IsValid) && m.stock[4]==0 &&
+                    m.stock[3]==1 && g.PreviewCraft(arrow,SupplyKind.Scrap)==null,"Exact repair price");
+                Check(g.PreviewCraft(arrow,SupplyKind.Crest).Confirm(roster.IsValid) && arrow.id==id &&
+                    arrow.tree==tree && fire.towerId==id,"Preserve item");
+                var visit=new MineDefense(who,m,false,Contract.Foundry);
+                Formation(visit);
+                visit.Start();
+                for(int i=0;i<500;i++) visit.Tick();
+                Check(visit.Cargo>0 && visit.Phase==Phase.Report && m.stock.All(n=>n==0) && m.xp==175,"No repeat kit");
+            }
+            if(wave==3)
+            {
+                var order=g.PreviewCraft(fire,SupplyKind.Ink);
+                Check(order!=null && order.Confirm(roster.IsValid) && fire.rolls.Length==1 && fire.towerId==id,"Rune craft");
+            }
+            if(wave==4) Check(m.pack.towers.Any(t=>t.family==TowerBase.Arrow && t.itemLevel>=4 &&
+                t.Rarity==Quality.Rare),"Dropped rare");
+            g.Start();
+            Check(g.PreviewCraft(fire,SupplyKind.Pin)==null,"Combat lock");
+            for(int i=0;i<500;i++) g.Tick();
+            Check(g.Cargo>0 && g.Phase==Phase.Report,"Foundry "+who+" wave "+wave);
+            g.Prepare();
+        }
+        Check(g.Finished && m.xp==230 && m.Progress(Contract.Foundry).runs==1 && roster.IsValid(),"Foundry finish");
+        Console.WriteLine(who+" Foundry clear, "+m.xp+" XP");
     }
 }

@@ -124,6 +124,12 @@ namespace RuneTD
                     run.Wave==6 ? "Payload fills the third socket. It doubles hit damage but takes longer to fire." :
                     run.BossWave ? $"{run.BossName} arrives from the west. Keep the gate secure." :
                     "Check your tower trees for unspent points. Swapping keeps XP and runes on each item.";
+            if (run.Mission==Contract.Foundry && run.Phase==Phase.Plan)
+                hint=run.Wave==1 ? "Enemies enter from the east. Guard the smith to earn a workbench and supplies." :
+                    run.Wave==2 ? "Choose a tower or rune in Inventory. Open Forge and preview a new affix before spending Ink." :
+                    run.Wave==4 ? "Filter for Rare in Inventory. Compare your new Arrow with your own work." :
+                    run.BossWave ? $"{run.BossName} approaches from the east. Defend the smith." :
+                    "Use Scrap to remove the last affix and recover its material. Your gear keeps its tree and sockets.";
             if (!run.Returning && !run.Drill && run.Phase==Phase.Plan && run.Count>0)
             {
                 switch(run.Wave)

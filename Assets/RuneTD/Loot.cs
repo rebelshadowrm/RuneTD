@@ -42,7 +42,7 @@ namespace RuneTD
                 pool.Add(Find.Vanguard);
                 pool.Add(Find.Haste);
             }
-            if (mission==Contract.Sluice)
+            if (mission>=Contract.Sluice)
             {
                 pool.Add(Find.Chime);
                 if (wave>=2) pool.Add(Find.Arrow);
@@ -80,11 +80,23 @@ namespace RuneTD
                 }
             }
             else Tutorial(pack,wave);
+            bool rare=mission==Contract.Foundry && wave==3 &&
+                !pack.towers.Exists(t=>t.family==TowerBase.Arrow && t.itemLevel>=4 && t.Rarity==Quality.Rare);
+            if (rare && !Pending.Contains(Find.Arrow))
+            {
+                Pending.Add(Find.Arrow);
+                Guarantees.Add(Find.Arrow);
+            }
             foreach (var item in Pending)
             {
                 int level=1+(int)mission;
                 Gear drop=Tower(item) ? (Gear)pack.Add(Base(item),level) : pack.Add(Rune(item),level);
-                if (mission==Contract.Sluice && item!=Find.Payload)
+                if (mission==Contract.Foundry)
+                {
+                    Forge.RollDrop(drop,rare && item==Find.Arrow ? 3 : 0);
+                    if (item==Find.Arrow) rare=false;
+                }
+                else if (mission==Contract.Sluice && item!=Find.Payload)
                     Forge.RollDrop(drop,item==Find.Arrow ? 1 : 0);
             }
             string result=string.Join("   ·   ",Pending);

@@ -139,6 +139,12 @@ namespace RuneTD
                                 jewel.rolls=Array.Empty<Affix>();
                             }
                         }
+                        loaded.version=5;
+                    }
+                    if (loaded.version==5)
+                    {
+                        foreach (var who in Guild.Order)
+                            if (loaded.For(who)!=null) loaded.For(who).stock=new int[5];
                         loaded.version=Roster.Version;
                     }
                     if (!loaded.IsValid()) continue;
@@ -173,6 +179,9 @@ namespace RuneTD
         void Show(Page next)
         {
             page = next;
+            order=null;
+            notice=null;
+            if (next==Page.Contracts) chapter=roster.For(builder).CanEnter(Contract.Foundry) ? 1 : 0;
             filter=Filter.All;
             inspecting = swapping = reviewing = paused = talents = packOpen = false;
             treeItem = pinned = candidate = placing = null;
@@ -301,7 +310,7 @@ namespace RuneTD
 
         void Back()
         {
-            if (inspecting) inspecting=false;
+            if (inspecting) CloseDetails();
             else if (swapping) swapping=false;
             else if (treeItem!=null) treeItem=null;
             else if (reviewing) reviewing=false;

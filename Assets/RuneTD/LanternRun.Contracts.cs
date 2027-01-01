@@ -4,20 +4,33 @@ namespace RuneTD
 {
     public sealed partial class LanternRun
     {
+        int chapter;
         void Contracts()
         {
             Text(R(0,52,1600,92),"Pell’s contracts",53,Cream,true);
             var m=roster.For(builder);
             Text(R(0,147,1600,45),$"{builder}   ·   Level {m.Level}    ·    {m.xp%50}/50 XP    ·    {m.pack.towers.Count} towers in inventory",22,Gold);
-            ContractCard(Contract.Rescue,44,"Glowstone Mine","I   ·   Rescue",
-                "Keep the beetles away from the cart\nwhile Pell recovers the lost glowstone.",
-                "Replay for gear   ·   First level claimed","From the west   ·   Boss on wave 10");
-            ContractCard(Contract.Hoist,556,"East Hoist","II   ·   Follow the stamp",
-                "Someone cut the brake line. Guard the\nhoist while Pell gets the cage moving.",
-                "Vanguard after wave 1   ·   Haste by wave 3","From the east   ·   Bosses on 5 and 10");
-            ContractCard(Contract.Sluice,1068,"Lower Sluice","III   ·   Break the seal",
-                "The stolen cargo went downriver.\nHold the gate while Pell drains the lock.",
-                "Chime, a spare Arrow and your first Mod","From the west   ·   Bosses on 5 and 10");
+            if (chapter==0)
+            {
+                ContractCard(Contract.Rescue,44,"Glowstone Mine","I   ·   Rescue",
+                    "Keep the beetles away from the cart\nwhile Pell recovers the lost glowstone.",
+                    "Replay for gear   ·   First level claimed","From the west   ·   Boss on wave 10");
+                ContractCard(Contract.Hoist,556,"East Hoist","II   ·   Follow the stamp",
+                    "Someone cut the brake line. Guard the\nhoist while Pell gets the cage moving.",
+                    "Vanguard after wave 1   ·   Haste by wave 3","From the east   ·   Bosses on 5 and 10");
+                ContractCard(Contract.Sluice,1068,"Lower Sluice","III   ·   Break the seal",
+                    "The stolen cargo went downriver.\nHold the gate while Pell drains the lock.",
+                    "Chime, a spare Arrow and your first Mod","From the west   ·   Bosses on 5 and 10");
+                if (m.CanEnter(Contract.Foundry))
+                    Button(R(1100,800,404,66),"To the Foundry   ›",()=>chapter=1,true);
+            }
+            else
+            {
+                ContractCard(Contract.Foundry,556,"Ash Foundry","IV   ·   Forged orders",
+                    "A forged seal sent the carts astray.\nDefend the smith while she casts a key.",
+                    "Workbench after wave 1   ·   Rare Arrow by 3","From the east   ·   Bosses on 5 and 10");
+                Button(R(95,800,404,66),"‹   Mine contracts",()=>chapter=0);
+            }
             Button(R(598,800,404,66),"Back to builders",Back);
         }
 

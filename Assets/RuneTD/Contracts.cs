@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace RuneTD
 {
-    public enum Contract { Rescue, Hoist, Sluice }
+    public enum Contract { Rescue, Hoist, Sluice, Foundry }
 
     [Serializable]
     public sealed class ContractRecord
@@ -17,7 +17,8 @@ namespace RuneTD
         public List<ContractRecord> contracts=new List<ContractRecord>();
         public ContractRecord Progress(Contract id) => contracts.Find(p=>p!=null && p.contract==id);
         public bool CanEnter(Contract id) => id==Contract.Rescue || rescued &&
-            (id==Contract.Hoist || id==Contract.Sluice && Progress(Contract.Hoist)?.runs>0);
+            (id==Contract.Hoist || id==Contract.Sluice && Progress(Contract.Hoist)?.runs>0 ||
+             id==Contract.Foundry && Progress(Contract.Sluice)?.runs>0);
 
         public bool ValidContracts()
         {
@@ -35,10 +36,11 @@ namespace RuneTD
         public readonly Contract Mission;
         readonly int cycle;
         public bool Returning => Mission!=Contract.Rescue;
-        public bool Reversed => Mission==Contract.Hoist;
+        public bool Reversed => Mission==Contract.Hoist || Mission==Contract.Foundry;
         public bool BossWave => !Drill && (Wave==LastWave || (Returning && Wave==5));
-        public string BossName => Mission==Contract.Sluice ? (Wave==5 ? "Flood Eater" : "Gatekeeper") : !Returning ? "Quarry King" : Wave==5 ? "Chainbreaker" : "Iron Maw";
-        public string Location => Drill ? "Threat practice" : Mission==Contract.Sluice ? "Lower Sluice" : Returning ? "East Hoist" : "Glowstone Mine";
+        public string BossName => Mission==Contract.Foundry ? (Wave==5 ? "Kiln Drake" : "Slag King") :
+            Mission==Contract.Sluice ? (Wave==5 ? "Flood Eater" : "Gatekeeper") : !Returning ? "Quarry King" : Wave==5 ? "Chainbreaker" : "Iron Maw";
+        public string Location => Drill ? "Threat practice" : Mission==Contract.Foundry ? "Ash Foundry" : Mission==Contract.Sluice ? "Lower Sluice" : Returning ? "East Hoist" : "Glowstone Mine";
         public int BuilderXP { get; private set; }
         public Point Cart => MineMap.Road[Reversed ? 0 : 12];
 
@@ -57,6 +59,11 @@ namespace RuneTD
                 return;
             }
             Reward=Drops.Bank(Pack,Wave);
+            if (Mission==Contract.Foundry)
+            {
+                string supply=Mastery.Supply(Wave);
+                Reward=Reward.Length>0 ? supply+"   ·   "+Reward : supply;
+            }
             if (Returning)
             {
                 if (record==null)
@@ -88,6 +95,7 @@ namespace RuneTD
             {
                 hp=boss ? (Wave==5 ? 62 : 104) : 13+Wave*2+(sapper ? 4 : 0);
                 if (Mission==Contract.Sluice) hp+=boss ? 26 : 4;
+                if (Mission==Contract.Foundry) hp+=boss ? 40 : 8;
                 attack=boss || sapper ? Attack.Spit : Spawned%3==0 ? Attack.Slash : Attack.None;
             }
             return new Crawler { Health=hp,MaxHealth=hp,Number=Spawned+1,Boss=boss,Reverse=Reversed,
