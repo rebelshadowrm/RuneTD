@@ -108,7 +108,7 @@ namespace RuneTD
             bool enabled = action != null;
             Color trim = !enabled ? RGB(0x343c49) : over ? Cream : main ? Gold : Copper;
             Frame(r,trim, !enabled ? Panel : main ? RGB(over ? 0x9b5225 : 0x76371d) : RGB(over ? 0x344758 : 0x242b3c));
-            if (main && enabled)
+            if (main && enabled && r.width>105)
             {
                 Gem(new Vector2(r.x+15,r.center.y),10,trim);
                 Gem(new Vector2(r.xMax-15,r.center.y),10,trim);
@@ -165,6 +165,7 @@ namespace RuneTD
                 if (talents) Training();
                 else if (paused) PauseMenu();
                 else if (transfer != null) TransferDialog();
+                else if (reviewing) ReviewFight();
                 else Report();
             }
             if (!saved) Text(R(0,0,1600,26),"Profile unavailable  •  progress may be temporary",18,Red);
@@ -196,6 +197,7 @@ namespace RuneTD
                 Text(R(0,125,1600,42),"Your gear carries over. Tower levels reset each run.",21,Gold);
                 BuilderChoice(Builder.Mara,77);
                 BuilderChoice(Builder.Oren,1043);
+                Button(R(1192,809,327,66),"Practice   •   Threat",()=>EnterMine(true));
                 Button(R(446,809,150,66),"Back",Back);
                 int points = roster.For(builder).Points;
                 Button(R(608,809,232,66),points > 0 ? $"Talents  (+{points})" : "Talents",()=>talents=true);
@@ -254,9 +256,9 @@ namespace RuneTD
             Frame(R(530,198,540,503),Copper,Ink);
             Text(R(530,238,540,70),"Paused",45,Cream,true);
             Button(R(603,352,394,67),"Resume",Back,true);
-            Button(R(603,437,394,61),"Restart Run",Begin);
+            Button(R(603,437,394,61),"Restart Run",Restart);
             Button(R(603,514,394,61),"Change Builder",()=>Show(Page.Builders));
-            Text(R(530,607,540,48),"Leaving resets tower levels. Your gear stays.",19,Muted);
+            Text(R(530,607,540,48),run.Drill ? "Practice uses temporary gear." : "Leaving resets tower levels. Your gear stays.",19,Muted);
         }
     }
 }

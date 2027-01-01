@@ -79,6 +79,11 @@ namespace RuneTD
 
         void Art(TowerItem item, Vector2 center, float size)
         {
+            if (item.family==TowerBase.Vanguard || item.family==TowerBase.Chime)
+            {
+                TowerArt(item.family==TowerBase.Vanguard ? Role.Vanguard : Role.Chime,center,size,false);
+                return;
+            }
             bool cannon=item.family==TowerBase.Cannon;
             TowerArt(Role.Watch,center,size,cannon);
             if (!cannon) return;
@@ -97,6 +102,9 @@ namespace RuneTD
             string hint = run.Phase==Phase.Fight ? "Select a tower to inspect it.   •   Gear and placement unlock between waves."
                 : run.Count==0 ? "Choose a tower in your inventory, then place it beside the trail.   •   Stop the beetles before they reach the cart."
                 : "Protect the cart. Three breaches lose the wave.   •   Select a tower to move it or inspect its gear.";
+            if (run.Drill) hint=run.Phase==Phase.Plan
+                ? "Practice only   •   Place all four towers. Use Vanguard to draw fire and Chime to protect nearby allies."
+                : "Red targets first threat. Purple targets second. Melee cannot reach ledges. Select Vanguard to taunt.";
             TowerItem preview = placing ?? pinned;
             if (preview!=null)
             {
@@ -138,7 +146,16 @@ namespace RuneTD
             foreach(var e in run.Enemies)
             {
                 var pos=ScreenPoint(e.Position);
+                if (e.Windup>0)
+                {
+                    if (e.Attack==Attack.Slash)
+                        pos=Vector2.Lerp(pos,ScreenPoint(e.Target.Position),.58f*Mathf.Pow((8-e.Windup)/7f,3));
+                }
+                if (e.Attack==Attack.Spit) GUI.color=Ice;
                 Cell(sheet,3,Square(pos-Vector2.up*(12+2*Mathf.Sin(e.Age)),89),true);
+                GUI.color=Color.white;
+                if (e.Attack!=Attack.None) Text(R(pos.x-69,pos.y-84,138,30),
+                    $"#{e.Number}  {e.Attack}",16,e.Attack==Attack.Spit ? Ice : Cream,false,0,true);
                 Bar(R(pos.x-31,pos.y-54,62,10),(float)e.Health/e.MaxHealth,e.Ticks>0 ? Gold : Red);
             }
             for (int i=0;i<5;i++)
@@ -149,21 +166,43 @@ namespace RuneTD
                 bool hover=placing==null && Hot(R(p.x-42,p.y-100,84,132),()=>Pin(d.Item));
                 bool selected=d.Item==pinned;
                 Ring(p,35,selected ? Ice : hover ? Cream : Edge);
+                if (d.HP==0) GUI.color=Fade(Red,.43f);
                 Art(d.Item,p-Vector2.up*40,121);
+                GUI.color=Color.white;
+                if (d.HP==0) Text(R(p.x-63,p.y-81,126,43),"Fallen",18,Red,true);
+                else if (run.Phase==Phase.Fight)
+                {
+                    Bar(R(p.x-37,p.y-103,74,11),(float)d.HP/d.MaxHP,Mint);
+                    if (d.Ward>0) Bar(R(p.x-37,p.y-110,74,8),d.Ward/3f,Ice);
+                    if (d.Tank) Ring(p,220,Fade(Gold,.45f*(1-run.Clock%8/8f)));
+                }
                 Frame(R(p.x-15,p.y+10,30,30),selected ? Ice : Copper,Ink);
                 Text(R(p.x-15,p.y+10,30,30),$"{i+1}",17,selected ? Ice : Gold,false,0,true);
+            }
+            foreach (var e in run.Enemies)
+            {
+                if (e.Windup<=0) continue;
+                Telegraph(e,e.Target,false);
+                Telegraph(e,e.Second,true);
             }
             foreach (var hit in strikes)
             {
                 Vector2 end=ScreenPoint(hit.To);
+                if (hit.Damage<0)
+                {
+                    var color=hit.Direct ? RGB(0xe7a0ff) : Red;
+                    if (hit.Age<.28f) Ring(end,26+hit.Age*77,color);
+                    Text(R(end.x-55,end.y-108-hit.Age*62,110,43),$"{hit.Damage}",24,color,true);
+                    continue;
+                }
                 if (hit.Direct && hit.Age<.22f)
                     Beam(ScreenPoint(hit.From)-Vector2.up*64,end,4,Fade(Gold,1-hit.Age/.22f));
                 Text(R(end.x-36,end.y-67-hit.Age*55,72,33),hit.Damage.ToString(),24,
                      Fade(hit.Direct ? Cream : Red,1-hit.Age),true);
             }
             Frame(R(0,0,1600,67),Copper,Ink);
-            Text(R(24,6,301,53),"Glowstone Mine",28,Cream,true,-1);
-            Text(R(308,6,190,53),$"WAVE   {run.Wave} / {MineDefense.LastWave}",21,Gold,false,0,true);
+            Text(R(24,6,301,53),run.Drill ? "Threat practice" : "Glowstone Mine",28,Cream,true,-1);
+            Text(R(308,6,190,53),run.Drill ? "DRILL" : $"WAVE   {run.Wave} / {MineDefense.LastWave}",21,Gold,false,0,true);
             Cell(sheet,3,R(506,0,64,64));
             Text(R(574,6,170,53),$"{run.Kills} / {run.Size} slain",21,Cream,false,-1);
             Text(R(748,6,172,53),run.Brace ? "Cart  +  Brace" : "Cart",21,Ice,false,1,true);
@@ -191,7 +230,7 @@ namespace RuneTD
                 Art(d.Item,new Vector2(x+46,809),93);
                 Text(R(x+84,764,150,30),$"{i+1}   {d.Item.family}",20,chosen ? Ice : Cream,true,-1);
                 int xp=run.Line.XP(d.Item.id);
-                Text(R(x+84,797,150,25),$"Lv {1+xp/MineDefense.LevelXP}   ·   {d.Surface}",17,Muted,false,-1);
+                Text(R(x+84,797,150,25),d.HP==0 ? "Fallen" : $"Lv {1+xp/MineDefense.LevelXP}   ·   {d.Surface}",17,Muted,false,-1);
                 Text(R(x+84,824,150,25),run.Pack.Equipped(d.Item.id,Socket.Type)?.family.ToString() ?? "Open Type",17,Gold,false,-1);
                 Bar(R(x+15,858,215,13),xp%MineDefense.LevelXP/(float)MineDefense.LevelXP,Ice);
             }
@@ -202,18 +241,72 @@ namespace RuneTD
             if (packOpen) PackPanel();
         }
 
+        void Telegraph(Crawler e,Defender target,bool hateful)
+        {
+            if (target==null) return;
+            Vector2 a=ScreenPoint(e.Position), b=ScreenPoint(target.Position)-Vector2.up*36;
+            Color color=hateful ? RGB(0xe7a0ff) : Red;
+            Beam(a,b,7,Fade(Ink,.77f));
+            Beam(a,b,3,color);
+            float phase=(8-e.Windup)/7f;
+            if (e.Attack==Attack.Spit)
+            {
+                Gem(Vector2.Lerp(a,b,phase),16,color);
+                Gem(Vector2.Lerp(a,b,Mathf.Max(0,phase-.12f)),9,color);
+            }
+            else
+            {
+                Vector2 middle=Vector2.Lerp(a,b,phase);
+                var tangent=Vector2.Perpendicular((b-a).normalized);
+                Beam(middle-19*tangent,middle+19*tangent,6,color);
+                Gem(middle,11,Cream);
+            }
+            float y=Mathf.Max(68,b.y-109);
+            Fill(R(b.x-60,y,120,30),Fade(Ink,.88f));
+            Text(R(b.x-80,y,160,31),hateful ? "2   Hateful" :
+                 e.ForceTime>0 && e.Forced==target ? "1   Taunt" : "1   Threat",18,color,false,0,true);
+        }
+
+        void ReviewFight()
+        {
+            Frame(R(301,92,998,716),Copper,Ink);
+            Text(R(339,115,914,62),"Attack record",33,Cream,true);
+            Text(R(339,177,914,40),"Enemy number    •    target slot and threat at commitment    •    actual damage",19,Muted);
+            Flourish(800,238,876);
+            const int rows=11;
+            for (int i=0;i<rows;i++)
+            {
+                int index=run.Trace.Count-1-tracePage*rows-i;
+                if (index<0) break;
+                string entry=run.Trace[index];
+                if (i%2==0) Fill(R(354,258+i*37,892,36),Panel);
+                Text(R(370,258+i*37,860,36),entry,19,entry.Contains("destroyed") ? Red :
+                    entry.Contains("Hateful") ? RGB(0xe7a0ff) : Cream,false,-1);
+            }
+            Button(R(372,700,254,63),"Newer",tracePage>0 ? ()=>tracePage-- : null);
+            Button(R(672,700,254,63),"Back",Back,true);
+            Button(R(972,700,254,63),"Older",(tracePage+1)*rows<run.Trace.Count ? ()=>tracePage++ : null);
+        }
+
         void Report()
         {
             bool won=run.Cargo>0;
             Frame(R(350,166,900,568),Copper,Ink);
-            Text(R(370,199,860,70),!won ? "Cart overrun" : run.Finished ? "Glowstone recovered" : $"Wave {run.Wave} cleared",42,won ? Cream : Red,true);
+            Text(R(370,199,860,70),!won ? "Cart overrun" : run.Drill ? "Line held" : run.Finished ? "Glowstone recovered" : $"Wave {run.Wave} cleared",42,won ? Cream : Red,true);
             Text(R(386,276,828,45),$"{run.Kills} beetles slain    ·    {run.Cargo} crystals safe    ·    {run.Clock*.1f:0.0} seconds",22,Muted);
             Flourish(800,341,735);
-            Cell(won ? gear : sheet,3,R(732,365,136,136));
+            if (run.Trace.Count==0) Cell(won ? gear : sheet,3,R(732,365,136,136));
+            else
+            {
+                var down=run.Records.FirstOrDefault(d=>d.HP==0);
+                Text(R(391,358,818,53),down!=null ? $"{Label(down.Item)} fell to {down.LastHit}" : "Your towers survived.",22,down!=null ? Red : Mint);
+                Button(R(590,429,420,61),"Review attacks",()=>{reviewing=true; tracePage=0;});
+            }
             Text(R(385,506,830,77),!won ? "Move your towers to cover more of the trail.\nRetry keeps your gear and resets this wave's XP."
+                : run.Drill ? "Practice complete. Temporary towers stay here."
                 : run.Finished ? "Your gear stays with this builder. Tower levels reset in the next mine."
                 : run.Reward!="" ? run.Reward : "Towers earned experience. Inspect their new stats before the next wave.",21,Gold);
-            Button(R(417,632,332,65),run.Finished ? "Replay" : "Change Builder",run.Finished ? Begin : ()=>Show(Page.Builders));
+            Button(R(417,632,332,65),run.Finished ? "Replay" : "Change Builder",run.Finished ? Restart : ()=>Show(Page.Builders));
             Button(R(760,632,418,65),run.Finished ? "Return to Tavern" : won ? "Prepare Next Wave" : "Retry Wave",Next,true,23);
         }
     }
