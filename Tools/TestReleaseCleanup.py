@@ -70,6 +70,19 @@ class CleanupTest(unittest.TestCase):
             self.assertTrue((path / "title.png").exists())
         self.preview(self.preview())
 
+    def test_prologue_frames_are_registered_and_protected(self):
+        manifest = self.proof / "run.json"
+        row = json.loads(manifest.read_text())
+        for name in "door approach reply request handoff crystal glowstone".split():
+            picture = self.proof / (name + ".png")
+            picture.write_bytes(name.encode())
+            row["files"][picture.name] = cleanup.digest(picture)
+        manifest.write_text(json.dumps(row))
+        self.preview()
+        picture.write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            self.preview()
+
     def test_incremental_player(self):
         archive = self.out / "rollback.zip"
         with zipfile.ZipFile(archive, "w") as z:
