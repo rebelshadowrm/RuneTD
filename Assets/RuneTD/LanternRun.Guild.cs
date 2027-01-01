@@ -38,10 +38,11 @@ namespace RuneTD
             Emblem(who,R(x+17,y+20,96,96));
             Text(R(x+130,y+12,337,44),Guild.Titles[(int)who],24,active ? tint : Cream,true,-1);
             Text(R(x+131,y+57,336,58),Guild.Perks[(int)who],18,Muted,false,-1);
-            Text(R(x+21,y+119,340,30),$"Lv {m.Level}   ·   {m.xp%50}/50 XP   ·   {m.pack.towers.Count} towers",16,Muted,false,-1);
+            if (m.pack.towers.Count>0)
+                Text(R(x+21,y+119,265,30),"In progress",16,Muted,false,-1);
             if (active || m.discipline!=Discipline.None)
                 Text(R(x+312,y+119,146,30),m.discipline==Discipline.None ? "SELECTED" : Quests.Title(m.discipline),16,tint,false,1,true);
-            Bar(R(x+18,y+149,444,10),m.xp%50/50f,tint);
+
         }
 
         void OpenTraining()
