@@ -216,10 +216,18 @@ namespace RuneTD
             Check(speaker.mute,"Game audio must start muted");
             Capture("title");
             Tap(710,844); yield return null;
+            Check(page==Page.Arrival,"New game entrance");
+            Step(1.9f); yield return null;
+            Capture("door");
+            Step(2); yield return null;
+            Check(page==Page.Builders,"Reach tavern");
+            Back(); yield return null;
+            Tap(710,844); yield return null;
+            Tap(1410,835); yield return null;
             for(int choice=0;choice<6;choice++)
             {
-                var face=Faces[choice];
-                Tap((int)(face.x*1600/1672),(int)(face.y*900/941)); yield return null;
+                var seat=Seats[choice];
+                Tap((int)seat.x,(int)seat.y-60); yield return null;
                 Check(builder==Guild.Order[choice],"Tavern character "+choice);
                 Tap((int)Seal((choice+1)%6).x,752); yield return null;
                 Check(builder==Guild.Order[(choice+1)%6],"Alternate portrait");
@@ -229,8 +237,22 @@ namespace RuneTD
                 Check(talents && inspected==Guild.Region(builder)*4,"Passive start");
                 if (builder==Builder.Hag) Capture("attunement");
                 Tap(1339,714); yield return null;
+                Tap(990,838); yield return null;
+                Step(1); yield return null;
+                Check(page==Page.Story && sceneTime<WalkEnd,"Stand and walk");
+                if (choice==4) Capture("approach");
+                Step(1); yield return null;
+                Check(builder==Guild.Order[choice] && sceneTime>=WalkEnd,"Answer as selected");
+                if (choice==4) Capture("reply");
+                Tap(240,821); yield return null;
+                if (choice==4) Capture("request");
+                Tap(526,824); yield return null;
+                Check(line==2 && page==Page.Story,"Reach mine");
+                if (choice==4) Capture("handoff");
+                Back(); yield return null;
+                Check(roster.For(builder).pack.towers.Count==0,"No gift before accepting");
             }
-            Tap(628,270); yield return null;
+            Tap(654,345); yield return null;
             Capture("builders");
             Tap(990,838); yield return null;
             Tap(1300,779); yield return null;
@@ -783,7 +805,7 @@ namespace RuneTD
             var trips=ExpeditionRoute(team,arrow.id,scrap);
             while (trips.MoveNext()) yield return null;
             // Take a second builder through a fresh socket-free rescue and a full replay.
-            Tap(1240,474); yield return null;
+            Tap(1215,582); yield return null;
             Check(builder==Builder.Hag && roster.hag.pack.towers.Count==0,"Fresh Hag");
             Capture("hagChoice");
             for (int attempt=0;attempt<2;attempt++)
@@ -845,10 +867,12 @@ namespace RuneTD
                 Check(page==Page.Builders && again.hag.clears==attempt+1 && again.hag.xp==50 &&
                       again.hag.Points==1 && again.oren.Has(Gift.Volley),"One level across repeats");
             }
-            Tap(160,280); yield return null;
+            Tap(335,321); yield return null;
             Tap(990,838); yield return null;
             Tap(1300,703); yield return null;
-            Tap(1300,703); yield return null;
+            Tap(240,821); yield return null;
+            Tap(526,824); yield return null;
+            Tap(526,824); yield return null;
             Check(run.Builder==Builder.Mara && run.Brace && run.Count==0 && run.Pack.towers.Count==1,"Builder switch");
             Tap(220,632); yield return null;
             var keyboard=InputSystem.AddDevice<Keyboard>();
@@ -865,6 +889,17 @@ namespace RuneTD
             Check(page==Page.Title && !paused,"Leave campaign via main menu");
             Tap(710,844); yield return null;
             Check(page==Page.Builders && builder==Builder.Mara,"Resume selection");
+            Back(); yield return null;
+            string priorPreview=File.ReadAllText(profile);
+            Tap(750,769); yield return null;
+            Step(4); yield return null;
+            Tap(990,838); yield return null;
+            Step(2); yield return null;
+            Tap(240,821); yield return null;
+            Tap(526,824); yield return null;
+            Tap(526,824); yield return null;
+            Check(page==Page.Title && !previewStory && File.ReadAllText(profile)==priorPreview,"Read-only replay");
+            Tap(710,844); yield return null;
             var pack = roster.mara.pack;
             var first = pack.Add(TowerBase.Arrow);
             var second = pack.Add(TowerBase.Arrow);

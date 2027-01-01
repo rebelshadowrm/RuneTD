@@ -34,16 +34,6 @@ namespace RuneTD
         bool ClickAt(Vector2 position)
         {
             pointer = position;
-            if (page==Page.Builders && !talents)
-            {
-                for(int n=Outlines.Length-1;n>=0;n--)
-                    if (Inside(Outlines[n],position.x*1672/1600,position.y*941/900))
-                    {
-                        builder=Guild.Order[n];
-                        ResetFocus();
-                        return true;
-                    }
-            }
             for (int i = actions.Count - 1; i >= 0; i--)
                 if (actions[i].Area.Contains(position))
                 {
@@ -189,6 +179,8 @@ namespace RuneTD
 
         void Tavern()
         {
+            if (page==Page.Arrival) { Arrival(); return; }
+            if (page==Page.Story) { Answer(); return; }
             if (page!=Page.Builders) GUI.DrawTexture(Full,tavern,ScaleMode.ScaleAndCrop);
             if (page == Page.Title)
             {
@@ -197,12 +189,22 @@ namespace RuneTD
                 Gem(new Vector2(835,36),10,Gold);
                 Text(R(0,47,1600,120),"Rune TD",97,Cream,true);
                 Flourish(800,181,392);
-                Button(R(555,809,302,69),Array.Exists(Guild.Order,b=>roster.For(b).pack.towers.Count>0) ? "Continue" : "New Game",()=>Show(Page.Builders),true,28);
+                Button(R(555,809,302,69),HasCompany ? "Continue" : "New Game",Primary,true,28);
+                if (HasCompany) Button(R(647,741,306,57),"Replay opening",()=>{
+                    previewStory=true;
+                    Show(Page.Arrival);
+                });
                 Button(R(873,809,172,69),"Quit",Quit,false,23);
             }
             else if (page == Page.Builders)
             {
                 CompanyChoice();
+                if (previewStory)
+                {
+                    Button(R(412,809,343,66),"Exit preview",Back);
+                    Button(R(776,809,395,66),"Answer Pell",Primary,true,24);
+                    return;
+                }
                 Button(R(1192,809,327,66),"Practice   •   Threat",()=>EnterMine(true));
                 Button(R(81,809,242,66),"Back",Back);
                 int points = roster.For(builder).Points;
@@ -214,18 +216,6 @@ namespace RuneTD
             else if (page==Page.Homecoming) Homecoming();
             else if (page==Page.Ledger) Ledger();
             else if (page==Page.Ending) Ending();
-            else
-            {
-                Frame(R(140,631,1320,220),Copper,Ink);
-                if (line == 0) GUI.DrawTextureWithTexCoords(R(173,666,144,144),tavern,R(.42f,.19f,.16f,.284f));
-                else Cell(sheet,0,R(165,655,164,164));
-                Text(R(351,654,830,49),line == 0 ? "Innkeeper" : "Pell, the miner",30,Gold,true,-1);
-                Text(R(352,708,880,93),line == 0
-                    ? "Pell lost his glowstone in the old mine. If the lamps go out,\nour night shift won't find the way home."
-                    : "Beetles! Place the Arrow on the trail or ridge while I dig.\nKeep them away from the cart.",26,Cream,false,-1);
-                Button(R(1216,676,205,61),line == 0 ? "Next" : "To Battle",Primary,true);
-                Button(R(1216,754,205,52),"Skip",Begin);
-            }
         }
 
         void PauseMenu()

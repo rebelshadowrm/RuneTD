@@ -8,7 +8,7 @@ namespace RuneTD
 {
     public sealed partial class LanternRun : MonoBehaviour
     {
-        enum Page { Title, Builders, Story, Field, Homecoming, Contracts, Ledger, Ending, Surveys }
+        enum Page { Title, Arrival, Builders, Story, Field, Homecoming, Contracts, Ledger, Ending, Surveys }
         Page page;
         Builder builder;
         Roster roster;
@@ -212,6 +212,8 @@ namespace RuneTD
         void Show(Page next)
         {
             page = next;
+            if (next==Page.Title) previewStory=false;
+            sceneTime=0;
             meterOpen=segmentMenu=false;
             order=null;
             showStats=false;
@@ -357,16 +359,21 @@ namespace RuneTD
             if (transfer != null) return;
             switch (page)
             {
-                case Page.Title: Show(Page.Builders); break;
+                case Page.Title: Show(HasCompany ? Page.Builders : Page.Arrival); break;
+                case Page.Arrival: Show(Page.Builders); break;
                 case Page.Builders:
                     var m=roster.For(builder);
-                    if (!talents) Show(PendingStory(m,m.rescued ? Page.Contracts : Page.Story));
+                    if (previewStory) Show(Page.Story);
+                    else if (!talents) Show(PendingStory(m,m.rescued ? Page.Contracts : Page.Story));
                     break;
                 case Page.Ending: FinishStory(); break;
                 case Page.Homecoming:
                     if (++line>1) CloseRescue();
                     break;
-                case Page.Story: if (++line > 1) Begin(); break;
+                case Page.Story:
+                    if (sceneTime<WalkEnd) sceneTime=WalkEnd;
+                    else if (++line>2) FinishOpening();
+                    break;
                 case Page.Field:
                     if (run.Phase == Phase.Report) Next();
                     else if (paused || run.Phase == Phase.Fight) paused = !paused;
@@ -386,7 +393,7 @@ namespace RuneTD
             else if (transfer != null) transfer = null;
             else if (talents) talents = false;
             else if (paused) paused = false;
-            else if (page == Page.Builders) Show(Page.Title);
+            else if (page == Page.Builders || page==Page.Arrival) Show(Page.Title);
             else if (page==Page.Surveys) Show(Page.Contracts);
             else if (page==Page.Story || page==Page.Homecoming || page==Page.Contracts || page==Page.Ledger || page==Page.Ending) Show(Page.Builders);
             else if (page == Page.Field)
@@ -410,6 +417,16 @@ namespace RuneTD
         {
             if (paused || meterOpen) return;
             time += delta;
+            if (page==Page.Arrival || page==Page.Story)
+            {
+                float previous=sceneTime;
+                sceneTime+=delta;
+                if (page==Page.Arrival)
+                {
+                    if (previous<DoorTime && sceneTime>=DoorTime) speaker.PlayOneShot(thump);
+                    if (sceneTime>=ArrivalEnd) Show(Page.Builders);
+                }
+            }
             if (page != Page.Field) return;
             breachAge += delta;
             bannerTime=Mathf.Max(0,bannerTime-delta);
