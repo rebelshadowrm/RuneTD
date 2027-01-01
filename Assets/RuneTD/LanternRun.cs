@@ -39,6 +39,8 @@ namespace RuneTD
             serif = Font.CreateDynamicFontFromOSFont(new[] {"Georgia", "Cambria", "Arial"}, 32);
             sans = Font.CreateDynamicFontFromOSFont(new[] {"Segoe UI", "Arial"}, 22);
             speaker = gameObject.AddComponent<AudioSource>();
+            // Keep the cues available while playtesting silently.
+            speaker.mute = true;
             click = Sound(480, .075f, .1f);
             glass = Sound(1100, .38f, .14f);
             thump = Sound(105, .38f, .35f);
