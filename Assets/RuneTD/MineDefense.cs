@@ -233,7 +233,8 @@ namespace RuneTD
 
         public void Prepare()
         {
-            if (Phase!=Phase.Report || Finished) return;
+            if (Phase!=Phase.Report || Closed) return;
+            if (Paid && Cargo==0) RetrySpent=true;
             if (Cargo>0) Wave++;
             Phase=Phase.Plan;
             Cargo=3;
@@ -260,7 +261,7 @@ namespace RuneTD
             {
                 d.WaveKills++;
                 Kills++;
-                if (!Drill) Drops.Roll(Wave,e.Number,e.Boss);
+                if (!Drill && !Paid) Drops.Roll(Wave,e.Number,e.Boss);
             }
             if (!periodic && Builder==Builder.Hag && e.Health>0)
                 Repeat(new Echo { Source=d, Enemy=e, Damage=Math.Max(1,amount/5)+Mastery.Bonus(Gift.Kindle)+(Mastery.Has(Discipline.Blight) ? 2 : 0) });
@@ -339,6 +340,7 @@ namespace RuneTD
             if (Cargo>0 && (Spawned<Size || Enemies.Count>0)) return;
             Phase=Phase.Report;
             if (Cargo>0) Clear();
+            else if (Paid && RetrySpent) Exhausted=true;
         }
     }
 }

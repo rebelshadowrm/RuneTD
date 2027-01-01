@@ -8,7 +8,7 @@ namespace RuneTD
 {
     public sealed partial class LanternRun : MonoBehaviour
     {
-        enum Page { Title, Builders, Story, Field, Homecoming, Contracts, Ledger, Ending }
+        enum Page { Title, Builders, Story, Field, Homecoming, Contracts, Ledger, Ending, Surveys }
         Page page;
         Builder builder;
         Roster roster;
@@ -161,6 +161,12 @@ namespace RuneTD
                             m.discipline=Discipline.None;
                             m.returnedCargo=false;
                         }
+                        loaded.version=8;
+                    }
+                    if (loaded.version==8)
+                    {
+                        foreach (var who in Guild.Order)
+                            if (loaded.For(who)!=null) loaded.For(who).highestTier=0;
                         loaded.version=Roster.Version;
                     }
                     if (!loaded.IsValid()) continue;
@@ -209,10 +215,10 @@ namespace RuneTD
 
         void Begin() => EnterMine(false);
         void Restart() => EnterMine(run.Drill,run.Mission);
-        void EnterMine(bool practice, Contract mission=Contract.Rescue)
+        void EnterMine(bool practice, Contract mission=Contract.Rescue,MineDefense booked=null)
         {
             Show(Page.Field);
-            run = new MineDefense(builder, roster.For(builder),practice,mission);
+            run = booked ?? new MineDefense(builder, roster.For(builder),practice,mission);
             run.Impact += (e,d,damage,hateful) =>
             {
                 strikes.Add(new Strike { From=e.Position, To=d.Position, Damage=-damage, Direct=hateful });
@@ -235,7 +241,7 @@ namespace RuneTD
             liveStats = true;
             metric = 0;
             ResetField();
-            if (!practice) Save();
+            if (!practice && booked==null) Save();
         }
 
         void ResetField()
@@ -296,7 +302,8 @@ namespace RuneTD
 
         void Next()
         {
-            if (run.Finished) Show(run.Drill ? Page.Builders : PendingStory(run.Mastery,Page.Builders));
+            if (run.Paid && run.Closed) OpenSurveys();
+            else if (run.Finished) Show(run.Drill ? Page.Builders : PendingStory(run.Mastery,Page.Builders));
             else { run.Prepare(); ResetField(); }
         }
 
@@ -335,6 +342,7 @@ namespace RuneTD
             else if (talents) talents = false;
             else if (paused) paused = false;
             else if (page == Page.Builders) Show(Page.Title);
+            else if (page==Page.Surveys) Show(Page.Contracts);
             else if (page==Page.Story || page==Page.Homecoming || page==Page.Contracts || page==Page.Ledger || page==Page.Ending) Show(Page.Builders);
             else if (page == Page.Field)
             {

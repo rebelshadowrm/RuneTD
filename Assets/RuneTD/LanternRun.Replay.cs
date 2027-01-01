@@ -562,6 +562,36 @@ namespace RuneTD
                 roster.oren.ExpeditionsUnlocked && !roster.oren.ReturnCargo() && speaker.mute,"Final quest reward");
             Capture("specialist");
             Tap(1339,714); yield return null;
+            Tap(990,838); yield return null;
+            Tap(1270,835); yield return null;
+            int scrap=roster.oren.Scrap;
+            Check(page==Page.Surveys && scrap>=1 && tier==1,"Expedition board");
+            Tap(200,688); yield return null;
+            Tap(1140,278); yield return null;
+            Tap(780,458); yield return null;
+            Tap(1230,458); yield return null;
+            Check(!ClickAt(new Vector2(1270,790)),"Locked payment button disabled"); yield return null;
+            Check(page==Page.Surveys && site==Contract.Vault && tier==2 &&
+                risks==(Risk.Reach|Risk.Fury) && roster.oren.Scrap==scrap,"Reject locked tier");
+            Tap(952,278); yield return null;
+            Capture("expeditions");
+            Tap(220,790); yield return null;
+            Check(LoadRoster().oren.Scrap==scrap && page==Page.Contracts,"Cancel expedition");
+            Tap(778,826); yield return null;
+            Tap(990,838); yield return null;
+            Tap(1270,835); yield return null;
+            Tap(780,458); yield return null;
+            Tap(1230,458); yield return null;
+            Tap(1270,790); yield return null;
+            Check(run.Paid && roster.oren.Scrap==scrap-1 && LoadRoster().oren.Scrap==scrap-1,"Pay once");
+            Tap(220,632); yield return null;
+            Tap(450,473); yield return null;
+            Tap(1410,801); yield return null;
+            Until(3); yield return null;
+            Check(run.Enemies.Single().Risks==(Risk.Reach|Risk.Fury) && run.Enemies[0].MaxHealth==10,"Paid modifiers");
+            Until(); yield return null;
+            Check(run.Cargo>0 && roster.oren.xp==350,"No campaign rewards on survey");
+            Tap(531,660); yield return null;
             // Take a second builder through a fresh socket-free rescue and a full replay.
             Tap(1240,474); yield return null;
             Check(builder==Builder.Hag && roster.hag.pack.towers.Count==0,"Fresh Hag");
