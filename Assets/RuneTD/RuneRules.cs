@@ -18,6 +18,7 @@ namespace RuneTD
     [Serializable]
     public sealed class RuneRow
     {
+        public Modifier[] modifiers;
         public string id, slot, element, tag, attack, guard, support, effect;
         public int amount, radius, duration, period, reach, faster, aura, slower;
     }
@@ -26,6 +27,7 @@ namespace RuneTD
     public sealed class RuneRule
     {
         static Dictionary<RuneBase,RuneRule> active;
+        public readonly Modifier[] Modifiers;
         public readonly Socket Slot;
         public readonly Tags Tags;
         public readonly string Element;
@@ -57,6 +59,8 @@ namespace RuneTD
 
         RuneRule(RuneRow row)
         {
+            Modifiers=row.modifiers ?? Array.Empty<Modifier>();
+            foreach(var entry in Modifiers) entry.Compile();
             Slot=Named<Socket>(row.slot);
             Tags=Tags.Weapon | Named<Tags>(row.tag);
             Element=row.element;
@@ -94,7 +98,7 @@ namespace RuneTD
             switch(op)
             {
                 case Operation.Splash: return Radius>0 && Radius<=1000;
-                case Operation.Arc: return Amount>0 && Amount<=8 && Radius>0 && Radius<=1000 &&
+                case Operation.Arc: return Amount>0 && Amount<=8 &&
                     Reach>=0 && Reach<=500 && Faster>=0 && Faster<=10;
                 case Operation.Burn: return Amount>0 && Amount<=200 && Period>0 && Duration>=Period &&
                     Duration<=300 && Duration%Period==0 && Radius>0 && Radius<=1000;

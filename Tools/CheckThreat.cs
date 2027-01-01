@@ -59,6 +59,7 @@ static class CheckThreat
         for(int i=0;i<8;i++) g.Tick();
         Expect(first.HP==first.MaxHP-10 && second.WaveTaken==(eligible && !death ? 6 : 0) && third.WaveTaken==0,
                "No retarget during wind-up");
+        if (death) Expect(g.Trace.Any(s=>s.Contains("Missed")),"Lost secondary target logged");
     }
 
     static TowerBase Pull(int x,int y)
@@ -138,7 +139,7 @@ static class CheckThreat
         for(int i=0;i<400;i++) trial.Tick();
         Console.WriteLine($"Drill cargo {trial.Cargo}, guard {tank.Taken+tank.WaveTaken}, support {healer.Aid+healer.WaveAid}, kills {trial.Kills}");
         Expect(trial.Trace.Any(s=>s.Contains("Spit   Hateful")) && trial.Trace.Any(s=>s.Contains("Slash   Hateful")) &&
-               trial.Trace.Any(s=>s.Contains("destroyed")) && trial.Trace.Any(s=>s.Contains("Missed")),"Hateful replay");
+               trial.Trace.Any(s=>s.Contains("destroyed")),"Hateful replay");
         Expect(trial.Finished,"Trial clear");
         foreach(var d in trial.Records)
         {

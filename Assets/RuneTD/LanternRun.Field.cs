@@ -264,7 +264,8 @@ namespace RuneTD
                 {
                     Bar(R(p.x-37,p.y-103,74,11),(float)d.HP/d.MaxHP,Mint);
                     if (d.Ward>0) Bar(R(p.x-37,p.y-110,74,8),d.Ward/3f,Ice);
-                    if (d.Tank) Ring(p,220,Fade(Gold,.45f*(1-run.Clock%run.PulseTicks/(float)run.PulseTicks)));
+                    var pulse=d.Item.Base.Pulse;
+                    if (pulse!=null) Ring(p,pulse.radius,Fade(Gold,.45f*(1-run.Clock%run.Frequency(pulse)/(float)run.Frequency(pulse))));
                 }
                 Frame(R(p.x-15,p.y+10,30,30),selected ? Ice : Copper,Ink);
                 Text(R(p.x-15,p.y+10,30,30),$"{i+1}",17,selected ? Ice : Gold,false,0,true);
@@ -274,6 +275,13 @@ namespace RuneTD
                 if (e.Windup<=0) continue;
                 Telegraph(e,e.Target,false);
                 Telegraph(e,e.Second,true);
+            }
+            foreach(var flight in run.Flights)
+            {
+                var p=ScreenPoint(flight.Position);
+                var dir=(ScreenPoint(flight.Target.Position)-p).normalized;
+                Beam(p-dir*27,p,5,Gold);
+                Gem(p,10,Cream);
             }
             foreach (var hit in strikes)
             {

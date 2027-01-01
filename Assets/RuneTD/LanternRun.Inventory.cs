@@ -56,7 +56,7 @@ namespace RuneTD
                 Text(R(1300,177,280,30),liveStats ? $"{d.Surface}   ·   Lv {level}   ·   {run.ProgressXP(t)}/{MineDefense.Cost(level)} XP" :
                     $"{t.Rarity}   ·   Item level {t.itemLevel}",18,Ice,false,-1);
                 Text(R(1300,211,280,29),ShotLine(w),19,Cream,false,-1,true);
-                Text(R(1300,243,280,28),liveStats && w.Rule!=null ? FocusEffect(w) : d.Tank ? "Threat pulse   ·   4.4 m" : d.Support ? "Heal + ward   ·   4.8 m" : FocusEffect(w),liveStats && d.Support ? 15 : 18,Gold,false,-1);
+                Text(R(1300,243,280,28),liveStats && w.Rule!=null ? FocusEffect(w) : t.Base.Pulse!=null ? $"Threat pulse   ·   {t.Base.Pulse.radius/50f:0.#} m" : d.Support ? "Heal + ward   ·   4.8 m" : FocusEffect(w),liveStats && d.Support ? 15 : 18,Gold,false,-1);
                 if (liveStats)
                 {
                     Text(R(1300,274,280,29),$"{d.HP}/{d.MaxHP} HP   +{d.Ward} ward   ·   {run.Pressure(d)} threat",17,d.HP==0 ? Red : Mint,false,-1);
@@ -292,7 +292,11 @@ namespace RuneTD
                 : run.Drill ? "Practice gear stays here." : "This change stays with your gear between runs.",21,Muted);
             Button(R(510,534,280,65),"Cancel",Back);
             Button(R(800,534,290,65),"Confirm",()=>{
-                if (run.Phase==Phase.Plan && transfer.Confirm() && !run.Drill) Save();
+                if (run.Phase==Phase.Plan && transfer.Confirm())
+                {
+                    run.RefreshHealth();
+                    if (!run.Drill) Save();
+                }
                 transfer=null;
             },true);
         }

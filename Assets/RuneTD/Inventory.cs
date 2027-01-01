@@ -13,8 +13,11 @@ namespace RuneTD
     {
         public TowerBase family;
         public FrameKind frame;
-        public int Required => frame==FrameKind.Standard ? 1 : 3;
-        public string Name => frame==FrameKind.Standard ? family.ToString() : frame.ToString();
+        public string baseKey="";
+        public string Name => !string.IsNullOrEmpty(baseKey) ? baseKey :
+            frame==FrameKind.Standard ? family.ToString() : frame.ToString();
+        public Blueprint Base => TowerCatalog.Get(Name);
+        public int Required => Base.level;
         public TowerTree tree;
         public override Tags Tags => TowerTree.Family(family);
     }
@@ -43,6 +46,15 @@ namespace RuneTD
             item.tree=TowerTree.Generate(item);
             towers.Add(item);
             return item;
+        }
+
+        public TowerItem AddBase(string key,int itemLevel)
+        {
+            var entry=TowerCatalog.Get(key);
+            if (entry.level>itemLevel) throw new ArgumentException("Base level exceeds item level");
+            var t=Add(entry.RoleFamily,itemLevel);
+            t.baseKey=entry.key;
+            return t;
         }
 
         public RuneItem Add(RuneBase family,int itemLevel=1)
@@ -102,7 +114,7 @@ namespace RuneTD
             foreach (var t in towers)
                 if (t == null || !Guid.TryParseExact(t.id, "N", out _) || !ids.Add(t.id) ||
                     t.itemLevel < 1 || !Enum.IsDefined(typeof(TowerBase), t.family) ||
-                    !Enum.IsDefined(typeof(FrameKind),t.frame) || t.Required>t.itemLevel ||
+                    !Enum.IsDefined(typeof(FrameKind),t.frame) || !TowerCatalog.Matches(t.Name,t.family) || t.Required>t.itemLevel ||
                     (t.frame!=FrameKind.Standard && t.family!=TowerBase.Arrow) || !Forge.Valid(t) ||
                     t.tree==null || !t.tree.Valid(t.Tags)) return false;
             foreach (var rune in runes)

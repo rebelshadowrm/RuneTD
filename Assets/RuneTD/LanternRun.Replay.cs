@@ -621,6 +621,23 @@ namespace RuneTD
                     Check(original.rolls.Length==4 && JsonUtility.ToJson(original.tree)==originalTree,"Refit");
                     Tap(1330,749); yield return null;
                 }
+                if (wave==3)
+                {
+                    var variant=run.Pack.towers.Single(t=>t.Name=="Cinder");
+                    Check(LoadRoster().oren.pack.FindTower(variant.id).Base.key=="Cinder","Blueprint saved");
+                    Tap(1400,740); yield return null;
+                    Tap(120,162); yield return null;
+                    int index=visible.IndexOf(variant);
+                    ScrollPack(index/PageSize-packPage); yield return null;
+                    Tap(150,209+47*(index%PageSize)); yield return null;
+                    Tap(365,628); yield return null;
+                    Tap(619,211); yield return null;
+                    Check(showStats && candidate==variant && run.Stats(candidate).FireRes>=25,"Variant breakdown");
+                    Capture("cinder");
+                    Back(); yield return null;
+                    Back(); yield return null;
+                    Tap(1400,740); yield return null;
+                }
                 if (wave==4)
                 {
                     Tap(1400,740); yield return null;
@@ -862,7 +879,7 @@ namespace RuneTD
             roster=LoadRoster();
             Check(!v5.Contains("\"stock\":") && roster.IsValid() && roster.oren.stock.All(n=>n==0) &&
                 roster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,"Upgrade v5 workshop");
-            foreach (int previous in new[]{6,7,8,9,10})
+            foreach (int previous in new[]{6,7,8,9,10,11})
             {
                 string prior=JsonUtility.ToJson(roster).Replace("\"version\":"+Roster.Version,"\"version\":"+previous)
                     .Replace(",\"discipline\":0","").Replace(",\"returnedCargo\":false","");

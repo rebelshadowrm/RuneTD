@@ -85,7 +85,7 @@ namespace RuneTD
                     RecordRune(fire.Source,fire.RuneId,e,"Burn",before-e.Health);
                     if (--fire.Remaining==0) { e.Fire=null; break; }
                     if (fire.Radius==0 || e.Health<=0) continue;
-                    var other=Nearest(e,null,fire.Radius);
+                    var other=Acquire(e.Position,fire.Radius,Target.Nearest,null,e);
                     if (other!=null) spreads.Add((other,fire.Copy(),e.Number));
                 }
             }

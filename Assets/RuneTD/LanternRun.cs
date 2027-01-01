@@ -31,6 +31,7 @@ namespace RuneTD
 
         void Awake()
         {
+            TowerCatalog.Install(JsonUtility.FromJson<TowerCatalog>(Resources.Load<TextAsset>("Towers").text));
             RuneRule.Install(JsonUtility.FromJson<RuneCatalog>(Resources.Load<TextAsset>("Runes").text));
             Application.targetFrameRate = 60;
             tavern = Resources.Load<Texture2D>("Tavern");
@@ -177,7 +178,8 @@ namespace RuneTD
                         loaded.version=10;
                     }
                     // Shock has a new persistent item ID. Older players must leave this save alone.
-                    if (loaded.version==10) loaded.version=Roster.Version;
+                    if (loaded.version==10) loaded.version=11;
+                    if (loaded.version==11) loaded.version=Roster.Version;
                     if (!loaded.IsValid()) continue;
                     recoveredBackup = !migrate && path != source;
                     return loaded;
@@ -211,6 +213,7 @@ namespace RuneTD
         {
             page = next;
             order=null;
+            showStats=false;
             notice=null;
             if (next==Page.Contracts) chapter=roster.For(builder).CanEnter(Contract.Foundry) ? 1 : 0;
             filter=Filter.All;

@@ -105,7 +105,7 @@ namespace RuneTD
                 if (Mission==Contract.Vault) hp+=boss ? 62 : 13;
                 attack=boss || sapper ? Attack.Spit : Spawned%3==0 ? Attack.Slash : Attack.None;
             }
-            var enemy=new Crawler { Map=Map,Health=hp,MaxHealth=hp,Number=Spawned+1,Boss=boss,Reverse=Reversed,
+            var enemy=new Crawler { Map=Map,Element=Mission==Contract.Foundry && attack==Attack.Spit ? Element.Fire : Element.Physical,Health=hp,MaxHealth=hp,Number=Spawned+1,Boss=boss,Reverse=Reversed,
                 Sapper=sapper,Attack=attack,Hateful=Drill || Wave>=8 || sapper || boss };
             Scale(enemy);
             return enemy;

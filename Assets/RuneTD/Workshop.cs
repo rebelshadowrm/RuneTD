@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace RuneTD
 {
@@ -111,12 +111,7 @@ namespace RuneTD
                         Item.rolls=original;
                         Item.refits=revision;
                     }
-                    else if (Item is TowerItem t && run.Line.SlotOf(t.id)>=0)
-                    {
-                        var d=run.Record(t.id);
-                        d.ExtraHP=run.ExtraHealth(t,run.Chosen(t));
-                        d.Restore();
-                    }
+                    else run.RefreshHealth();
                 }
             }
         }
