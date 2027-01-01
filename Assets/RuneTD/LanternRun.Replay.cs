@@ -19,6 +19,7 @@ namespace RuneTD
             evidence = Path.GetFullPath(Path.Combine(Application.dataPath,"..","..","Checks",DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff")));
             Directory.CreateDirectory(evidence);
             profile = Path.Combine(evidence,"builders.json");
+            legacyProfile = Path.Combine(evidence,"legacy.json");
             Debug.Log("Rune check: " + evidence);
             StartCoroutine(Replay());
         }
@@ -153,6 +154,40 @@ namespace RuneTD
             Tap(1410,801); yield return null;
             Until(70); yield return null;
             Check(run.Cargo==1 && !run.Brace,"Mara shield");
+            var pack = roster.mara.pack;
+            var first = pack.Add(TowerBase.Arrow);
+            var second = pack.Add(TowerBase.Arrow);
+            var fire = pack.Add(RuneBase.Fireburst);
+            Check(pack.Preview(fire.id, first.id).Confirm(), "Equip");
+            Save();
+            Check(pack.Preview(fire.id, second.id).Confirm(), "Move");
+            var cancel = pack.Preview(fire.id, first.id);
+            Check(cancel != null && cancel.From == second.id, "Preview");
+            Save();
+            var copy = LoadRoster();
+            Check(saved && copy.mara.pack.Equipped(second.id, Socket.Type)?.id == fire.id &&
+                copy.mara.pack.Equipped(first.id, Socket.Type) == null &&
+                copy.oren.pack.FindTower(first.id) == null, "Reload gear by owner");
+            File.WriteAllText(profile, "{}");
+            roster = LoadRoster();
+            Check(recoveredBackup && roster.mara.pack.Equipped(first.id, Socket.Type)?.id == fire.id, "Backup recovery");
+            Save();
+            Check(saved && LoadRoster().IsValid(), "Repair primary");
+            const string legacy = "{\"mara\":{\"xp\":50,\"force\":1},\"oren\":{\"xp\":10}}";
+            profile = Path.Combine(evidence,"migrated.json");
+            File.WriteAllText(legacyProfile,legacy);
+            roster = LoadRoster();
+            Check(roster.IsValid() && roster.mara.force == 1 && roster.oren.xp == 10 &&
+                roster.mara.pack.towers.Count == 0, "Legacy import");
+            Save();
+            Check(saved && File.ReadAllText(legacyProfile) == legacy, "Preserve legacy file");
+            const string future = "{\"version\":999}";
+            File.WriteAllText(profile,future);
+            roster = LoadRoster();
+            Save();
+            Check(!saved && File.ReadAllText(profile)==future, "Protect future schema");
+            File.Delete(profile);
+            File.Delete(legacyProfile);
         }
     }
 }

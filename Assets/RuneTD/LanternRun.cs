@@ -18,7 +18,8 @@ namespace RuneTD
         float clock, time, transferAge, breachAge;
         Vector2 transferFrom;
         string impact;
-        string profile;
+        string profile, legacyProfile;
+        bool protectProfile, recoveredBackup;
         Texture2D tavern, sheet, mine, gear;
         Font serif, sans;
         AudioSource speaker;
@@ -40,7 +41,8 @@ namespace RuneTD
             glass = Sound(1100, .38f, .14f);
             thump = Sound(105, .38f, .35f);
             shot = Sound(290, .12f, .08f);
-            profile = Path.Combine(Application.persistentDataPath, "builders.json");
+            profile = Path.Combine(Application.persistentDataPath, "roster.json");
+            legacyProfile = Path.Combine(Application.persistentDataPath, "builders.json");
             ConfigureReplay();
             roster = LoadRoster();
         }
@@ -63,28 +65,50 @@ namespace RuneTD
 
         Roster LoadRoster()
         {
-            foreach (string path in new[] {profile, profile + ".bak"})
+            // The prototype's builders.json remains a read-only migration source.
+            bool migrate = !File.Exists(profile) && !File.Exists(profile + ".bak");
+            string source = migrate ? legacyProfile : profile;
+            bool found = false;
+            foreach (string path in new[] {source, source + ".bak"})
             {
                 if (!File.Exists(path)) continue;
+                found = true;
                 try
                 {
-                    var loaded = JsonUtility.FromJson<Roster>(File.ReadAllText(path));
-                    if (loaded?.mara != null && loaded.oren != null) return loaded;
+                    var data = File.ReadAllText(path);
+                    var loaded = new Roster { version = 0, mara = null, oren = null };
+                    JsonUtility.FromJsonOverwrite(data, loaded);
+                    if (loaded.version > Roster.Version)
+                    {
+                        protectProfile = true;
+                        break;
+                    }
+                    if (migrate && loaded.mara != null && loaded.oren != null)
+                    {
+                        loaded.version = Roster.Version;
+                        loaded.mara.pack = new Inventory();
+                        loaded.oren.pack = new Inventory();
+                    }
+                    if (!loaded.IsValid()) continue;
+                    recoveredBackup = !migrate && path != source;
+                    return loaded;
                 }
                 catch (Exception ex) { Debug.LogWarning(ex.Message); }
-                saved = false;
             }
+            if (found) { protectProfile = true; saved = false; }
             return new Roster();
         }
 
         void Save()
         {
+            if (protectProfile || !roster.IsValid()) { saved = false; return; }
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(profile));
                 File.WriteAllText(profile + ".tmp", JsonUtility.ToJson(roster, true));
-                if (File.Exists(profile)) File.Replace(profile + ".tmp", profile, profile + ".bak");
+                if (File.Exists(profile)) File.Replace(profile + ".tmp", profile, recoveredBackup ? null : profile + ".bak");
                 else File.Move(profile + ".tmp", profile);
+                recoveredBackup = false;
                 saved = true;
             }
             catch (Exception ex)

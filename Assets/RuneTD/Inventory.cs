@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+
+namespace RuneTD
+{
+    // Serialized values are stable. New bases get new IDs even if the UI order changes.
+    public enum TowerBase { Arrow = 1, Cannon = 2, Bounce = 3, Vanguard = 4, Chime = 5 }
+    public enum Socket { Type, Augment, Modification }
+    public enum RuneBase { Fireburst = 1, Ignite = 2, Chain = 3, Cadence = 4 }
+
+    [Serializable]
+    public sealed class TowerItem
+    {
+        public string id;
+        public TowerBase family;
+        public int itemLevel;
+    }
+
+    [Serializable]
+    public sealed class RuneItem
+    {
+        public string id;
+        public RuneBase family;
+        public string towerId;
+        public Socket Slot => family == RuneBase.Cadence ? Socket.Augment : Socket.Type;
+    }
+
+    [Serializable]
+    public sealed class Inventory
+    {
+        public List<TowerItem> towers = new List<TowerItem>();
+        public List<RuneItem> runes = new List<RuneItem>();
+
+        public TowerItem Add(TowerBase family, int itemLevel = 1)
+        {
+            if (itemLevel < 1 || !Enum.IsDefined(typeof(TowerBase), family))
+                throw new ArgumentException("Invalid tower drop");
+            var item = new TowerItem { id = Guid.NewGuid().ToString("N"), family = family, itemLevel = itemLevel };
+            towers.Add(item);
+            return item;
+        }
+
+        public RuneItem Add(RuneBase family)
+        {
+            if (!Enum.IsDefined(typeof(RuneBase), family)) throw new ArgumentException("Invalid rune drop");
+            var item = new RuneItem { id = Guid.NewGuid().ToString("N"), family = family, towerId = "" };
+            runes.Add(item);
+            return item;
+        }
+
+        public TowerItem FindTower(string id) => towers.Find(t => t.id == id);
+        public RuneItem Equipped(string towerId, Socket slot) => string.IsNullOrEmpty(towerId)
+            ? null : runes.Find(r => r.towerId == towerId && r.Slot == slot);
+
+        // Preview never moves an item. Discard the returned operation to cancel.
+        public Transfer Preview(string runeId, string destination)
+        {
+            var rune = runes.Find(r => r.id == runeId);
+            if (rune == null || destination == null || destination == rune.towerId ||
+                (destination != "" && FindTower(destination) == null)) return null;
+            return new Transfer(this, rune, destination);
+        }
+
+        public sealed class Transfer
+        {
+            readonly Inventory pack;
+            public readonly RuneItem Rune, Displaced;
+            public readonly string From, To;
+            bool used;
+
+            internal Transfer(Inventory owner, RuneItem rune, string destination)
+            {
+                pack = owner;
+                Rune = rune;
+                From = rune.towerId;
+                To = destination;
+                Displaced = pack.Equipped(To, rune.Slot);
+            }
+
+            public bool Confirm()
+            {
+                if (used || Rune.towerId != From || !pack.runes.Contains(Rune) ||
+                    (To != "" && pack.FindTower(To) == null) || pack.Equipped(To, Rune.Slot) != Displaced)
+                    return false;
+                used = true;
+                if (Displaced != null) Displaced.towerId = "";
+                Rune.towerId = To;
+                return true;
+            }
+        }
+
+        public bool IsValid()
+        {
+            if (towers == null || runes == null) return false;
+            var ids = new HashSet<string>();
+            var sockets = new HashSet<(string, Socket)>();
+            foreach (var t in towers)
+                if (t == null || !Guid.TryParseExact(t.id, "N", out _) || !ids.Add(t.id) ||
+                    t.itemLevel < 1 || !Enum.IsDefined(typeof(TowerBase), t.family)) return false;
+            foreach (var rune in runes)
+            {
+                if (rune == null || !Guid.TryParseExact(rune.id, "N", out _) || !ids.Add(rune.id) ||
+                    !Enum.IsDefined(typeof(RuneBase), rune.family)) return false;
+                if (rune.towerId != "" && (FindTower(rune.towerId) == null ||
+                    !sockets.Add((rune.towerId, rune.Slot)))) return false;
+            }
+            return true;
+        }
+    }
+
+    // Lives for one map. Returning an item to the pack releases its slot but keeps its XP.
+    public sealed class Deployment
+    {
+        readonly Inventory pack;
+        readonly string[] active = new string[Expedition.Capacity];
+        readonly Dictionary<string, int> experience = new Dictionary<string, int>();
+
+        public Deployment(Inventory owner) { pack = owner; }
+        public int SlotOf(string id) => string.IsNullOrEmpty(id) ? -1 : Array.IndexOf(active, id);
+        public string At(int slot) => active[slot];
+        public int XP(string id) => experience.TryGetValue(id, out int value) ? value : 0;
+
+        public bool Deploy(string id, int slot)
+        {
+            if (slot < 0 || slot >= active.Length || active[slot] != null ||
+                pack.FindTower(id) == null || SlotOf(id) >= 0) return false;
+            active[slot] = id;
+            return true;
+        }
+
+        public bool Recall(string id)
+        {
+            int slot = SlotOf(id);
+            if (slot < 0) return false;
+            active[slot] = null;
+            return true;
+        }
+
+        public void Credit(string id, int amount)
+        {
+            if (SlotOf(id) >= 0 && amount > 0) experience[id] = checked(XP(id) + amount);
+        }
+    }
+}

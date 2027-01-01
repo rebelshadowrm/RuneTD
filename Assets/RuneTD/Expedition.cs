@@ -11,6 +11,7 @@ namespace RuneTD
     [Serializable]
     public sealed class Mastery
     {
+        public Inventory pack = new Inventory();
         public int xp;
         public int force;
         public int insight;
@@ -28,9 +29,15 @@ namespace RuneTD
     [Serializable]
     public sealed class Roster
     {
+        public const int Version = 1;
+        public int version = Version;
         public Mastery mara = new Mastery();
         public Mastery oren = new Mastery();
         public Mastery For(Builder builder) => builder == Builder.Mara ? mara : oren;
+
+        public bool IsValid() => version == Version && Valid(mara) && Valid(oren);
+        static bool Valid(Mastery m) => m != null && m.xp >= 0 && m.force >= 0 && m.insight >= 0
+            && (long)m.force + m.insight <= m.Level - 1 && m.pack != null && m.pack.IsValid();
     }
 
     public sealed class Tower
