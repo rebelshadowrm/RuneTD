@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using RuneTD;
 
 static class CheckSurveys
@@ -22,6 +22,95 @@ static class CheckSurveys
         m.pack.Add(TowerBase.Arrow);
         Check(r.IsValid(),"ready roster");
         return r;
+    }
+
+    static void Fight(MineDefense g)
+    {
+        g.Start();
+        for(int tick=0;tick<500;tick++) g.Tick();
+        Check(g.Phase==Phase.Report,"wave ended");
+    }
+
+    static void CheckRecovery()
+    {
+        var r=Ready();
+        var m=r.oren;
+        m.xp=350;
+        m.passives=240;
+        var offer=new Survey(Contract.Rescue,1,Risk.Reach|Risk.Fury);
+        bool writable=true;
+        Func<bool> save=()=>writable && r.IsValid();
+        var g=MineDefense.Book(Builder.Oren,m,offer,save);
+        var t=m.pack.towers[0];
+        Check(g.Place(t,new Point(320,611)) && g.SavePlan() && m.Scrap==1,"save setup");
+        Check(MineDefense.Book(Builder.Oren,m,offer,save)==null && m.Scrap==1,"cannot double book");
+        var row=m.ticket.marks[0];
+        row.mask=1;
+        Check(!r.IsValid(),"unauthorized talent");
+        row.mask=0;
+        row.x=0;
+        Check(!r.IsValid(),"off map");
+        row.x=320;
+        m.ticket.marks.Add(row);
+        Check(!r.IsValid(),"duplicate mark");
+        m.ticket.marks.RemoveAt(1);
+        writable=false;
+        g.Start();
+        Check(g.Phase==Phase.Plan && m.ticket.state==Outcome.Ready,"failed write blocks fight");
+        writable=true;
+        var old=MineDefense.Resume(Builder.Oren,m,save);
+        g.Start();
+        old.Start();
+        Check(old.Phase==Phase.Plan && m.ticket.state==Outcome.Retry,"stale session");
+        g=MineDefense.Resume(Builder.Oren,m,save);
+        Check(g.RetrySpent && g.XP(t.id)==0 && g.Wave==1 && m.Scrap==1,"interrupted wave");
+        g.Start();
+        Check(m.ticket.state==Outcome.Defeat && MineDefense.Resume(Builder.Oren,m,save)==null,"no third try");
+        for(int i=0;i<500;i++) g.Tick();
+        Check(g.Exhausted && m.xp==350 && m.pack.towers.Count==1 && r.IsValid(),"exhaustion");
+        g.Prepare();
+        Check(g.Phase==Phase.Report,"terminal defeat");
+
+        // Clear the top tier with a late loss, then prove the victory cannot be redeemed twice.
+        m.stock[4]=3;
+        m.highestTier=2;
+        foreach(var rune in new[]{RuneBase.Fireburst,RuneBase.Haste,RuneBase.Payload})
+            Check(m.pack.Preview(m.pack.Add(rune).id,t.id).Confirm(),"socket");
+        var team=new[]{t,m.pack.Add(TowerBase.Cannon),m.pack.Add(TowerBase.Bounce),
+            m.pack.Add(TowerBase.Vanguard),m.pack.Add(TowerBase.Chime)};
+        Check(m.pack.Preview(m.pack.Add(RuneBase.Chain).id,team[2].id).Confirm(),"chain");
+        var points=new[]{new Point(450,473),new Point(976,510),new Point(560,245),new Point(710,584),new Point(356,469)};
+        g=MineDefense.Book(Builder.Oren,m,new Survey(Contract.Rescue,3,Risk.Reach|Risk.Fury),save);
+        for(int i=0;i<5;i++) Check(g.Place(team[i],points[i]),"team");
+        for(int wave=1;wave<=10;wave++)
+        {
+            if (wave==9)
+            {
+                int bank=g.XP(t.id);
+                Check(bank>0 && g.Allocate(t,0),"learned");
+                for(int i=0;i<4;i++) Check(g.Recall(team[i].id),"recall");
+                Fight(g);
+                Check(g.Cargo==0 && m.ticket.state==Outcome.Retry && m.xp==350,"late loss");
+                g.Prepare();
+                Check(g.RetrySpent && g.Wave==9 && g.XP(t.id)==bank && g.Chosen(t)==1 &&
+                    g.At(4).HP==g.At(4).MaxHP && g.At(4).WaveDamage==0,"retry restored");
+                for(int i=0;i<4;i++) Check(g.Place(team[i],points[i]),"recover");
+                Check(g.SavePlan(),"save retry");
+                g=MineDefense.Resume(Builder.Oren,m,save);
+                Check(g.RetrySpent && g.Count==5 && g.Chosen(t)==1 && g.XP(t.id)==bank,"retry saved");
+            }
+            Fight(g);
+            Check(g.Cargo>0 && r.IsValid() && m.Scrap==(wave==10 ? 6 : 0),"T3 victory wave "+wave);
+            g.Prepare();
+        }
+        Check(g.Finished && g.RetrySpent && m.highestTier==3 && m.xp==445 && m.clears==1 &&
+            m.pack.towers.Count==6 && m.pack.towers[5].Rarity==Quality.Rare && m.pack.towers[5].itemLevel==11,
+            "top tier result");
+        g.Start();
+        g.Tick();
+        Check(m.ticket.state==Outcome.Victory && MineDefense.Resume(Builder.Oren,m,save)==null &&
+            m.Scrap==6 && m.pack.towers.Count==6 && m.xp==445 && m.Refusal(offer)==null,"exactly once");
+        Console.WriteLine("Tier 3 late recovery, interruptions, exhaustion, stale checkpoints and payouts passed");
     }
 
     public static void Run()
@@ -74,6 +163,7 @@ static class CheckSurveys
                 Check(route.Prize==tier+1+route.Bonus && route.Experience==tier*25+10*route.Bonus,"price");
             }
         }
+        CheckRecovery();
         Console.WriteLine("24 site and risk combinations, prices, rejected orders and recovery passed");
     }
 }

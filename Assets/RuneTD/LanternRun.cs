@@ -167,6 +167,12 @@ namespace RuneTD
                     {
                         foreach (var who in Guild.Order)
                             if (loaded.For(who)!=null) loaded.For(who).highestTier=0;
+                        loaded.version=9;
+                    }
+                    if (loaded.version==9)
+                    {
+                        foreach (var who in Guild.Order)
+                            if (loaded.For(who)!=null) loaded.For(who).ticket=new Ticket();
                         loaded.version=Roster.Version;
                     }
                     if (!loaded.IsValid()) continue;
@@ -302,6 +308,7 @@ namespace RuneTD
 
         void Next()
         {
+            if (run.Paid && !saved && !SaveSurvey()) return;
             if (run.Paid && run.Closed) OpenSurveys();
             else if (run.Finished) Show(run.Drill ? Page.Builders : PendingStory(run.Mastery,Page.Builders));
             else { run.Prepare(); ResetField(); }
@@ -348,7 +355,7 @@ namespace RuneTD
             {
                 if (placing != null) placing = null;
                 else if (packOpen) packOpen = false;
-                else if (run.Phase == Phase.Report) Show(Page.Builders);
+                else if (run.Phase == Phase.Report) LeaveField();
                 else paused = !paused;
             }
             ResetFocus();

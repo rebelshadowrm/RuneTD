@@ -36,6 +36,7 @@ namespace RuneTD
         public string Refusal(Survey route)
         {
             if (!route.Valid || !ExpeditionsUnlocked || !Cleared(route.Site)) return "Complete this contract first.";
+            if (ticket.Active) return "Finish the current expedition first.";
             if (route.Tier>OpenTier) return "Clear the previous tier first.";
             if (Scrap<route.Tier) return "Earn Scrap in Ash Foundry.";
             return null;
@@ -64,16 +65,22 @@ namespace RuneTD
         public static MineDefense Book(Builder who,Mastery m,Survey route,Func<bool> save)
         {
             if (m.Refusal(route)!=null || save==null) return null;
-            var game=new MineDefense(who,m,false,route.Site) { Route=route };
+            var previous=m.ticket;
+            m.ticket=new Ticket {site=route.Site,tier=route.Tier,risks=route.Risks,wave=1,state=Outcome.Ready};
+            var game=new MineDefense(who,m,false,route.Site) { Route=route, ticket=m.ticket, persist=save };
             m.stock[(int)SupplyKind.Scrap]-=route.Tier;
             if (save()) return game;
+            m.ticket=previous;
             m.stock[(int)SupplyKind.Scrap]+=route.Tier;
             return null;
         }
 
         void SettleSurvey()
         {
-            if (Wave!=LastWave) return;
+            if (Mastery.ticket!=ticket) return;
+            bool final=Wave==LastWave;
+            ticket=Mastery.ticket=Snapshot(final ? Wave : Wave+1,final ? Outcome.Victory : Outcome.Ready);
+            if (!final) return;
             Mastery.stock[(int)SupplyKind.Scrap]+=Route.Prize;
             Mastery.xp+=Route.Experience;
             Mastery.highestTier=Math.Max(Mastery.highestTier,Route.Tier);

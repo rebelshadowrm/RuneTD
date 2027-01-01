@@ -30,7 +30,7 @@ namespace RuneTD
     [Serializable]
     public sealed class Roster
     {
-        public const int Version=9;
+        public const int Version=10;
         public int version=Version;
         public Mastery mara=new Mastery(), oren=new Mastery(), warden=new Mastery(),
             fletch=new Mastery(), hag=new Mastery(), cantor=new Mastery();
@@ -58,7 +58,7 @@ namespace RuneTD
                 if (m==null || m.xp<0 || m.xp>int.MaxValue-50 || m.clears<0 || (m.rescued && m.clears==0) ||
                     m.paidThrough<0 || m.paidThrough>=MineDefense.LastWave || m.force<0 || m.insight<0 ||
                     (long)m.force+m.insight+m.Spent>m.Earned || !Grid.Connected(who,m.passives) || !m.ValidContracts() || !m.ValidStock() || !m.ValidQuests(who) || !m.ValidSurveys() ||
-                    m.pack==null || !m.pack.IsValid()) return false;
+                    m.pack==null || !m.pack.IsValid() || m.ticket==null || !m.ticket.Valid(m)) return false;
             }
             return true;
         }
