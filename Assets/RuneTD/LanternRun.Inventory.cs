@@ -18,11 +18,10 @@ namespace RuneTD
         string SocketName(TowerItem t, Socket slot) => run.Pack.Equipped(t.id,slot)?.family.ToString() ?? "Open";
         static string FocusEffect(Weapon w)
         {
-            string basis=w.Bounces>0 ? "Bounce ×3" : w.Splash>0 ? $"Splash {Math.Max(1,w.Hit/2)} in {w.Splash/50f:0.00} m" : "";
-            string extra=w.Chains>0 ? "Chain ×2" : w.Burn>0 ? $"Burn {10f*w.Burn/w.Period:0.#}/s" :
-                w.Bounces>0 && w.Splash>0 ? "Splash" : "";
-            if (basis!="" && extra!="") return basis+" + "+extra;
-            return basis!="" ? basis : extra!="" ? extra : "Single target";
+            if (w.Bounces+w.Chains+w.Burn+w.Splash==0) return "Single target";
+            if (w.Splash>0 && w.Bounces+w.Chains+w.Burn==0) return $"Splash {Math.Max(1,w.Hit/2)} in {w.Splash/50f:0.00} m";
+            return ((w.Bounces>0 ? $"Bounce ×{w.Bounces+1} " : "")+(w.Chains>0 ? $"Chain ×{w.Chains} " : "")+
+                    (w.Splash>0 ? "Splash " : "")+(w.Burn>0 ? $"Burn {10f*w.Burn/w.Period:0.#}/s" : "")).Trim();
         }
 
         static string RuneText(RuneItem r)
@@ -90,8 +89,9 @@ namespace RuneTD
                 }
                 else
                 {
-                    Button(R(1295,370,142,46),"Move",edit ? ()=>Aim(t) : null,false,18);
-                    Button(R(1439,370,144,46),"Recall",edit ? Recall : null,false,18);
+                    Button(R(1295,370,86,46),"Move",edit ? ()=>Aim(t) : null,false,18);
+                    Button(R(1383,370,100,46),TreeLabel(t),edit ? ()=>OpenTree(t) : null,run.Unspent(t)>0,17);
+                    Button(R(1485,370,98,46),"Recall",edit ? Recall : null,false,18);
                 }
             }
             Flourish(1440,434,274);
@@ -178,8 +178,9 @@ namespace RuneTD
                 Text(R(38,547,375,36),comparison,17,Gold,false,-1);
                 bool active=Slot(candidate)>0;
                 bool full=!active && run.Count>=5;
-                Button(R(34,598,384,65),!edit ? "Locked during combat" : full ? "Recall a tower first" :
-                    active ? "Reposition" : "Place "+candidate.family,edit && !full ? ()=>Aim(candidate) : null,true);
+                Button(R(275,598,143,65),TreeLabel(candidate),edit ? ()=>OpenTree(candidate) : null,false,19);
+                Button(R(34,598,238,65),!edit ? "Locked" : full ? "Recall a tower first" :
+                    active ? "Reposition" : "Place "+candidate.family,edit && !full ? ()=>Aim(candidate) : null,true,19);
             }
             else
             {
@@ -203,10 +204,7 @@ namespace RuneTD
             if (target!=null)
             {
                 bool type=transfer.Rune.Slot==Socket.Type;
-                var after=new Weapon(target,type ? transfer.Rune : run.Pack.Equipped(target.id,Socket.Type),
-                    run.Level(target),builder==Builder.Oren,
-                    (type ? run.Pack.Equipped(target.id,Socket.Augment) : transfer.Rune)?.family==RuneBase.Cadence,run.Mastery,
-                    (type ? run.Pack.Equipped(target.id,Socket.Augment) : transfer.Rune)?.family==RuneBase.Haste);
+                var after=run.Project(target,run.Chosen(target),transfer.Rune);
                 Text(R(460,401,680,39),transfer.Rune.family==RuneBase.Haste ?
                     $"Shot interval   {run.Stats(target).Interval/10f:0.0} s   →   {after.Interval/10f:0.0} s" :
                     !type && builder==Builder.Hag ? "Hag echoes and stagger payments tick twice as fast." :

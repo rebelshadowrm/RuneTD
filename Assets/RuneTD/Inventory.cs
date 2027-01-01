@@ -14,6 +14,8 @@ namespace RuneTD
         public string id;
         public TowerBase family;
         public int itemLevel;
+        public TowerTree tree;
+        public Tags Tags => TowerTree.Family(family);
     }
 
     [Serializable]
@@ -36,6 +38,7 @@ namespace RuneTD
             if (itemLevel < 1 || !Enum.IsDefined(typeof(TowerBase), family))
                 throw new ArgumentException("Invalid tower drop");
             var item = new TowerItem { id = Guid.NewGuid().ToString("N"), family = family, itemLevel = itemLevel };
+            item.tree=TowerTree.Generate(item);
             towers.Add(item);
             return item;
         }
@@ -96,7 +99,8 @@ namespace RuneTD
             var sockets = new HashSet<(string, Socket)>();
             foreach (var t in towers)
                 if (t == null || !Guid.TryParseExact(t.id, "N", out _) || !ids.Add(t.id) ||
-                    t.itemLevel < 1 || !Enum.IsDefined(typeof(TowerBase), t.family)) return false;
+                    t.itemLevel < 1 || !Enum.IsDefined(typeof(TowerBase), t.family) ||
+                    t.tree==null || !t.tree.Valid(t.Tags)) return false;
             foreach (var rune in runes)
             {
                 if (rune == null || !Guid.TryParseExact(rune.id, "N", out _) || !ids.Add(rune.id) ||
