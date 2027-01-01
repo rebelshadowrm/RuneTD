@@ -31,6 +31,7 @@ namespace RuneTD
 
         void Awake()
         {
+            RuneRule.Install(JsonUtility.FromJson<RuneCatalog>(Resources.Load<TextAsset>("Runes").text));
             Application.targetFrameRate = 60;
             tavern = Resources.Load<Texture2D>("Tavern");
             sheet = Resources.Load<Texture2D>("Lookouts");
@@ -173,8 +174,10 @@ namespace RuneTD
                     {
                         foreach (var who in Guild.Order)
                             if (loaded.For(who)!=null) loaded.For(who).ticket=new Ticket();
-                        loaded.version=Roster.Version;
+                        loaded.version=10;
                     }
+                    // Shock has a new persistent item ID. Older players must leave this save alone.
+                    if (loaded.version==10) loaded.version=Roster.Version;
                     if (!loaded.IsValid()) continue;
                     recoveredBackup = !migrate && path != source;
                     return loaded;

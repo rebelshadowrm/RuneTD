@@ -19,24 +19,16 @@ namespace RuneTD
         string SocketName(TowerItem t, Socket slot) => run.Pack.Equipped(t.id,slot)?.family.ToString() ?? "Open";
         static string FocusEffect(Weapon w)
         {
+            if (w.Rule!=null && w.Effect==w.Rule.Support) return w.Rule.Describe(TowerBase.Chime);
+            if (w.Effect==Operation.Expose) return $"Shock +{w.Rule.Amount}%   ·   {w.Rule.Duration/10f:0.#} s";
+            if (w.Effect==Operation.Burn) return $"Ignite {w.TickDamage(w.Hit)} × {w.BurnCount}   ·   spreads";
             if (w.Bounces+w.Chains+w.Burn+w.Splash==0) return "Single target";
             if (w.Splash>0 && w.Bounces+w.Chains+w.Burn==0) return $"Splash {Math.Max(1,w.Hit/2)} in {w.Splash/50f:0.00} m";
             return ((w.Bounces>0 ? $"Bounce ×{w.Bounces+1} " : "")+(w.Chains>0 ? $"Chain ×{w.Chains} " : "")+
                     (w.Splash>0 ? "Splash " : "")+(w.Burn>0 ? $"Burn {10f*w.Burn/w.Period:0.#}/s" : "")).Trim();
         }
 
-        static string RuneText(RuneItem r)
-        {
-            switch (r.family)
-            {
-                case RuneBase.Ignite: return "Burn for 2 each second over 3 seconds.";
-                case RuneBase.Chain: return "Each primary hit arcs up to twice.";
-                case RuneBase.Payload: return "Double hit damage. Shots take 50% longer.";
-                case RuneBase.Haste: return "Reduce time between shots by about 20%.";
-                case RuneBase.Cadence: return "Double the rate of periodic ticks.";
-                default: return "Add 2.30 m splash at half hit damage.";
-            }
-        }
+        string RuneText(RuneItem r) => r.Rule.Describe((pinned ?? run.Pack.FindTower(r.towerId))?.family ?? TowerBase.Arrow);
 
         static string ShotLine(Weapon w) => $"{w.Hit} hit    ·    {w.Interval/10f:0.0} s    ·    {w.Radius/50f:0.00} m";
 
@@ -64,7 +56,7 @@ namespace RuneTD
                 Text(R(1300,177,280,30),liveStats ? $"{d.Surface}   ·   Lv {level}   ·   {run.ProgressXP(t)}/{MineDefense.Cost(level)} XP" :
                     $"{t.Rarity}   ·   Item level {t.itemLevel}",18,Ice,false,-1);
                 Text(R(1300,211,280,29),ShotLine(w),19,Cream,false,-1,true);
-                Text(R(1300,243,280,28),d.Tank ? "Threat pulse   ·   4.4 m" : d.Support ? "Heal + ward   ·   4.8 m" : FocusEffect(w),18,Gold,false,-1);
+                Text(R(1300,243,280,28),liveStats && w.Rule!=null ? FocusEffect(w) : d.Tank ? "Threat pulse   ·   4.4 m" : d.Support ? "Heal + ward   ·   4.8 m" : FocusEffect(w),liveStats && d.Support ? 15 : 18,Gold,false,-1);
                 if (liveStats)
                 {
                     Text(R(1300,274,280,29),$"{d.HP}/{d.MaxHP} HP   +{d.Ward} ward   ·   {run.Pressure(d)} threat",17,d.HP==0 ? Red : Mint,false,-1);
@@ -288,11 +280,13 @@ namespace RuneTD
                 var after=run.Project(target,run.Chosen(target),transfer.Rune);
                 Text(R(460,401,680,39),transfer.Rune.Slot==Socket.Modification ?
                     ShotLine(run.Stats(target))+"    →    "+ShotLine(after) :
-                    transfer.Rune.family==RuneBase.Haste ?
+                    transfer.Rune.Rule.Attack==Operation.FasterShots ?
                     $"Shot interval   {run.Stats(target).Interval/10f:0.0} s   →   {after.Interval/10f:0.0} s" :
                     !type && builder==Builder.Hag ? "Hag echoes and stagger payments tick twice as fast." :
-                    !type && after.Burn==0 ? "Inactive until this tower gains a periodic effect." :
-                    FocusEffect(run.Stats(target))+"   →   "+FocusEffect(after),19,Gold);
+                    !type && after.Burn==0 && after.Effect!=Operation.Burn && after.Effect!=Operation.FlameAura ? "Inactive until this tower gains a periodic effect." :
+                    type ? (target.family==TowerBase.Chime ? "Chime    ·    " : target.family==TowerBase.Vanguard ? "Guard hit    ·    " : "")+
+                        FocusEffect(after)+"    /    "+ShotLine(after) :
+                    $"Tick rate   {10f/run.Stats(target).Period:0.##}×   →   {10f/after.Period:0.##}×",17,Gold);
             }
             Text(R(460,450,680,54),transfer.Displaced!=null ? $"{transfer.Displaced.family} will return to inventory."
                 : run.Drill ? "Practice gear stays here." : "This change stays with your gear between runs.",21,Muted);

@@ -6,25 +6,37 @@ namespace RuneTD
     public readonly struct Weapon
     {
         public readonly int Hit, Interval, Radius, Splash, Burn, Bounces, Chains, Period, Fourth;
+        public readonly Operation Effect;
+        public readonly RuneRule Rule;
+        public readonly string RuneId;
+        public int ArcRadius => Effect==Operation.Arc ? Rule.Radius : 180;
+        public int BurnPeriod => (Effect==Operation.Burn ? Rule.Period : 10)*Period;
+        public int BurnCount => (Effect==Operation.Burn ? Rule.Duration : 30)*10/BurnPeriod;
+        public int TickDamage(int hit) => Burn+(Effect==Operation.Burn ? Math.Max(1,hit*Rule.Amount/100) : 0);
         static int Sum(Stat stat,TowerItem item,RuneItem type,RuneItem aug,RuneItem mod) =>
             item.Bonus(stat)+(type?.Bonus(stat) ?? 0)+(aug?.Bonus(stat) ?? 0)+(mod?.Bonus(stat) ?? 0);
 
-        public Weapon(TowerItem item, RuneItem type, int level, bool survey, bool cadence=false, Mastery skills=null, bool haste=false, int talents=0, RuneItem aug=null, RuneItem mod=null,int rangeAdjustment=0)
+        public Weapon(TowerItem item, RuneItem type, int level, bool survey, Mastery skills=null, int talents=0, RuneItem aug=null, RuneItem mod=null,int rangeAdjustment=0,int tempo=0)
         {
+            Rule=type?.Rule;
+            RuneId=type?.id;
+            Effect=Rule?.On(item.family) ?? Operation.None;
+            bool cadence=aug?.Rule.On(item.family)==Operation.IntervalRate;
             bool cannon = item.family == TowerBase.Cannon;
             Hit = (cannon ? 7 : 4) + level - 1;
             Interval = cannon ? 16 : 8;
             if (item.frame==FrameKind.Longbow) { Hit+=4; Interval=13; }
             if (item.frame==FrameKind.Repeater) { Hit--; Interval=5; }
             Radius = (cannon ? 162 : 175) + (survey ? 25 : 0);
-            Splash = (cannon ? 101 : 0) + (type?.family == RuneBase.Fireburst ? 115 : 0);
+            Splash = (cannon ? 101 : 0) + (Effect==Operation.Splash ? Rule.Radius : 0);
             if (item.family==TowerBase.Vanguard) { Hit=level; Radius=150+(survey ? 25 : 0); Interval=14; }
             if (item.family==TowerBase.Chime) { Hit=level; Radius=160+(survey ? 25 : 0); Interval=15; }
             Bounces=item.family==TowerBase.Bounce ? 2 : 0;
-            Chains=type?.family==RuneBase.Chain ? 2 : 0;
-            Period=cadence ? 5 : 10;
+            Chains=Effect==Operation.Arc ? Rule.Amount : 0;
+            Period=10;
             if (Bounces>0) { Hit=level+2; Interval=12; }
-            Burn = type?.family == RuneBase.Ignite ? 2 : 0;
+            if (Effect==Operation.Arc) { Radius+=Rule.Reach; Interval-=Rule.Faster; }
+            Burn=0;
             Hit+=Sum(Stat.Impact,item,type,aug,mod);
             Radius+=Sum(Stat.Reach,item,type,aug,mod)+(item.frame==FrameKind.Longbow ? 45 : item.frame==FrameKind.Repeater ? -15 : 0);
             Radius+=rangeAdjustment;
@@ -33,18 +45,18 @@ namespace RuneTD
             Splash+=Sum(Stat.Blast,item,type,aug,mod);
             Burn+=Sum(Stat.Cinders,item,type,aug,mod);
             Chains+=Sum(Stat.Arc,item,type,aug,mod);
-            if (haste) Interval=Math.Max(1,Interval*4/5);
+            if (aug?.Rule.Attack==Operation.FasterShots) Interval=Math.Max(1,Interval*(100-aug.Rule.Amount)/100);
             if (skills!=null)
             {
                 Hit+=skills.Bonus(Gift.Powder)+skills.Bonus(Gift.Bastion)+(type!=null ? skills.Bonus(Gift.Inscription,2) : 0);
                 Radius+=skills.Bonus(Gift.Reach,12);
                 Interval-=skills.Bonus(Gift.Draw);
-                if (Burn>0) Burn+=skills.Bonus(Gift.Kindle);
+                if (Burn>0 || Effect==Operation.Burn) Burn+=skills.Bonus(Gift.Kindle);
                 if (skills.Has(Discipline.Shatter) && cannon) Splash+=60;
                 if (skills.Has(Discipline.Watch)) Radius+=30;
                 if (skills.Has(Discipline.Crossfire)) Fourth+=8;
                 if (skills.Has(Discipline.Fork) && item.family==TowerBase.Arrow) Bounces++;
-                if (skills.Has(Gift.Rhythm)) Period=cadence ? 3 : 6;
+                if (skills.Has(Gift.Rhythm)) Period=6;
             }
             if (talents!=0)
             {
@@ -58,11 +70,13 @@ namespace RuneTD
                 Chains+=tree.Value(talents,Knack.Spark);
             }
             Interval=Math.Max(2,Interval);
-            if (mod?.family==RuneBase.Payload)
+            if (cadence) Period=Math.Max(1,Period/aug.Rule.Amount);
+            if (mod?.Rule.Attack==Operation.HeavyHit)
             {
-                Hit*=2;
-                Interval+= (Interval+1)/2;
+                Hit+=Hit*mod.Rule.Amount/100;
+                Interval+=(Interval*mod.Rule.Slower+99)/100;
             }
+            if (tempo>0) Interval=Math.Max(2,(Interval*100+50)/(100+tempo));
         }
     }
 
@@ -79,13 +93,14 @@ namespace RuneTD
     public sealed partial class Crawler
     {
         public bool Boss, Reverse, Sapper;
-        public int Health, MaxHealth, Age, Period;
+        public int Health, MaxHealth, Age;
         public float Progress;
         public Battlefield Map=MineMap.Layout;
         public int BoostTicks;
         public Point Position => Map.Trail(Reverse ? Math.Max(0,12-Progress) : Progress);
-        public Defender IgnitedBy;
-        public int Ticks, Burn, NextTick;
+        public Ember Fire;
+        public Defender ShockSource;
+        public int Shock, ShockUntil;
     }
 
     public sealed partial class MineDefense
@@ -161,13 +176,13 @@ namespace RuneTD
             ? new Weapon(item,null,1,false)
             : Project(item,Chosen(item));
 
-        public Weapon Project(TowerItem item,int mask,RuneItem incoming=null)
+        public Weapon Project(TowerItem item,int mask,RuneItem incoming=null,bool withAura=true)
         {
             var type=incoming?.Slot==Socket.Type ? incoming : Pack.Equipped(item.id,Socket.Type);
             var aug=incoming?.Slot==Socket.Augment ? incoming : Pack.Equipped(item.id,Socket.Augment);
             var mod=incoming?.Slot==Socket.Modification ? incoming : Pack.Equipped(item.id,Socket.Modification);
-            return new Weapon(item,type,Level(item),Builder==Builder.Oren,aug?.family==RuneBase.Cadence,
-                Mastery,aug?.family==RuneBase.Haste,mask,aug,mod,RangeAdjustment(item));
+            return new Weapon(item,type,Level(item),Builder==Builder.Oren,
+                Mastery,mask,aug,mod,RangeAdjustment(item),withAura ? Tempo(item) : 0);
         }
 
         public string CheckPlacement(TowerItem item, Point p, out Surface surface)
@@ -248,13 +263,14 @@ namespace RuneTD
             echoes.Clear();
             Drops.Reset();
             Contacts.Clear();
+            RuneEvents.Clear();
             foreach (var d in Records) d.Restore();
         }
 
         void Damage(Defender d, Crawler e, int amount, bool beam, bool periodic=false)
         {
             if (e.Health<=0) return;
-            amount=Math.Min(e.Health,amount);
+            amount=Amplify(d,e,amount);
             e.Health-=amount;
             d.WaveDamage+=amount;
             e.AddThreat(d,amount);
@@ -285,6 +301,7 @@ namespace RuneTD
                 if (e.Health>0 && d.Covers(e.Position,weapon) && (leader==null || e.Progress>leader.Progress))
                     leader=e;
             if (leader==null) return;
+            RecordTempo(d,leader,weapon);
             d.Cooldown=weapon.Interval;
             Resolve(d,leader,weapon);
         }
@@ -313,14 +330,7 @@ namespace RuneTD
                 Spawned++;
             }
             PulseEffects();
-            foreach (var e in Enemies)
-            {
-                if (e.Ticks<=0) continue;
-                e.Ticks--;
-                if (--e.NextTick>0) continue;
-                Damage(e.IgnitedBy,e,e.Burn,false,true);
-                e.NextTick=e.Period;
-            }
+            PulseRunes();
             for (int i=0;i<Expedition.Capacity;i++)
                 if (At(i)!=null) Fire(At(i));
             foreach (var e in Enemies)

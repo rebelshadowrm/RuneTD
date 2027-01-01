@@ -169,7 +169,7 @@ namespace RuneTD
                     case 2: hint="Select your Arrow and open Tree to spend a point. Tower talents reset on the next map."; break;
                     case 3: hint="Try Fireburst   •   Select a tower, press I, then select the Type rune to preview splash damage."; break;
                     case 4: hint="Cannon has built-in splash. Place it from Inventory to catch beetles past your Arrow."; break;
-                    case 5: hint="Ignite burns for 3 seconds. Try it on either base or keep your current setup."; break;
+                    case 5: hint="Ignite spreads its remaining ticks to nearby enemies. Try it on either base or keep your current setup."; break;
                     case 7: hint="Bounce can strike three different targets. Look for a bend where enemies travel close together."; break;
                     case 8: hint="Chain forks from every bounce. Each fork can return to targets already hit by the main attack."; break;
                     case 10: hint="The Quarry King follows the pack. If he reaches the cart, the rescue fails."; break;
@@ -241,7 +241,7 @@ namespace RuneTD
                 GUI.color=Color.white;
                 if (e.Attack!=Attack.None) Text(R(pos.x-69,pos.y-84,138,30),
                     e.Boss ? run.BossName : e.Sapper ? $"#{e.Number} Sapper" : $"#{e.Number}  {e.Attack}",16,e.Attack==Attack.Spit ? Ice : Cream,false,0,true);
-                Bar(R(pos.x-31,pos.y-54,62,10),(float)e.Health/e.MaxHealth,e.Ticks>0 ? Gold : Red);
+                Bar(R(pos.x-31,pos.y-54,62,10),(float)e.Health/e.MaxHealth,e.Fire!=null ? Gold : e.ShockUntil>run.Clock ? Ice : Red);
             }
             for (int i=0;i<5;i++)
             {
@@ -366,25 +366,27 @@ namespace RuneTD
                  e.ForceTime>0 && e.Forced==target ? "1   Taunt" : "1   Threat",18,color,false,0,true);
         }
 
+        bool reviewRunes;
         void ReviewFight()
         {
             Frame(R(301,92,998,716),Copper,Ink);
-            Text(R(339,115,914,62),"Attack record",33,Cream,true);
-            Text(R(339,177,914,40),"Enemy number    •    target slot and threat at commitment    •    actual damage",19,Muted);
+            Text(R(339,115,914,62),reviewRunes ? "Rune record" : "Attack record",33,Cream,true);
+            Text(R(339,177,914,40),reviewRunes ? "This wave    ·    Bonus damage is already included in the attacker’s total." : "Enemy number    •    target slot and threat at commitment    •    actual damage",19,Muted);
             Flourish(800,238,876);
             const int rows=11;
+            int count=reviewRunes ? run.RuneEvents.Count : run.Trace.Count;
             for (int i=0;i<rows;i++)
             {
-                int index=run.Trace.Count-1-tracePage*rows-i;
+                int index=count-1-tracePage*rows-i;
                 if (index<0) break;
-                string entry=run.Trace[index];
+                string entry=reviewRunes ? run.RuneEvents[index].Line : run.Trace[index];
                 if (i%2==0) Fill(R(354,258+i*37,892,36),Panel);
                 Text(R(370,258+i*37,860,36),entry,19,entry.Contains("destroyed") ? Red :
                     entry.Contains("Hateful") ? RGB(0xe7a0ff) : Cream,false,-1);
             }
             Button(R(372,700,254,63),"Newer",tracePage>0 ? ()=>tracePage-- : null);
             Button(R(672,700,254,63),"Back",Back,true);
-            Button(R(972,700,254,63),"Older",(tracePage+1)*rows<run.Trace.Count ? ()=>tracePage++ : null);
+            Button(R(972,700,254,63),"Older",(tracePage+1)*rows<count ? ()=>tracePage++ : null);
         }
 
         void Report()
@@ -394,12 +396,16 @@ namespace RuneTD
             Text(R(370,199,860,70),!won ? "Cart overrun" : run.Drill ? "Line held" : run.Finished ? (run.Returning ? run.Location+" secured" : "Glowstone recovered") : $"Wave {run.Wave} cleared",42,won ? Cream : Red,true);
             Text(R(386,276,828,45),$"{run.Kills} beetles slain    ·    {run.Cargo} crystals safe    ·    {run.Clock*.1f:0.0} seconds",22,Muted);
             Flourish(800,341,735);
-            if (run.Trace.Count==0) Cell(won ? gear : sheet,3,R(732,365,136,136));
+            if (run.Trace.Count==0 && run.RuneEvents.Count==0) Cell(won ? gear : sheet,3,R(732,365,136,136));
             else
             {
                 var down=run.Records.FirstOrDefault(d=>d.HP==0);
                 Text(R(391,358,818,53),down!=null ? $"{Label(down.Item)} fell to {down.LastHit}" : "Your towers survived.",22,down!=null ? Red : Mint);
-                Button(R(590,429,420,61),"Review attacks",()=>{reviewing=true; tracePage=0;});
+                bool events=run.RuneEvents.Count>0;
+                if (run.Trace.Count>0) Button(R(events ? 410 : 590,429,events ? 376 : 420,61),"Review attacks",
+                    ()=>{reviewRunes=false; reviewing=true; tracePage=0;});
+                if (events) Button(R(run.Trace.Count>0 ? 804 : 612,429,376,61),"Rune record",
+                    ()=>{reviewRunes=true; reviewing=true; tracePage=0;},true);
             }
             if (run.Paid)
             {

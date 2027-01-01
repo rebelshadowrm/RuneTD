@@ -81,12 +81,12 @@ static class CheckLoot
         var fire=Group(TowerBase.Arrow,RuneBase.Fireburst);
         Check(plain.At(0).WaveDamage==4 && fire.At(0).WaveDamage==8,"Splash only when socketed");
         var bounce=Group(TowerBase.Bounce,RuneBase.Chain);
-        Check(bounce.Contacts.Count==9 && bounce.Contacts.Count(c=>c.Chain)==6,"Finite contact count");
+        Check(bounce.Contacts.Count==6 && bounce.Contacts.Count(c=>c.Chain)==3,"Finite contact count");
         foreach(var branch in bounce.Contacts.GroupBy(c=>c.Root))
-            Check(branch.Count()==3 && branch.Select(c=>c.Target).Distinct().Count()==3,"Independent chains");
-        Check(bounce.Contacts.Count(c=>c.Target==1)==3,"Chain can revisit a primary");
+            Check(branch.Count()==2 && branch.Select(c=>c.Target).Distinct().Count()==2,"Independent chains");
+        Check(bounce.Contacts.Count(c=>c.Target==1)>=2,"Chain can revisit a primary");
         var ignite=Group(TowerBase.Cannon,RuneBase.Ignite);
-        Check(ignite.Enemies[0].Ticks==30 && ignite.Enemies[1].Ticks==0,"Splash never re-triggers");
-        Console.WriteLine("Conditional loot, escaped spawn, retry seed and nine-contact chain passed");
+        Check(ignite.Enemies[0].Fire.Remaining==4 && ignite.Enemies[1].Fire==null,"Splash never re-triggers");
+        Console.WriteLine("Conditional loot, escaped spawn, retry seed and six-contact chain passed");
     }
 }

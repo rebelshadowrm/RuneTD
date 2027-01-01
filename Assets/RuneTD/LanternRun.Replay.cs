@@ -342,7 +342,7 @@ namespace RuneTD
                     Tap(220,632); yield return null;
                     Capture("chain");
                     Tap(951,563); yield return null;
-                    Check(run.Stats(pinned).Chains==2 && run.Stats(pinned).Bounces==2,"Combined");
+                    Check(run.Stats(pinned).Chains==1 && run.Stats(pinned).Bounces==2,"Combined");
                 }
                 Tap(1410,801); yield return null;
                 Until(71); yield return null;
@@ -437,6 +437,18 @@ namespace RuneTD
                         Check(run.Count==i+1,"Hoist placement "+i);
                     }
                 }
+                if (wave==3)
+                {
+                    Tap(364,807); yield return null;
+                    Tap(1400,740); yield return null;
+                    int index=run.Pack.towers.Count+run.Pack.runes.FindIndex(r=>r.family==RuneBase.Shock);
+                    ScrollPack(index/PageSize-packPage); yield return null;
+                    Tap(150,209+47*(index%PageSize)); yield return null;
+                    Tap(220,632); yield return null;
+                    Capture("shock");
+                    Tap(951,563); yield return null;
+                    Check(LoadRoster().oren.pack.Equipped(pinned.id,Socket.Type)?.family==RuneBase.Shock,"Shock saved");
+                }
                 if (wave==4)
                 {
                     Tap(120,807); yield return null;
@@ -458,6 +470,14 @@ namespace RuneTD
                 Until(); yield return null;
                 Check(run.Phase==Phase.Report && run.Cargo>0 && LoadRoster().oren.xp==50+wave*5+wave/5*5,
                     "Hoist clear "+wave);
+                if (wave==3)
+                {
+                    Check(run.RuneEvents.Any(ev=>ev.Kind=="Shock" && ev.TowerId==pinned.id),"Shock event");
+                    Tap(930,455); yield return null;
+                    Check(reviewing && reviewRunes,"Rune history");
+                    Capture("runeHistory");
+                    Tap(800,730); yield return null;
+                }
                 Tap(1000,666); yield return null;
             }
             roster=LoadRoster();
@@ -483,6 +503,20 @@ namespace RuneTD
                         Check(run.Count==i+1,"Sluice placement "+i);
                     }
                     if (wave==2) Capture("five");
+                }
+                if (wave==3)
+                {
+                    Tap(1128,807); yield return null;
+                    Tap(1400,740); yield return null;
+                    int index=run.Pack.towers.Count+run.Pack.runes.FindIndex(r=>r.family==RuneBase.Chain);
+                    ScrollPack(index/PageSize-packPage); yield return null;
+                    Tap(150,209+47*(index%PageSize)); yield return null;
+                    Tap(220,632); yield return null;
+                    Check(transfer!=null && run.Project(pinned,0,transfer.Rune).Effect==Operation.TempoAura,"Support preview");
+                    Capture("tempo");
+                    Tap(620,563); yield return null;
+                    Tap(1400,740); yield return null;
+                    Check(run.At(2).Item.family==TowerBase.Bounce && run.Stats(run.At(2).Item).Chains>0,"Cancel kept Chain");
                 }
                 if (wave==4)
                 {
@@ -828,7 +862,7 @@ namespace RuneTD
             roster=LoadRoster();
             Check(!v5.Contains("\"stock\":") && roster.IsValid() && roster.oren.stock.All(n=>n==0) &&
                 roster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,"Upgrade v5 workshop");
-            foreach (int previous in new[]{6,7,8,9})
+            foreach (int previous in new[]{6,7,8,9,10})
             {
                 string prior=JsonUtility.ToJson(roster).Replace("\"version\":"+Roster.Version,"\"version\":"+previous)
                     .Replace(",\"discipline\":0","").Replace(",\"returnedCargo\":false","");
