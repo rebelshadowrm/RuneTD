@@ -90,6 +90,12 @@ namespace RuneTD
             }
             Flourish(1440,434,274);
             Text(R(1300,445,277,41),"Combat log",23,Cream,true,-1);
+            if (clearedWave>0 && (lastAttacks.Count>0 || lastRunes.Count>0))
+                Button(R(1447,447,136,37),$"Wave {clearedWave} log",()=>{
+                    reviewing=true;
+                    reviewRunes=lastAttacks.Count==0;
+                    tracePage=0;
+                },false,16);
             Button(R(1294,489,78,40),"Dmg",()=>metric=0,metric==0,14);
             Button(R(1373,489,80,40),"Taken",()=>metric=1,metric==1,14);
             Button(R(1454,489,64,40),"Aid",()=>metric=3,metric==3,14);

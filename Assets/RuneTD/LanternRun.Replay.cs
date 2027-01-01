@@ -73,6 +73,9 @@ namespace RuneTD
             Check(ClickAt(new Vector2(x,y)), $"Missed {page} control at {x},{y}");
         }
 
+        bool Cleared(int wave) => wave==MineDefense.LastWave ? run.Finished :
+            run.Phase==Phase.Plan && run.Wave==wave+1 && clearedWave==wave && clearTicks>0 && bannerTime>0;
+
         void Until(int tick=500)
         {
             for (int i=0; i<500 && run.Phase==Phase.Fight && run.Clock<tick; i++) Step(.1f);
@@ -152,11 +155,10 @@ namespace RuneTD
                             "Interrupted wave counts once");
                     }
                     Until(); yield return null;
-                    Check(run.Phase==Phase.Report && saved,"Expedition settled");
+                    Check((wave<last ? Cleared(wave) : run.Phase==Phase.Report) && saved,"Expedition settled");
                     if (wave<last)
                     {
                         Check(run.Cargo>0 && roster.oren.xp==xp && roster.oren.Scrap==stock,"Hold trip "+trip+" wave "+wave);
-                        Tap(1000,666); yield return null;
                         continue;
                     }
                     if (trip==0)
@@ -257,13 +259,12 @@ namespace RuneTD
             Until(55); yield return null;
             Capture("battle1");
             Until(); yield return null;
-            Check(run.Cargo>0 && run.Phase==Phase.Report,"First rescue");
+            Check(Cleared(1) && !reviewing && !paused && !packOpen,"Nonblocking wave clear");
             Capture("rescue");
-            Tap(1000,666); yield return null;
             var arrow=pinned;
             int xp=run.XP(arrow.id);
             Tap(1430,390); yield return null;
-            Check(treeItem==arrow && run.Unspent(arrow)==1,"First tower point");
+            Check(treeItem==arrow && bannerTime>0 && run.Unspent(arrow)==1,"Open first tower point during banner");
             Capture("tree");
             Tap(390,320); yield return null;
             Tap(1210,645); yield return null;
@@ -281,7 +282,10 @@ namespace RuneTD
             Tap(1410,801); yield return null;
             Until(); yield return null;
             Check(run.Cargo>0 && run.Pack.runes.Exists(r=>r.family==RuneBase.Fireburst),"Fireburst");
-            Tap(1000,666); yield return null;
+            Check(Cleared(2) && LoadRoster().oren.pack.runes.Exists(r=>r.family==RuneBase.Fireburst),"Ready after Fireburst");
+            Step(3.1f);
+            Check(bannerTime==0 && run.Wave==3 && run.Clock==0,"Banner fades without launching");
+            yield return null;
             Tap(1400,740); yield return null;
             int fireIndex=run.Pack.towers.Count;
             while (packPage<fireIndex/PageSize) { Tap(343,118); yield return null; }
@@ -293,7 +297,7 @@ namespace RuneTD
             Tap(1410,801); yield return null;
             Until(); yield return null;
             Check(run.Cargo>0 && run.Pack.towers.Count>=2,"Cannon");
-            Tap(1000,666); yield return null;
+            Check(Cleared(3),"Ready after Cannon");
             Tap(1400,740); yield return null;
             ScrollPack(-packPage); yield return null;
             Tap(150,256); yield return null;
@@ -360,8 +364,7 @@ namespace RuneTD
                     Capture("boss");
                 }
                 Until(); yield return null;
-                Check(run.Cargo>0 && run.Phase==Phase.Report,"Wave "+wave);
-                if(wave<MineDefense.LastWave) { Tap(1000,666); yield return null; }
+                Check(Cleared(wave),"Wave "+wave);
             }
             Check(run.Finished && run.Mastery.xp==0 && LoadRoster().oren.pack.runes.Exists(r=>r.family==RuneBase.Cadence),"Boss reward");
             Check(speaker.mute,"Game audio must remain muted through combat");
@@ -474,17 +477,18 @@ namespace RuneTD
                     Capture("hoist");
                 }
                 Until(); yield return null;
-                Check(run.Phase==Phase.Report && run.Cargo>0 && LoadRoster().oren.xp==50+wave*5+wave/5*5,
+                Check(Cleared(wave) && LoadRoster().oren.xp==50+wave*5+wave/5*5,
                     "Hoist clear "+wave);
                 if (wave==3)
                 {
-                    Check(run.RuneEvents.Any(ev=>ev.Kind=="Shock" && ev.TowerId==pinned.id),"Shock event");
-                    Tap(930,455); yield return null;
-                    Check(reviewing && reviewRunes,"Rune history");
+                    Check(lastRunes.Any(ev=>ev.Kind=="Shock" && ev.TowerId==pinned.id),"Shock event");
+                    Tap(1510,465); yield return null;
+                    Tap(1110,145); yield return null;
+                    Check(reviewing && reviewRunes && run.Clock==0,"Rune history");
                     Capture("runeHistory");
                     Tap(800,730); yield return null;
                 }
-                Tap(1000,666); yield return null;
+                if (wave==MineDefense.LastWave) { Tap(1000,666); yield return null; }
             }
             roster=LoadRoster();
             Check(page==Page.Builders && roster.oren.Progress(Contract.Hoist).runs==1 &&
@@ -567,8 +571,8 @@ namespace RuneTD
                 }
                 Tap(1410,801); yield return null;
                 Until(); yield return null;
-                Check(run.Phase==Phase.Report && run.Cargo>0,"Sluice wave "+wave);
-                Tap(1000,666); yield return null;
+                Check(Cleared(wave),"Sluice wave "+wave);
+                if (wave==MineDefense.LastWave) { Tap(1000,666); yield return null; }
             }
             roster=LoadRoster();
             Check(page==Page.Builders && roster.oren.Progress(Contract.Sluice).runs==1 &&
@@ -659,8 +663,8 @@ namespace RuneTD
                 }
                 Tap(1410,801); yield return null;
                 Until(); yield return null;
-                Check(run.Phase==Phase.Report && run.Cargo>0,"Foundry wave "+wave);
-                Tap(1000,666); yield return null;
+                Check(Cleared(wave),"Foundry wave "+wave);
+                if (wave==MineDefense.LastWave) { Tap(1000,666); yield return null; }
             }
             roster=LoadRoster();
             Check(roster.oren.xp==230 && roster.oren.Progress(Contract.Foundry).runs==1 &&
@@ -711,8 +715,8 @@ namespace RuneTD
                         Capture(flood ? "surge" : "eclipse");
                     }
                     Until(); yield return null;
-                    Check(run.Phase==Phase.Report && run.Cargo>0,destination+" wave "+wave);
-                    Tap(1000,666); yield return null;
+                    Check(Cleared(wave),destination+" wave "+wave);
+                    if (wave==MineDefense.LastWave) { Tap(1000,666); yield return null; }
                 }
                 roster=LoadRoster();
                 Check(roster.oren.Progress(destination).runs==1 && roster.oren.xp==(flood ? 290 : 350),"Zone reload");
@@ -800,9 +804,9 @@ namespace RuneTD
                         Capture("noSockets");
                     }
                     Until(); yield return null;
-                    Check(run.Phase==Phase.Report && run.Cargo>0 && run.Mastery.xp==attempt*50 &&
+                    Check(Cleared(wave) && run.Mastery.xp==attempt*50 &&
                           run.Pack.runes.TrueForAll(r=>string.IsNullOrEmpty(r.towerId)),"Hag wave "+wave);
-                    Tap(1000,666); yield return null;
+                    if (wave==MineDefense.LastWave) { Tap(1000,666); yield return null; }
                 }
                 if (attempt==0)
                 {
