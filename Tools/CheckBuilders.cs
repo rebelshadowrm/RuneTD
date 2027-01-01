@@ -58,8 +58,17 @@ static class CheckBuilders
             int node=Guild.Region(who)*4;
             Expect(m.Points==0 && !m.ClaimRescue() && !m.Learn(who,node),"Locked");
             m.clears=1;
+            Expect(!m.Workshop && !m.ClaimRescue(()=>false) && m.AwaitingPell && m.xp==0 &&
+                m.stock.All(n=>n==0),"Failed rescue write rolls back");
             Expect(m.ClaimRescue() && !m.ClaimRescue() && m.Level==2 && m.Points==1,"One level");
             Expect(!m.Learn(who,node+3) && m.Learn(who,node+1) && !m.Learn(who,node) && roster.IsValid(),"Connected entry");
+            Expect(m.Workshop && m.stock.SequenceEqual(new[]{1,1,0,0,0}),"First crystal");
+            var second=new MineDefense(who,m,false,Contract.Hoist);
+            Gear gear=who==Builder.Hag ? (Gear)m.pack.Add(RuneBase.Fireburst) : m.pack.Add(TowerBase.Arrow);
+            Expect(second.PreviewCraft(gear,SupplyKind.Ink).Confirm(roster.IsValid) &&
+                second.PreviewCraft(gear,SupplyKind.Pin).Confirm(roster.IsValid) &&
+                gear.rolls.Length==2 && gear.Rarity==Quality.Magic && m.stock.All(n=>n==0),
+                "Craft before Foundry");
             m.xp+=50;
             Expect(!m.Learn(who,node+1) && m.Learn(who,node+3) && roster.IsValid(),"Branch");
         }

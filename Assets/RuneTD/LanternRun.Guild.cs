@@ -72,23 +72,54 @@ namespace RuneTD
         void CloseRescue()
         {
             var m=roster.For(builder);
-            if (m.ClaimRescue()) Save();
+            if (!m.ClaimRescue(()=>{ Save(); return saved; })) return;
             Show(Page.Builders);
             OpenTraining();
         }
 
+        Texture2D glowstone;
+        void CrystalReward(int item,float x,string label)
+        {
+            if (!glowstone) glowstone=Resources.Load<Texture2D>("Glowstone");
+            GUI.DrawTextureWithTexCoords(R(x-71,272,142,142),glowstone,R(item/3f,0,1f/3,1));
+            Text(R(x-160,418,320,58),label,28,Cream,true);
+        }
+
         void Homecoming()
         {
-            Frame(R(140,600,1320,260),Copper,Ink);
-            if (line==0) Cell(sheet,2,R(160,647,170,170));
-            else Emblem(builder,R(175,660,142,142));
-            Text(R(351,624,850,47),line==0 ? "Pell, the miner" : Guild.Titles[(int)builder],30,Gold,true,-1);
-            Text(R(352,683,843,90),line==0 ?
+            PrepareCompany();
+            GUI.DrawTexture(Full,mine,ScaleMode.ScaleAndCrop);
+            int volunteer=System.Array.IndexOf(Guild.Order,builder);
+            Actor(6,new Vector2(1086,449),1,151,true);
+            Actor(volunteer,new Vector2(509,449),1,151,false);
+            var who=line==1 ? volunteer : 6;
+            Frame(R(85,555,1430,316),Copper,Ink);
+            Portrait(who,R(107,580,232,232));
+            Text(R(371,583,796,48),line==1 ? Guild.Titles[(int)builder] : "Pell, the miner",30,Gold,true,-1);
+            string words=line==0 ?
                 "This survey stamp was on the King's shell. Fresh cuts, too.\nSomeone laid a trail of glowstone all the way to the hoist." :
-                Guild.Replies[(int)builder],25,Cream,false,-1);
-            Text(R(352,780,830,48),"Rescue reward    •    One builder level and a passive point",20,Ice,false,-1,true);
-            Button(R(1200,658,230,65),line==0 ? "Next" : "Claim reward",Primary,true,21);
-            Button(R(1200,738,230,58),"Skip and claim",CloseRescue,false,18);
+                line==1 ? Guild.Replies[(int)builder] :
+                line==2 ? "Keep this piece. Whole, it drives a tower. Split it along\nthe bright seam and you'll find something a smith would\ntrade a week's wages for. Go on. Give it a tap." :
+                "Ink makes a plain tower or rune magic. The Pin adds a\nsecond affix. A Seal from the Foundry can make it rare.\nBefore the next wave, pick an item and open Forge.";
+            Text(R(371,642,799,111),words,24,Cream,false,-1);
+            Text(R(371,772,811,48),line==3 ? "+1 Ink     +1 Pin     +1 builder level     +1 passive point" :
+                "Rescue reward    /    Glowstone and one builder level",21,Ice,false,-1,true);
+            if (line==2 || line==3)
+            {
+                Frame(R(600,254,400,253),Copper,Ink);
+                if (line==2)
+                {
+                    CrystalReward(0,800,"Raw glowstone");
+                    Hot(R(625,262,350,231),Primary);
+                }
+                else
+                {
+                    CrystalReward(1,706,"Ink");
+                    CrystalReward(2,894,"Pin");
+                }
+            }
+            Button(R(1200,658,260,65),line==2 ? "Crack crystal" : line==3 ? "Claim reward" : "Next",Primary,true,21);
+            Button(R(1200,738,260,58),line==3 ? "Leave for now" : "Skip and claim",line==3 ? (System.Action)Back : CloseRescue,false,18);
         }
     }
 }

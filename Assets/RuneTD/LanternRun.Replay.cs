@@ -409,6 +409,13 @@ namespace RuneTD
             Check(page==Page.Homecoming,"Resume dialogue");
             Tap(1295,694); yield return null;
             Tap(1295,694); yield return null;
+            Check(line==2 && roster.oren.stock.All(n=>n==0),"Unopened crystal");
+            Capture("crystal");
+            Tap(800,360); yield return null;
+            Capture("glowstone");
+            Check(line==3 && LoadRoster().oren.AwaitingPell,"No payment on preview");
+            Tap(1295,694); yield return null;
+            Check(LoadRoster().oren.stock.SequenceEqual(new[]{1,1,0,0,0}),"Crystal supplies once");
             Check(page==Page.Builders && talents && roster.oren.Level==2 && roster.oren.Points==1,"First point");
             Tap(800,295); yield return null;
             Capture("training");
@@ -615,7 +622,7 @@ namespace RuneTD
             Check(chapter==0,"Return to mines");
             Tap(1260,833); yield return null;
             Tap(282,682); yield return null;
-            Check(run.Mission==Contract.Foundry && !run.Mastery.Workshop,"Foundry entry");
+            Check(run.Mission==Contract.Foundry && run.Mastery.Workshop,"Foundry entry");
             var original=run.Pack.FindTower(arrow.id);
             string originalTree=JsonUtility.ToJson(original.tree);
             for(int i=0;i<5;i++)
@@ -642,7 +649,7 @@ namespace RuneTD
                     Check(order!=null && order.Result.rolls.Length==1,"Preview magic");
                     string proposed=JsonUtility.ToJson(order.Result);
                     Tap(1020,764); yield return null;
-                    Check(original.rolls.Length==0 && run.Mastery.stock[0]==1 && order==null,"Canceled craft");
+                    Check(original.rolls.Length==0 && run.Mastery.stock[0]==2 && order==null,"Canceled craft");
                     for(int stage=0;stage<4;stage++)
                     {
                         Tap(241+211*stage,741); yield return null;
@@ -650,7 +657,7 @@ namespace RuneTD
                         if (stage==2) Capture("seal");
                         Tap(1270,751); yield return null;
                         var banked=LoadRoster().oren;
-                        Check(banked.stock[stage]==0 && banked.pack.FindTower(original.id).rolls.Length==stage+1 &&
+                        Check(banked.stock[stage]==(stage<2 ? 1 : 0) && banked.pack.FindTower(original.id).rolls.Length==stage+1 &&
                             banked.pack.Equipped(original.id,Socket.Type).id==burst.id,"Banked craft "+stage);
                     }
                     Tap(1085,741); yield return null;
@@ -865,7 +872,7 @@ namespace RuneTD
                 }
                 var again=LoadRoster();
                 Check(page==Page.Builders && again.hag.clears==attempt+1 && again.hag.xp==50 &&
-                      again.hag.Points==1 && again.oren.Has(Gift.Volley),"One level across repeats");
+                      again.hag.Points==1 && again.hag.stock[0]==1 && again.hag.stock[1]==1 && again.oren.Has(Gift.Volley),"One level across repeats");
             }
             Tap(335,321); yield return null;
             Tap(990,838); yield return null;

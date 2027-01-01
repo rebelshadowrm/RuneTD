@@ -8,7 +8,7 @@ namespace RuneTD
     {
         public int[] stock=new int[5];
         public bool ValidStock() => stock!=null && stock.Length==5 && Array.TrueForAll(stock,n=>n>=0 && n<1000000000);
-        public bool Workshop => Progress(Contract.Foundry)?.paid>0 || Progress(Contract.Foundry)?.runs>0;
+        public bool Workshop => rescued || Progress(Contract.Foundry)?.paid>0 || Progress(Contract.Foundry)?.runs>0;
 
         public string Supply(int wave)
         {
@@ -16,7 +16,7 @@ namespace RuneTD
             {
                 for(int i=0;i<4;i++) stock[i]++;
                 stock[4]+=2;
-                return "Workbench unlocked   ·   1 Ink, Pin, Seal and Crest   ·   2 Scrap";
+                return "Foundry supplies   ·   1 Ink, Pin, Seal and Crest   ·   2 Scrap";
             }
             int index=(wave-2)%5;
             int quantity=index==4 ? 2 : 1;

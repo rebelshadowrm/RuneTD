@@ -134,7 +134,7 @@ static class CheckContracts
         Formation(g);
         Check(g.Place(tank,new Point(710,584)) &&
             g.Place(m.pack.towers.First(t=>t.family==TowerBase.Chime),new Point(356,469)),"Foundry deployment");
-        Check(!m.Workshop && g.PreviewCraft(arrow,SupplyKind.Ink)==null,"Locked workshop");
+        Check(m.Workshop && g.PreviewCraft(arrow,SupplyKind.Ink)!=null,"Pell opened the workshop");
         var tree=arrow.tree;
         var id=arrow.id;
         var fire=m.pack.Equipped(id,Socket.Type);
@@ -142,13 +142,13 @@ static class CheckContracts
         {
             if(wave==2)
             {
-                Check(m.Workshop && m.stock.SequenceEqual(new[]{1,1,1,1,2}),"Unlock supplies");
+                Check(m.Workshop && m.stock.SequenceEqual(new[]{2,2,1,1,2}),"Unlock supplies");
                 Check(g.PreviewCraft(arrow,SupplyKind.Scrap)==null && g.PreviewCraft(arrow,SupplyKind.Seal)==null &&
                     g.PreviewCraft(new Inventory().Add(TowerBase.Arrow),SupplyKind.Ink)==null,"Wrong step or item");
                 var cancel=g.PreviewCraft(arrow,SupplyKind.Ink);
                 cancel.Cancel();
-                Check(!cancel.Confirm(()=>true) && m.stock[0]==1 && arrow.rolls.Length==0,"Cancel");
-                Check(!g.PreviewCraft(arrow,SupplyKind.Ink).Confirm(()=>false) && m.stock[0]==1 &&
+                Check(!cancel.Confirm(()=>true) && m.stock[0]==2 && arrow.rolls.Length==0,"Cancel");
+                Check(!g.PreviewCraft(arrow,SupplyKind.Ink).Confirm(()=>false) && m.stock[0]==2 &&
                     arrow.rolls.Length==0 && arrow.refits==0,"Write failure rollback");
                 var stale=g.PreviewCraft(arrow,SupplyKind.Ink);
                 Check(stale.Result.rolls[0].Description==cancel.Result.rolls[0].Description,"Cannot fish for rerolls");
@@ -157,7 +157,7 @@ static class CheckContracts
                     var order=g.PreviewCraft(arrow,(SupplyKind)k);
                     var after=order.Result;
                     Check(order.Confirm(roster.IsValid) && !order.Confirm(()=>true) && !stale.Confirm(()=>true) &&
-                        arrow.rolls.Length==k+1 && m.stock[k]==0 && arrow.refits==k+1 &&
+                        arrow.rolls.Length==k+1 && m.stock[k]==(k<2 ? 1 : 0) && arrow.refits==k+1 &&
                         arrow.rolls[k].Description==after.rolls[k].Description,"One preview, one charge");
                 }
                 Check(arrow.Rarity==Quality.Rare && g.Stats(arrow).Hit>g.Stats(arrow,true).Hit &&
@@ -172,7 +172,7 @@ static class CheckContracts
                 Formation(visit);
                 visit.Start();
                 for(int i=0;i<500;i++) visit.Tick();
-                Check(visit.Cargo>0 && visit.Phase==Phase.Report && m.stock.All(n=>n==0) && m.xp==175,"No repeat kit");
+                Check(visit.Cargo>0 && visit.Phase==Phase.Report && m.stock.SequenceEqual(new[]{1,1,0,0,0}) && m.xp==175,"No repeat kit");
             }
             if(wave==3)
             {
