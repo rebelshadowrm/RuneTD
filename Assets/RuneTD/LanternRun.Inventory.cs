@@ -1,0 +1,177 @@
+using System;
+using System.Linq;
+using UnityEngine;
+
+namespace RuneTD
+{
+    public sealed partial class LanternRun
+    {
+        const int PageSize=5;
+        string Owner(string id)
+        {
+            var item=run.Pack.FindTower(id);
+            return item==null ? "Inventory" : Label(item);
+        }
+
+        string Label(TowerItem item) => $"{item.family}  #{run.Pack.towers.IndexOf(item)+1}";
+        int Slot(TowerItem t) => run.Line.SlotOf(t.id)+1;
+        string SocketName(TowerItem t, Socket slot) => run.Pack.Equipped(t.id,slot)?.family.ToString() ?? "Open";
+        string FocusEffect(Weapon w) => w.Burn>0 ? $"Burn   {w.Burn} / s for 3 s" :
+            w.Splash>0 ? $"Splash   {w.Hit/2} in {w.Splash/50f:0.00} m" : "Single target";
+        static string ShotLine(Weapon w) => $"{w.Hit} hit    ·    {w.Interval/10f:0.0} s    ·    {w.Radius/50f:0.00} m";
+
+        int Contribution(Defender d) => metric==0 ? d.Damage+d.WaveDamage :
+            metric==1 ? d.Kills+d.WaveKills : run.XP(d.Item.id);
+
+        void Inspector()
+        {
+            Button(R(1294,80,136,44),"Item",()=>liveStats=false,!liveStats,18);
+            Button(R(1433,80,150,44),"In play",()=>liveStats=true,liveStats,18);
+            var t=pinned;
+            if (t==null)
+            {
+                Cell(sheet,0,R(1377,139,126,126));
+                Text(R(1297,267,286,40),"No tower selected",21,Gold,true);
+                Text(R(1298,312,284,91),"Place a tower, then select it\non the field or press 1–5\nto pin its details here.",18,Muted);
+            }
+            else
+            {
+                var w=run.Stats(t,!liveStats);
+                Text(R(1300,134,282,40),Label(t),26,Cream,true,-1);
+                var d=run.Record(t.id);
+                int xp=run.Line.XP(t.id);
+                Text(R(1300,177,280,30),liveStats ? $"{d.Surface}   ·   Lv {1+xp/MineDefense.LevelXP}   ·   {xp%MineDefense.LevelXP}/{MineDefense.LevelXP} XP" :
+                    $"Common   ·   Item level {t.itemLevel}",18,Ice,false,-1);
+                Text(R(1300,211,280,29),ShotLine(w),19,Cream,false,-1,true);
+                Text(R(1300,243,280,28),FocusEffect(w),18,Gold,false,-1);
+                if (liveStats)
+                {
+                    Text(R(1300,274,280,29),$"Level  +{xp/MineDefense.LevelXP} hit   ·   {w.Hit*10f/w.Interval:0.#} hit DPS",17,Muted,false,-1);
+                    Text(R(1300,304,280,27),builder==Builder.Oren ? "Surveyor    +0.5 m" : run.Brace ? "Brace    Ready" : "Brace    Spent",17,Muted,false,-1);
+                    Text(R(1300,333,280,28),$"Type    {SocketName(t,Socket.Type)}" +
+                        (run.Mastery.force>0 ? $"    •    4th +{run.Mastery.force}" : ""),17,Gold,false,-1);
+                }
+                else
+                {
+                    Text(R(1300,274,280,29),$"Type    {SocketName(t,Socket.Type)}",17,Gold,false,-1);
+                    Text(R(1300,304,280,27),$"Aug    {SocketName(t,Socket.Augment)}     Mod    {SocketName(t,Socket.Modification)}",17,Muted,false,-1);
+                    Text(R(1300,333,280,28),"Base values before bonuses",16,Muted,false,-1);
+                }
+                bool edit=run.Phase==Phase.Plan && placing==null;
+                Button(R(1295,370,142,46),"Move",edit ? ()=>Aim(t) : null,false,18);
+                Button(R(1439,370,144,46),"Recall",edit ? Recall : null,false,18);
+            }
+            Flourish(1440,434,274);
+            Text(R(1300,445,277,41),"Combat log",23,Cream,true,-1);
+            Button(R(1294,489,112,40),"Damage",()=>metric=0,metric==0,15);
+            Button(R(1407,489,91,40),"Kills",()=>metric=1,metric==1,15);
+            Button(R(1499,489,84,40),"XP",()=>metric=2,metric==2,15);
+            int y=534;
+            var sorted=run.Records.Where(d=>Slot(d.Item)>0).OrderByDescending(Contribution).ToArray();
+            int total=sorted.Sum(Contribution);
+            foreach (var d in sorted)
+            {
+                var row=R(1298,y,282,26);
+                bool over=Hot(row,()=>Pin(d.Item));
+                int value=Contribution(d);
+                Fill(row,Ink);
+                Fill(R(1298,y,282f*value/Math.Max(1,total),26),RGB(0x28516a));
+                Text(R(1306,y,192,26),$"{Slot(d.Item)}   {Label(d.Item)}",17,d.Item==pinned ? Ice : over ? Gold : Cream,false,-1,true);
+                Text(R(1499,y,75,26),$"{value}",17,Gold,false,1);
+                y+=29;
+            }
+            Text(R(1296,675,288,24),run.Phase==Phase.Fight ? "Live totals • banked on clear" : "Deployed towers this run",15,Muted);
+        }
+
+        void ScrollPack(int direction)
+        {
+            int last=(run.Pack.towers.Count+run.Pack.runes.Count-1)/PageSize;
+            packPage=Mathf.Clamp(packPage+direction,0,last);
+            ResetFocus();
+        }
+
+        void PackPanel()
+        {
+            var pack=run.Pack;
+            int count=pack.towers.Count+pack.runes.Count;
+            int pages=(count+PageSize-1)/PageSize;
+            var panel=R(14,81,425,606);
+            Hot(panel,()=>{});
+            Frame(panel,Copper,Ink);
+            Text(R(34,96,232,47),"Inventory",28,Cream,true,-1);
+            if (pages>1)
+            {
+                Button(R(216,99,42,40),"‹",packPage>0 ? ()=>packPage-- : null);
+                Text(R(258,99,66,40),$"{packPage+1}/{pages}",17,Gold);
+                Button(R(325,99,42,40),"›",packPage+1<pages ? ()=>packPage++ : null);
+            }
+            Button(R(376,98,45,42),"×",TogglePack);
+            for(int j=0;j<PageSize;j++)
+            {
+                int i=j+packPage*PageSize;
+                int y=153+j*53;
+                var r=R(33,y,386,50);
+                if (i>=count) { Fill(r,Fade(Panel,.5f)); continue; }
+                bool tower=i<pack.towers.Count;
+                var t=tower ? pack.towers[i] : null;
+                var jewel=tower ? null : pack.runes[i-pack.towers.Count];
+                bool active=tower ? rune==null && candidate==t : rune==jewel;
+                bool over=Hot(r,()=>{candidate=t; rune=jewel;});
+                Frame(r,active ? Gold : over ? Cream : Panel,active ? RGB(0x353441) : Panel);
+                if (tower) Art(t,r.center+Vector2.left*160,49);
+                else Cell(gear,3,R(44,y+3,44,44));
+                Text(R(95,y,175,50),tower ? Label(t) : jewel.family.ToString(),19,tower ? Cream : Gold,false,-1,true);
+                Text(R(251,y,154,50),tower ? (Slot(t)==0 ? "Reserve" : $"Field  {Slot(t)}") :
+                     Owner(jewel.towerId),17,tower && Slot(t)>0 ? Ice : Muted,false,1);
+            }
+            Flourish(226,431,360);
+            bool edit=run.Phase==Phase.Plan && placing==null;
+            if (rune==null)
+            {
+                bool raw=pinned!=null && !liveStats;
+                var w=run.Stats(candidate,raw);
+                Text(R(38,445,375,33),$"{Label(candidate)}   ·   Common   ·   iLvl {candidate.itemLevel}",19,Cream,true,-1);
+                Text(R(38,481,375,29),ShotLine(w)+(raw ? "    (base)" : "    (projected)"),18,Ice,false,-1);
+                Text(R(38,512,375,29),$"{FocusEffect(w)}   ·   Type   {SocketName(candidate,Socket.Type)}",17,Muted,false,-1);
+                string comparison="Place on the floor or a raised stone ledge.";
+                if (pinned!=null)
+                {
+                    var basis=run.Stats(pinned,raw);
+                    comparison=pinned==candidate ? "Pinned on the field" :
+                        $"vs {Label(pinned)}    {w.Hit-basis.Hit:+0;-0;0} hit    {(w.Interval-basis.Interval)/10f:+0.0;-0.0;0} s    {(w.Radius-basis.Radius)/50f:+0.00;-0.00;0} m";
+                }
+                Text(R(38,547,375,36),comparison,17,Gold,false,-1);
+                bool active=Slot(candidate)>0;
+                bool full=!active && run.Count>=5;
+                Button(R(34,598,384,65),!edit ? "Locked during combat" : full ? "Recall a tower first" :
+                    active ? "Reposition" : "Place "+candidate.family,edit && !full ? ()=>Aim(candidate) : null,true);
+            }
+            else
+            {
+                Text(R(38,445,375,33),$"{rune.family}   ·   {rune.Slot} rune",21,Cream,true,-1);
+                Text(R(38,481,375,29),rune.family==RuneBase.Ignite ? "Ignite the target for 2 per second for 3 s." :
+                    "Add 2.30 m splash at half hit damage.",18,Ice,false,-1);
+                bool remove=pinned!=null && pinned.id==rune.towerId;
+                Text(R(38,512,375,29),"Owner    "+Owner(rune.towerId),18,Muted,false,-1);
+                Text(R(38,547,375,36),pinned==null ? "Select a placed tower to socket this rune." :
+                    $"On {Label(pinned)}    •    {SocketName(pinned,rune.Slot)}",17,Gold,false,-1);
+                Button(R(34,598,384,65),!edit ? "Locked during combat" : remove ? "Unsocket" : "Preview socket",
+                    edit && pinned!=null ? ()=>transfer=pack.Preview(rune.id,remove ? "" : pinned.id) : null,true);
+            }
+        }
+
+        void TransferDialog()
+        {
+            Frame(R(445,250,710,397),Copper,Ink);
+            Text(R(460,279,680,55),transfer.Rune.family+"   ·   "+transfer.Rune.Slot,31,Cream,true);
+            Text(R(460,348,680,52),$"{Owner(transfer.From)}   →   {Owner(transfer.To)}",24,Ice);
+            Text(R(460,420,680,66),transfer.Displaced!=null ? $"{transfer.Displaced.family} will return to inventory."
+                : "This change stays with your gear between runs.",21,Muted);
+            Button(R(510,534,280,65),"Cancel",Back);
+            Button(R(800,534,290,65),"Confirm",()=>{
+                if (run.Phase==Phase.Plan && transfer.Confirm()) Save();
+                transfer=null;
+            },true);
+        }
+    }
+}

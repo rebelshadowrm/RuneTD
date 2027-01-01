@@ -33,6 +33,7 @@ namespace RuneTD
 
         bool ClickAt(Vector2 position)
         {
+            pointer = position;
             for (int i = actions.Count - 1; i >= 0; i--)
                 if (actions[i].Area.Contains(position))
                 {
@@ -154,7 +155,7 @@ namespace RuneTD
             var old = GUI.matrix;
             Fill(R(0,0,Screen.width,Screen.height),Color.black);
             GUI.matrix = Matrix4x4.TRS(Offset,Quaternion.identity,Vector3.one*Scale);
-            modal = paused || talents || (page == Page.Field && run.Phase == Phase.Report);
+            modal = paused || talents || transfer != null || (page == Page.Field && run.Phase == Phase.Report);
             if (page == Page.Field) Field();
             else Tavern();
             if (modal)
@@ -163,7 +164,7 @@ namespace RuneTD
                 Fill(Full,Fade(Ink,.72f));
                 if (talents) Training();
                 else if (paused) PauseMenu();
-                else if (recap) Recap();
+                else if (transfer != null) TransferDialog();
                 else Report();
             }
             if (!saved) Text(R(0,0,1600,26),"Profile unavailable  •  progress may be temporary",18,Red);
@@ -192,7 +193,7 @@ namespace RuneTD
             else if (page == Page.Builders)
             {
                 Text(R(0,43,1600,80),"Choose a Builder",53,Cream,true);
-                Text(R(0,125,1600,42),"Builder levels carry over. Towers start fresh each run.",21,Gold);
+                Text(R(0,125,1600,42),"Your gear carries over. Tower levels reset each run.",21,Gold);
                 BuilderChoice(Builder.Mara,77);
                 BuilderChoice(Builder.Oren,1043);
                 Button(R(446,809,150,66),"Back",Back);
@@ -205,10 +206,10 @@ namespace RuneTD
                 Frame(R(140,631,1320,220),Copper,Ink);
                 if (line == 0) GUI.DrawTextureWithTexCoords(R(173,666,144,144),tavern,R(.42f,.19f,.16f,.284f));
                 else Cell(sheet,0,R(165,655,164,164));
-                Text(R(351,654,830,49),line == 0 ? "Innkeeper" : "Miner",30,Gold,true,-1);
+                Text(R(351,654,830,49),line == 0 ? "Innkeeper" : "Pell, the miner",30,Gold,true,-1);
                 Text(R(352,708,880,93),line == 0
-                    ? "The bridge lamps are out. Bring a cart of glowstone up\nfrom the mine before nightfall."
-                    : "Beetles! Take this spare watchtower. Both towers fire,\nbut only one can hold the lantern.",26,Cream,false,-1);
+                    ? "Pell lost his glowstone in the old mine. If the lamps go out,\nour night shift won't find the way home."
+                    : "Beetles! Set the Arrow beside the trail while I dig.\nKeep them away from the cart.",26,Cream,false,-1);
                 Button(R(1216,676,205,61),line == 0 ? "Next" : "To Battle",Primary,true);
                 Button(R(1216,754,205,52),"Skip",Begin);
             }
@@ -222,7 +223,7 @@ namespace RuneTD
             Frame(R(x,594,480,177), active ? Gold : hot ? Cream : Edge,active ? RGB(0x252536) : Ink);
             if (active) Gem(new Vector2(x+240,594),23,Ice);
             Text(R(x+22,606,440,49),who == Builder.Mara ? "Mara the Mason" : "Oren the Surveyor",30,active ? Gold : Cream,true,-1);
-            Text(R(x+23,661,440,36),who == Builder.Mara ? "Block the first breach each wave." : "All towers gain one step of reach.",22,Cream,false,-1);
+            Text(R(x+23,661,440,36),who == Builder.Mara ? "Block the first breach each wave." : "All towers gain 0.5 m of reach.",22,Cream,false,-1);
             Text(R(x+24,707,430,31),$"LEVEL {m.Level}      {m.xp%50} / 50 XP",17,Muted,false,-1,true);
             if (active) Text(R(x+24,707,430,31),"SELECTED",16,Ice,false,1,true);
             Bar(R(x+22,741,436,10),m.xp%50/50f,Ice);
@@ -255,7 +256,7 @@ namespace RuneTD
             Button(R(603,352,394,67),"Resume",Back,true);
             Button(R(603,437,394,61),"Restart Run",Begin);
             Button(R(603,514,394,61),"Change Builder",()=>Show(Page.Builders));
-            Text(R(530,607,540,48),"Leaving ends this run. Earned builder XP stays.",19,Muted);
+            Text(R(530,607,540,48),"Leaving resets tower levels. Your gear stays.",19,Muted);
         }
     }
 }

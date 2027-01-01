@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.IO;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace RuneTD
 {
@@ -70,10 +72,9 @@ namespace RuneTD
             Check(ClickAt(new Vector2(x,y)), $"Missed {page} control at {x},{y}");
         }
 
-        void Until(int second)
+        void Until(int tick=500)
         {
-            for (int i = 0; i < 80 && run.Phase == Phase.Fight && run.Second < second; i++)
-                Step(i == 0 && clock >= 1 ? .01f : 1);
+            for (int i=0; i<500 && run.Phase==Phase.Fight && run.Clock<tick; i++) Step(.1f);
         }
 
         IEnumerator Sequence()
@@ -85,75 +86,111 @@ namespace RuneTD
             Capture("builders");
             Tap(990,838); yield return null;
             Tap(1300,779); yield return null;
-            Tap(590,540); yield return null;
-            Tap(233,211); yield return null;
-            Capture("placement");
+            Check(run.Count==0 && run.Pack.towers.Count==1 && candidate.family==TowerBase.Arrow,"Pell's Arrow");
+            Capture("inventory");
+            Tap(220,632); yield return null;
+            Tap(357,290); yield return null;
+            Check(placing!=null && run.Count==0,"Trail blocked");
+            Back(); yield return null;
+            Check(placing==null && run.Count==0,"Cancel placement");
+            Tap(1400,740); yield return null;
+            Tap(220,632); yield return null;
+            Tap(93,193); yield return null;
             Tap(1410,801); yield return null;
             Tap(1500,34); yield return null;
             Step(3);
-            Check(paused && run.Second==0,"Pause");
+            Check(paused && run.Clock==0,"Pause");
             Tap(789,382); yield return null;
-            Until(19); yield return null;
-            Capture("warning");
-            Until(70); yield return null;
-            Check(run.Cargo == 0 && run.Phase == Phase.Report,"Oren loss");
-            Tap(1000,703); yield return null;
-            Check(run.Towers.Count==1 && run.Lit.XP==0 && run.Mastery.xp>0,"Retry isolation");
-            Tap(233,211); yield return null;
+            Until(); yield return null;
+            Check(run.Cargo==0 && run.Phase==Phase.Report,"Oren loss");
+            Tap(1000,666); yield return null;
+            Check(run.Count==1 && run.XP(pinned.id)==0 && run.Mastery.xp==0,"Retry isolation");
+            Tap(1350,390); yield return null;
+            pointer=new Vector2(450,473); yield return null;
+            Capture("placement");
+            Tap(450,473); yield return null;
+            Check(run.At(0).Surface==Surface.Ridge,"On ledge");
             Tap(1410,801); yield return null;
-            Until(20); yield return null;
-            Tap(1090,228); yield return null;
-            Until(70); yield return null;
-            Check(run.Cargo==2 && run.Phase==Phase.Report,"Oren rescue");
+            Until(55); yield return null;
+            Capture("battle1");
+            Until(); yield return null;
+            Check(run.Cargo>0 && run.Phase==Phase.Report,"First rescue");
             Capture("rescue");
-            Tap(1000,703); yield return null;
-            Tap(590,550); yield return null;
-            Capture("craft");
-            Tap(243,607); yield return null;
-            Tap(414,450); yield return null;
-            Tap(954,610); yield return null;
-            Tap(1400,661); yield return null;
-            Tap(790,308); yield return null;
-            Tap(580,604); yield return null;
-            Tap(1090,230); yield return null;
-            Tap(1400,607); yield return null;
-            Tap(233,211); yield return null;
-            Check(run.Towers.Count==5 && run.At(3).Rune==Rune.Lens && run.At(2).Rune==Rune.Ember,"Sockets");
-            for (int i=1; i<3; i++)
+            Tap(1000,666); yield return null;
+            var arrow=pinned;
+            int xp=run.XP(arrow.id);
+            Tap(1500,390); yield return null;
+            Check(run.Count==0 && pinned==null && candidate==arrow,"Recall");
+            Tap(220,632); yield return null;
+            Tap(560,245); yield return null;
+            Check(run.At(0).Surface==Surface.Floor && run.XP(arrow.id)==xp && xp>0,"Floor");
+            Tap(1410,801); yield return null;
+            Until(); yield return null;
+            Check(run.Cargo>0 && run.Pack.runes.Count==1,"Fireburst");
+            Tap(1000,666); yield return null;
+            Tap(1400,740); yield return null;
+            Tap(150,226); yield return null;
+            Tap(220,632); yield return null;
+            Tap(951,563); yield return null;
+            var burst=rune;
+            Check(burst.towerId==arrow.id,"Socket");
+            Tap(1410,801); yield return null;
+            Until(); yield return null;
+            Check(run.Cargo>0 && run.Pack.towers.Count==2,"Cannon");
+            Tap(1000,666); yield return null;
+            Tap(1400,740); yield return null;
+            Tap(150,226); yield return null;
+            Tap(1330,103); yield return null;
+            Capture("comparison");
+            Check(!liveStats && candidate!=arrow && pinned==arrow,"Independent selection");
+            Tap(220,632); yield return null;
+            Tap(976,510); yield return null;
+            var cannon=pinned;
+            Tap(1400,740); yield return null;
+            Tap(150,171); yield return null;
+            Tap(150,226); yield return null;
+            Tap(1540,508); yield return null;
+            Tap(150,278); yield return null;
+            Tap(220,632); yield return null;
+            Capture("transfer");
+            Tap(642,563); yield return null;
+            Check(burst.towerId==arrow.id && pinned==cannon && metric==2,"Pin after sort and cancel");
+            Tap(220,632); yield return null;
+            Tap(951,563); yield return null;
+            Check(LoadRoster().oren.pack.Equipped(cannon.id,Socket.Type)?.id==burst.id,"Transfer saved");
+            Tap(125,810); yield return null;
+            Tap(220,632); yield return null;
+            Tap(951,563); yield return null;
+            Tap(1400,740); yield return null;
+            Tap(976,470); yield return null;
+            Tap(1500,104); yield return null;
+            Check(pinned==cannon && liveStats && burst.towerId==arrow.id,"Field select");
+            for(int wave=4;wave<=5;wave++)
             {
-                Tap(1420,803); yield return null;
-                Until(run.Wave.Side[0]-1); yield return null;
-                Tap(1090,230); yield return null;
-                Step(.45f); yield return null;
-                Capture("battle"+i);
-                Until(70); yield return null;
-                Check(run.Cargo>0 && run.Phase==Phase.Report,"Failed wave "+(i+1));
-                if (i==1)
-                {
-                    Tap(1000,703); yield return null;
-                    Tap(233,211); yield return null;
-                }
+                Tap(1410,801); yield return null;
+                Until(71); yield return null;
+                if (wave==4) Capture("battle2");
+                Until(); yield return null;
+                Check(run.Cargo>0 && run.Phase==Phase.Report,"Wave "+wave);
+                if(wave==4) { Tap(1000,666); yield return null; }
             }
+            Check(run.Finished && run.Mastery.xp==0,"No early builder XP");
             Capture("victory");
-            Tap(719,706); yield return null;
-            Capture("stats");
-            Tap(799,698); yield return null;
-            Tap(513,709); yield return null;
-            Tap(701,846); yield return null;
-            Capture("training");
-            Tap(1090,408); yield return null;
-            var loaded = LoadRoster();
-            Check(saved && loaded.oren.force==1 && loaded.oren.xp==roster.oren.xp && loaded.mara.xp==0,"Profile");
-            Tap(820,655); yield return null;
+            Tap(1000,666); yield return null;
             Tap(294,628); yield return null;
             Tap(990,838); yield return null;
             Tap(1300,703); yield return null;
             Tap(1300,703); yield return null;
-            Check(run.Builder==Builder.Mara && run.Brace && run.Towers.Count==1,"Builder switch");
-            Tap(233,211); yield return null;
-            Tap(1410,801); yield return null;
-            Until(70); yield return null;
-            Check(run.Cargo==1 && !run.Brace,"Mara shield");
+            Check(run.Builder==Builder.Mara && run.Brace && run.Count==0 && run.Pack.towers.Count==1,"Builder switch");
+            Tap(220,632); yield return null;
+            var keyboard=InputSystem.AddDevice<Keyboard>();
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.LeftArrow)); yield return null;
+            HandleInput();
+            Check(pointer.x<450 && placing!=null,"Keyboard movement");
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.Enter)); yield return null;
+            HandleInput();
+            Check(placing==null && run.Count==1,"Keyboard placement");
+            InputSystem.RemoveDevice(keyboard);
             var pack = roster.mara.pack;
             var first = pack.Add(TowerBase.Arrow);
             var second = pack.Add(TowerBase.Arrow);

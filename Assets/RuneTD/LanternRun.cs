@@ -12,11 +12,13 @@ namespace RuneTD
         Page page;
         Builder builder;
         Roster roster;
-        Expedition run;
-        int line, metric, speed = 1, selectedSite = -1;
-        bool paused, saved = true, talents, recap;
-        float clock, time, transferAge, breachAge;
-        Vector2 transferFrom;
+        MineDefense run;
+        int line, metric, speed = 1, packPage;
+        bool paused, saved = true, talents, packOpen, liveStats;
+        TowerItem pinned, candidate, placing;
+        RuneItem rune;
+        Inventory.Transfer transfer;
+        float clock, time, breachAge;
         string impact;
         string profile, legacyProfile;
         bool protectProfile, recoveredBackup;
@@ -25,7 +27,7 @@ namespace RuneTD
         AudioSource speaker;
         AudioClip click, glass, thump, shot;
         readonly List<Strike> strikes = new List<Strike>();
-        struct Strike { public Tower From; public int Step, Damage; public float Age; }
+        struct Strike { public Point From, To; public bool Direct; public int Damage; public float Age; }
 
         void Awake()
         {
@@ -121,86 +123,101 @@ namespace RuneTD
         void Show(Page next)
         {
             page = next;
-            paused = talents = recap = false;
-            selectedSite = -1;
-            line = 0;
+            paused = talents = packOpen = false;
+            pinned = candidate = placing = null;
+            rune = null;
+            transfer = null;
+            packPage = line = 0;
             ResetFocus();
         }
 
         void Begin()
         {
             Show(Page.Field);
-            run = new Expedition(builder, roster.For(builder));
-            run.Shot += (t, step, amount) =>
+            run = new MineDefense(builder, roster.For(builder));
+            run.Hit += (d, pos, amount, direct) =>
             {
-                strikes.Add(new Strike { From = t, Step = step, Damage = amount });
-                speaker.PlayOneShot(shot);
+                strikes.Add(new Strike { From=d.Position, To=pos, Damage=amount, Direct=direct });
+                if (direct) speaker.PlayOneShot(shot);
             };
             run.Breach += shield =>
             {
-                impact = shield ? "BRACE BROKEN" : "–1 CRYSTAL";
+                impact = shield ? "BRACE BROKEN" : "−1 CRYSTAL";
                 breachAge = 0;
                 speaker.PlayOneShot(thump);
             };
-            run.Block += t => speaker.PlayOneShot(thump, .3f);
+            candidate = run.Pack.towers[0];
+            packOpen = true;
+            liveStats = true;
             metric = 0;
             ResetField();
+            Save();
         }
 
         void ResetField()
         {
-            paused = recap = false;
             clock = 0;
-            transferAge = breachAge = 10;
-            selectedSite = -1;
+            breachAge = 10;
             strikes.Clear();
             ResetFocus();
         }
 
-        void FocusTower(Tower t)
+        void Pin(TowerItem item)
         {
-            selectedSite = -1;
-            if (t == run.Lit) return;
-            transferFrom = Sites[run.Lit.Site];
-            transferAge = 0;
-            run.Focus(t);
+            pinned = item;
+            placing = null;
+        }
+
+        void TogglePack()
+        {
+            placing = null;
+            packOpen = !packOpen;
+            ResetFocus();
+        }
+
+        void Aim(TowerItem item)
+        {
+            pointer = Slot(item)>0 ? ScreenPoint(run.Record(item.id).Position) : new Vector2(450,473);
+            placing = item;
+            packOpen = false;
+        }
+
+        void Place()
+        {
+            if (!run.Place(placing, CursorPoint)) return;
+            Pin(placing);
             speaker.PlayOneShot(glass);
         }
 
-        void SelectSite(int site)
-        {
-            Tower tower = run.At(site);
-            if (tower != null) FocusTower(tower);
-            else if (run.Index == 0)
-            {
-                run.Place(site, Role.Watch);
-                speaker.PlayOneShot(glass);
-            }
-            else selectedSite = selectedSite == site ? -1 : site;
-        }
+        Point CursorPoint => new Point(pointer.x,pointer.y);
 
-        void Build(Role role)
+        void Recall()
         {
-            if (run.Place(selectedSite, role)) FocusTower(run.At(selectedSite));
+            if (!run.Recall(pinned.id)) return;
+            candidate = pinned;
+            rune = null;
+            pinned = null;
+            packPage = run.Pack.towers.IndexOf(candidate) / PageSize;
+            packOpen = true;
         }
 
         void Launch()
         {
-            if (!run.Ready) return;
-            selectedSite = -1;
+            if (placing != null || run.Count == 0) return;
+            packOpen = false;
             run.Start();
-            clock = 1;
             ResetFocus();
         }
 
         void Next()
         {
-            if (run.Final) Begin();
-            else { run.Advance(); ResetField(); }
+            if (run.Finished) Show(Page.Builders);
+            else { run.Prepare(); ResetField(); }
         }
 
         void Primary()
         {
+            if (transfer != null) return;
             switch (page)
             {
                 case Page.Title: Show(Page.Builders); break;
@@ -216,14 +233,15 @@ namespace RuneTD
 
         void Back()
         {
-            if (recap) recap = false;
+            if (transfer != null) transfer = null;
             else if (talents) talents = false;
             else if (paused) paused = false;
             else if (page == Page.Builders) Show(Page.Title);
             else if (page == Page.Story) Show(Page.Builders);
             else if (page == Page.Field)
             {
-                if (selectedSite >= 0) selectedSite = -1;
+                if (placing != null) placing = null;
+                else if (packOpen) packOpen = false;
                 else if (run.Phase == Phase.Report) Show(Page.Builders);
                 else paused = !paused;
             }
@@ -242,7 +260,6 @@ namespace RuneTD
             if (paused) return;
             time += delta;
             if (page != Page.Field) return;
-            transferAge += delta;
             breachAge += delta;
             for (int i = strikes.Count - 1; i >= 0; i--)
             {
@@ -252,15 +269,15 @@ namespace RuneTD
                 else strikes[i] = hit;
             }
             if (run.Phase != Phase.Fight) return;
-            clock += delta * speed;
+            clock += delta * speed * 10;
             while (clock >= 1 && run.Phase == Phase.Fight)
             {
                 clock--;
                 run.Tick();
-                if (run.Second == run.Wave.Warning + 1) speaker.PlayOneShot(thump);
                 if (run.Phase == Phase.Report)
                 {
-                    Save();
+                    packOpen = false;
+                    if (run.Cargo > 0) Save();
                     ResetFocus();
                     speaker.PlayOneShot(run.Cargo > 0 ? glass : thump);
                 }
@@ -275,13 +292,34 @@ namespace RuneTD
             {
                 Vector2 p = mouse.position.ReadValue();
                 p.y = Screen.height - p.y;
-                if (mouse.delta.ReadValue().sqrMagnitude > 0) focus = -1;
-                pointer = (p - Offset) / Scale;
+                bool moved=mouse.delta.ReadValue().sqrMagnitude>0;
+                if (moved) focus=-1;
+                if (placing==null || moved || mouse.leftButton.wasPressedThisFrame)
+                    pointer=(p-Offset)/Scale;
+                float wheel=mouse.scroll.ReadValue().y;
+                if (packOpen && !paused && transfer==null && wheel!=0) ScrollPack(wheel>0 ? -1 : 1);
                 if (mouse.leftButton.wasPressedThisFrame) { ClickAt(pointer); return; }
                 if (mouse.rightButton.wasPressedThisFrame) { Back(); return; }
             }
             if (kb == null) return;
             if (kb.escapeKey.wasPressedThisFrame) { Back(); return; }
+            if (placing!=null && !paused)
+            {
+                var delta=new Vector2((kb.rightArrowKey.isPressed ? 1 : 0)-(kb.leftArrowKey.isPressed ? 1 : 0),
+                                      (kb.downArrowKey.isPressed ? 1 : 0)-(kb.upArrowKey.isPressed ? 1 : 0));
+                if (delta!=Vector2.zero)
+                {
+                    pointer+=delta.normalized*Time.unscaledDeltaTime*(kb.shiftKey.isPressed ? 60 : 340);
+                    pointer.x=Mathf.Clamp(pointer.x,0,1279);
+                    pointer.y=Mathf.Clamp(pointer.y,65,702);
+                    focus=-1;
+                }
+                if (focus<0 && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
+                {
+                    InvokeAction(Place);
+                    return;
+                }
+            }
             if (kb.tabKey.wasPressedThisFrame && actions.Count > 0)
             {
                 focus = (focus + (kb.shiftKey.isPressed ? actions.Count - 1 : 1)) % actions.Count;
@@ -298,10 +336,14 @@ namespace RuneTD
                 if (kb.leftArrowKey.wasPressedThisFrame) builder = Builder.Mara;
                 if (kb.rightArrowKey.wasPressedThisFrame) builder = Builder.Oren;
             }
-            if (page != Page.Field || paused || run.Phase == Phase.Report) return;
+            if (page != Page.Field || paused || transfer != null || run.Phase == Phase.Report) return;
+            if (kb.iKey.wasPressedThisFrame) { TogglePack(); return; }
             for (int i = 0; i < 5; i++)
-                if (kb[Key.Digit1 + i].wasPressedThisFrame && (run.At(i) != null ||
-                    (run.Phase == Phase.Plan && (run.Index > 0 || i < 2)))) SelectSite(i);
+                if (kb[Key.Digit1 + i].wasPressedThisFrame && run.At(i) != null)
+                {
+                    Pin(run.At(i).Item);
+                    ResetFocus();
+                }
         }
 
         static void Quit()

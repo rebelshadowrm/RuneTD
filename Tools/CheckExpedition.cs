@@ -132,8 +132,69 @@ static class CheckExpedition
         Console.WriteLine("Inventory, sockets, ownership and map XP passed");
     }
 
+    static void MineRules(Builder builder)
+    {
+        var m = new Mastery();
+        var g = new MineDefense(builder,m);
+        var arrow = m.pack.towers.Single();
+        g.Start();
+        Assert(arrow.family==TowerBase.Arrow && g.Count==0 && g.Phase==Phase.Plan, "No auto tower");
+        Assert(!g.Place(arrow,MineMap.Trail(3)) && !g.Place(arrow,new Point(10,540)) &&
+               !g.Place(arrow,new Point(1130,421)) && !g.Place(arrow,new Point(299,395)), "Exclusions");
+        foreach (var p in new[]{new Point(328,468),new Point(408,482),new Point(790,271),new Point(859,241)})
+            Assert(g.Place(arrow,p) && g.At(0).Surface==Surface.Ridge && g.Count==1,"Ridge "+p.X);
+        foreach (var p in new[]{new Point(210,224),new Point(710,584),new Point(93,193)})
+            Assert(g.Place(arrow,p) && g.At(0).Surface==Surface.Floor, "Floor "+p.X);
+        g.Start();
+        Assert(!g.Recall(arrow.id) && !g.Place(arrow,new Point(400,472)), "Locked during wave");
+        for(int i=0;i<400;i++) g.Tick();
+        Assert(g.Cargo==0 && m.xp==0 && g.Line.XP(arrow.id)==0, "Failed attempt");
+        g.Prepare();
+        Assert(g.Place(arrow,new Point(450,473)) && g.XP(arrow.id)==0, "Retry");
+        for (int wave=1;wave<=MineDefense.LastWave;wave++)
+        {
+            if (wave==3) Assert(g.Pack.Preview(g.Pack.runes.Single().id,arrow.id).Confirm(), "Socket");
+            if (wave==4)
+            {
+                var cannon=g.Pack.towers[1];
+                Assert(!g.Place(cannon,new Point(447,471)) && g.Place(cannon,new Point(976,510)), "Overlap");
+            }
+            g.Start();
+            for(int i=0;i<400;i++) g.Tick();
+            Console.WriteLine(builder+" mine "+wave+" cargo "+g.Cargo+" slain "+g.Kills);
+            Assert(g.Phase==Phase.Report && g.Cargo>0 && m.xp==0, "Mine clear "+wave);
+            int xp=g.XP(arrow.id);
+            g.Prepare();
+            if (wave==1)
+                Assert(xp>0 && g.Recall(arrow.id) && g.Place(arrow,new Point(450,473)) &&
+                       g.XP(arrow.id)==xp,"Recall and replace");
+        }
+        var plain=new MineDefense(builder,new Mastery());
+        Assert(plain.Place(plain.Pack.towers[0],new Point(560,245)), "Floor start");
+        for (int wave=1;wave<=MineDefense.LastWave;wave++)
+        {
+            if (wave==4) Assert(plain.Place(plain.Pack.towers[1],new Point(976,510)), "No-socket Cannon");
+            plain.Start();
+            for (int i=0;i<400;i++) plain.Tick();
+            Assert(plain.Phase==Phase.Report && plain.Cargo>0, "No-socket wave "+wave+" "+builder);
+            plain.Prepare();
+        }
+        var five=new MineDefense(builder,new Mastery());
+        var extra=five.Pack.towers[0];
+        foreach(var p in new[]{new Point(210,224),new Point(328,468),new Point(790,271),new Point(560,245),new Point(450,473)})
+            Assert(five.Place(five.Pack.Add(TowerBase.Arrow),p),"Five deployed");
+        Assert(!five.Place(extra,new Point(710,584)) && five.Count==5 &&
+               five.Recall(five.At(1).Item.id) && five.Place(extra,new Point(328,468)) &&
+               five.At(1).Item==extra && five.Count==5,"Release and replace one of five");
+        var restart=new MineDefense(builder,m);
+        Assert(g.Finished && restart.Count==0 && restart.XP(arrow.id)==0 &&
+            m.pack.towers.Count==2 && m.pack.runes.Count==2, "Collection persists across maps");
+    }
+
     static void Main()
     {
+        MineRules(Builder.Mara);
+        MineRules(Builder.Oren);
         InventoryRules();
         OpeningMatrix();
         Run(Builder.Mara);
