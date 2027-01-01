@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace RuneTD
@@ -37,6 +37,8 @@ namespace RuneTD
     {
         public string id;
         public int itemLevel=1;
+        public int refits;
+        internal Gear Copy() => (Gear)MemberwiseClone();
         public Affix[] rolls=Array.Empty<Affix>();
         public abstract Tags Tags {get;}
         public Quality Rarity => rolls.Length==0 ? Quality.Common : rolls.Length<3 ? Quality.Magic : Quality.Rare;
@@ -77,7 +79,7 @@ namespace RuneTD
 
         public static bool Valid(Gear item)
         {
-            if (item.itemLevel<1 || item.rolls==null || item.rolls.Length>Slots) return false;
+            if (item.refits<0 || item.refits>=1000000000 || item.itemLevel<1 || item.rolls==null || item.rolls.Length>Slots) return false;
             var used=new HashSet<Stat>();
             foreach (var roll in item.rolls)
             {
@@ -90,6 +92,24 @@ namespace RuneTD
             return true;
         }
 
+        static bool Eligible(Gear item,int i) =>
+            (item.Tags&Rules[i].Tags)!=0 && item.Bonus((Stat)i)==0;
+
+        public static IEnumerable<string> Options(Gear item)
+        {
+            if (item.rolls.Length>=Slots) yield break;
+            int total=0;
+            for (int i=0;i<Rules.Length;i++) if (Eligible(item,i)) total+=Rules[i].Weight;
+            for (int i=0;i<Rules.Length;i++)
+            {
+                if (!Eligible(item,i)) continue;
+                var r=Rules[i];
+                int cap=Ceiling(item,r);
+                string tier=cap==1 ? "T1" : "T1–"+cap;
+                yield return $"{(Stat)i}     ·     {tier}     ·     {100f*r.Weight/total:0.#}%";
+            }
+        }
+
         public static Affix Draw(Gear item,Random rng)
         {
             if (!Valid(item) || item.rolls.Length>=Slots) return null;
@@ -97,7 +117,7 @@ namespace RuneTD
             for (int i=0;i<Rules.Length;i++)
             {
                 var rule=Rules[i];
-                if ((item.Tags&rule.Tags)==0 || item.Bonus((Stat)i)!=0) continue;
+                if (!Eligible(item,i)) continue;
                 weight+=rule.Weight;
                 if (rng.Next(weight)<rule.Weight) pick=i;
             }

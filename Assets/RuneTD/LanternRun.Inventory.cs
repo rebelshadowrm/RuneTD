@@ -14,7 +14,7 @@ namespace RuneTD
             return item==null ? "Inventory" : Label(item);
         }
 
-        string Label(TowerItem item) => $"{item.Name}  #{run.Pack.towers.IndexOf(item)+1}";
+        string Label(TowerItem item) => $"{item.Name}  #{run.Pack.towers.FindIndex(t=>t.id==item.id)+1}";
         int Slot(TowerItem t) => run.Line.SlotOf(t.id)+1;
         string SocketName(TowerItem t, Socket slot) => run.Pack.Equipped(t.id,slot)?.family.ToString() ?? "Open";
         static string FocusEffect(Weapon w)
@@ -206,7 +206,7 @@ namespace RuneTD
                      Owner(jewel.towerId),17,tower && Slot(t)>0 ? Ice : Muted,false,1);
             }
             Flourish(226,431,360);
-            Button(R(329,598,89,65),"Details",run.Phase==Phase.Plan && placing==null ? ()=>inspecting=true : null,false,17);
+            Button(R(329,598,89,65),run.Mastery.Workshop ? "Forge" : "Details",run.Phase==Phase.Plan && placing==null ? ()=>inspecting=true : null,false,17);
             bool edit=run.Phase==Phase.Plan && placing==null;
             if (rune==null)
             {
