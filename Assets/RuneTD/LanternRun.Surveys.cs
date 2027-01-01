@@ -23,7 +23,7 @@ namespace RuneTD
         {
             if (run.Paid && run.Phase==Phase.Plan && !run.SavePlan()) return;
             if (run.Paid && !saved && !SaveSurvey()) return;
-            Show(Page.Builders);
+            Show(Page.Title);
         }
 
         void ContinueSurvey()

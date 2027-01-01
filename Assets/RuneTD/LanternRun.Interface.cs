@@ -188,16 +188,18 @@ namespace RuneTD
             GUI.DrawTexture(Full,tavern,ScaleMode.ScaleAndCrop);
             if (page == Page.Title)
             {
-                Text(R(0,31,1600,44),"T H E",27,Gold,true);
-                Text(R(0,58,1600,111),"Lantern Run",84,Cream,true);
-                Flourish(800,181,420);
+                Gem(new Vector2(800,36),21,Ice);
+                Gem(new Vector2(765,36),10,Gold);
+                Gem(new Vector2(835,36),10,Gold);
+                Text(R(0,47,1600,120),"Rune TD",97,Cream,true);
+                Flourish(800,181,392);
                 Button(R(555,809,302,69),Array.Exists(Guild.Order,b=>roster.For(b).pack.towers.Count>0) ? "Continue" : "New Game",()=>Show(Page.Builders),true,28);
                 Button(R(873,809,172,69),"Quit",Quit,false,23);
             }
             else if (page == Page.Builders)
             {
                 Text(R(0,43,1600,80),"Choose a Builder",53,Cream,true);
-                Text(R(0,125,1600,42),"Your gear carries over. Tower levels reset each run.",21,Gold);
+                Text(R(0,125,1600,42),"Select a builder to preview their talents.",21,Gold);
                 for(int i=0;i<Guild.Order.Length;i++) BuilderChoice(Guild.Order[i],i);
                 Button(R(1192,809,327,66),"Practice   •   Threat",()=>EnterMine(true));
                 Button(R(446,809,150,66),"Back",Back);
@@ -230,7 +232,7 @@ namespace RuneTD
             Text(R(530,238,540,70),"Paused",45,Cream,true);
             Button(R(603,352,394,67),"Resume",Back,true);
             if (!run.Paid) Button(R(603,437,394,61),"Restart Run",Restart);
-            Button(R(603,514,394,61),run.Paid ? run.Phase==Phase.Plan ? "Save and leave" : "Concede wave" : "Change Builder",LeaveField);
+            Button(R(603,514,394,61),run.Paid ? run.Phase==Phase.Plan ? "Save and leave" : "Concede wave" : "Main Menu",LeaveField);
             Text(R(530,607,540,48),run.Paid ? run.Phase==Phase.Plan ? "Resume later at no cost." : "Leaving now counts as a lost wave." : run.Drill ? "Practice uses temporary gear." : "Leaving resets tower levels. Your gear stays.",19,Muted);
         }
     }

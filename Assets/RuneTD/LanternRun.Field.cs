@@ -445,7 +445,7 @@ namespace RuneTD
                 : run.Returning ? (run.BuilderXP>0 ? $"+{run.BuilderXP} builder XP    ·    Level {run.Mastery.Level}    ·    {run.Mastery.Points} points available\n" : "")+run.Reward
                 : "Quarry King defeated   •   Cadence fits an Augment socket.\n"+run.Reward,21,Gold);
             bool replay=run.Finished && PendingStory(run.Mastery,Page.Builders)==Page.Builders;
-            Button(R(417,632,332,65),replay ? "Replay" : "Change Builder",replay ? Restart : ()=>Show(Page.Builders));
+            Button(R(417,632,332,65),replay ? "Replay" : "Main Menu",replay ? Restart : LeaveField);
             Button(R(760,632,418,65),run.Finished ? (replay ? "Return to Tavern" : StoryLabel(run.Mastery)) : "Retry Wave",Next,true,23);
         }
     }

@@ -135,6 +135,8 @@ namespace RuneTD
                         int earned=run.XP(id);
                         Tap(1500,34); yield return null;
                         Tap(755,543); yield return null;
+                        Check(page==Page.Title,"Leave expedition via main menu");
+                        Tap(710,844); yield return null;
                         roster=LoadRoster();
                         Tap(990,838); yield return null;
                         Tap(1270,835); yield return null;
@@ -166,6 +168,8 @@ namespace RuneTD
                         Check(run.Cargo==0 && !run.Exhausted,"Late loss");
                         Capture("lastChance");
                         Tap(531,660); yield return null;
+                        Check(page==Page.Title,"Return to main menu after defeat");
+                        Tap(710,844); yield return null;
                         roster=LoadRoster();
                         Tap(990,838); yield return null;
                         Tap(1270,835); yield return null;
@@ -832,6 +836,12 @@ namespace RuneTD
             HandleInput();
             Check(placing==null && run.Count==1,"Keyboard placement");
             InputSystem.RemoveDevice(keyboard);
+            yield return null;
+            Tap(1500,34); yield return null;
+            Tap(750,540); yield return null;
+            Check(page==Page.Title && !paused,"Leave campaign via main menu");
+            Tap(710,844); yield return null;
+            Check(page==Page.Builders && builder==Builder.Mara,"Resume selection");
             var pack = roster.mara.pack;
             var first = pack.Add(TowerBase.Arrow);
             var second = pack.Add(TowerBase.Arrow);
