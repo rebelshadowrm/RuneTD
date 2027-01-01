@@ -410,7 +410,8 @@ namespace RuneTD
             Tap(1295,694); yield return null;
             Tap(1295,694); yield return null;
             Check(line==2 && roster.oren.stock.All(n=>n==0),"Unopened crystal");
-            Tap(1295,694); yield return null;
+            Capture("crystal");
+            Tap(800,360); yield return null;
             Capture("glowstone");
             Check(line==3 && LoadRoster().oren.AwaitingPell,"No payment on preview");
             Tap(1295,694); yield return null;

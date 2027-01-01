@@ -77,10 +77,22 @@ namespace RuneTD
             OpenTraining();
         }
 
+        Texture2D glowstone;
+        void CrystalReward(int item,float x,string label)
+        {
+            if (!glowstone) glowstone=Resources.Load<Texture2D>("Glowstone");
+            GUI.DrawTextureWithTexCoords(R(x-71,272,142,142),glowstone,R(item/3f,0,1f/3,1));
+            Text(R(x-160,418,320,58),label,28,Cream,true);
+        }
+
         void Homecoming()
         {
             PrepareCompany();
-            var who=line==1 ? System.Array.IndexOf(Guild.Order,builder) : 6;
+            GUI.DrawTexture(Full,mine,ScaleMode.ScaleAndCrop);
+            int volunteer=System.Array.IndexOf(Guild.Order,builder);
+            Actor(6,new Vector2(1086,449),1,151,true);
+            Actor(volunteer,new Vector2(509,449),1,151,false);
+            var who=line==1 ? volunteer : 6;
             Frame(R(85,555,1430,316),Copper,Ink);
             Portrait(who,R(107,580,232,232));
             Text(R(371,583,796,48),line==1 ? Guild.Titles[(int)builder] : "Pell, the miner",30,Gold,true,-1);
@@ -95,13 +107,16 @@ namespace RuneTD
             if (line==2 || line==3)
             {
                 Frame(R(600,254,400,253),Copper,Ink);
-                if (line==2) Gem(new Vector2(800,347),94,Ice);
+                if (line==2)
+                {
+                    CrystalReward(0,800,"Raw glowstone");
+                    Hot(R(625,262,350,231),Primary);
+                }
                 else
                 {
-                    Gem(new Vector2(726,347),70,Ice);
-                    Gem(new Vector2(874,347),70,Gold);
+                    CrystalReward(1,706,"Ink");
+                    CrystalReward(2,894,"Pin");
                 }
-                Text(R(617,418,366,58),line==2 ? "Raw glowstone" : "Ink          Pin",28,Cream,true);
             }
             Button(R(1200,658,260,65),line==2 ? "Crack crystal" : line==3 ? "Claim reward" : "Next",Primary,true,21);
             Button(R(1200,738,260,58),line==3 ? "Leave for now" : "Skip and claim",line==3 ? (System.Action)Back : CloseRescue,false,18);
