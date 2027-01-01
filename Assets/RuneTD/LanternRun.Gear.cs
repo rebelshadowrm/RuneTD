@@ -31,7 +31,7 @@ namespace RuneTD
                     Text(R(x+22,508,584,47),"Remove the last affix to open a slot.",20,Cream);
                 }
                 Text(R(x+23,609,582,64),!run.Mastery.Workshop ? "The smith can improve equipment in the Foundry." :
-                    full ? "2 Scrap recovers 1 Crest and keeps the first three rolls." :
+                    full ? "2 Grit recovers 1 Starshard and keeps the first three rolls." :
                     "Chances apply before preview. Cancel keeps the same roll.",18,Muted);
                 return;
             }
@@ -111,16 +111,17 @@ namespace RuneTD
                 var supply=(SupplyKind)i;
                 bool available=run.CannotCraft(selected,supply)==null;
                 int x=154+i*211;
-                Button(R(x,717,207,57),$"{supply}   {m.stock[i]}",available ? ()=>{
+                Button(R(x,717,207,57),$"    {supply.Name()}   {m.stock[i]}",available ? ()=>{
                     order=run.PreviewCraft(selected,supply);
                     notice=null;
-                } : null,available && supply==step && i<4,20);
+                } : null,available && supply==step && i<4,17);
+                Inclusion(i+1,R(x+9,730,31,31));
                 Text(R(x,776,207,32),lessons[i],16,available ? Cream : Muted);
             }
             Button(R(1220,717,221,57),"Back",Back);
-            string info=step==SupplyKind.Scrap ? "Repair the fourth affix for 2 Scrap. Recover 1 Crest and keep the item rare." :
-                $"Preview for free. Spend 1 {step} to add a roll. Only the fourth affix can be removed.";
-            if (m.stock[(int)step]<MineDefense.Price(step)) info="Earn more "+step+" by defending the Foundry.";
+            string info=step==SupplyKind.Scrap ? "Repair the fourth affix for 2 Grit. Recover 1 Starshard and keep the item rare." :
+                $"Preview for free. Spend 1 {step.Name()} to add a roll. Only the fourth affix can be removed.";
+            if (m.stock[(int)step]<MineDefense.Price(step)) info="Earn more "+step.Name()+" by defending the Foundry.";
             Text(R(132,87,1336,43),"Workbench",29,Gold,true);
             Text(R(132,132,1336,38),notice ?? info,21,notice==null ? Cream : saved ? Mint : Red);
         }
@@ -135,12 +136,12 @@ namespace RuneTD
             if (order!=null)
             {
                 var cost=order.Cost;
-                string description=cost==SupplyKind.Scrap ? $"Remove fourth affix   ·   Recover 1 {MineDefense.NextStep(order.Result)}" :
+                string description=cost==SupplyKind.Scrap ? $"Remove fourth affix   ·   Recover 1 {MineDefense.NextStep(order.Result).Name()}" :
                     $"Add one affix   ·   {order.Result.Rarity}";
                 Text(R(140,99,1320,63),"Workbench    /    "+description,29,Gold,true);
                 GearCard(order.Item,152,"BEFORE");
                 GearCard(order.Result,819,"AFTER");
-                Text(R(154,725,676,66),$"Cost    {MineDefense.Price(cost)} {cost}    ·    You have {run.Mastery.stock[(int)cost]}",23,Cream,false,-1);
+                Text(R(154,725,676,66),$"Cost    {MineDefense.Price(cost)} {cost.Name()}    ·    You have {run.Mastery.stock[(int)cost]}",23,Cream,false,-1);
                 Button(R(835,726,280,67),"Cancel",Back);
                 Button(R(1122,726,319,67),"Spend and save",Spend,true);
                 return;

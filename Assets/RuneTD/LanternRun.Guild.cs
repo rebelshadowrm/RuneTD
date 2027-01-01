@@ -77,11 +77,19 @@ namespace RuneTD
             OpenTraining();
         }
 
-        Texture2D glowstone;
+        Texture2D glowstone,inclusions;
+        void Inclusion(int index,Rect box)
+        {
+            if (!inclusions) inclusions=Resources.Load<Texture2D>("Inclusions");
+            GUI.DrawTextureWithTexCoords(box,inclusions,R(index%3/3f,index<3 ? .5f : 0,1f/3,.5f));
+        }
+
         void CrystalReward(int item,float x,string label)
         {
             if (!glowstone) glowstone=Resources.Load<Texture2D>("Glowstone");
-            GUI.DrawTextureWithTexCoords(R(x-71,272,142,142),glowstone,R(item/3f,0,1f/3,1));
+            var box=R(x-71,272,142,142);
+            if (item==0) GUI.DrawTextureWithTexCoords(box,glowstone,R(0,0,1f/3,1));
+            else Inclusion(item,box);
             Text(R(x-160,418,320,58),label,28,Cream,true);
         }
 
@@ -99,10 +107,10 @@ namespace RuneTD
             string words=line==0 ?
                 "This survey stamp was on the King's shell. Fresh cuts, too.\nSomeone laid a trail of glowstone all the way to the hoist." :
                 line==1 ? Guild.Replies[(int)builder] :
-                line==2 ? "Keep this piece. Whole, it drives a tower. Split it along\nthe bright seam and you'll find something a smith would\ntrade a week's wages for. Go on. Give it a tap." :
-                "Ink makes a plain tower or rune magic. The Pin adds a\nsecond affix. A Seal from the Foundry can make it rare.\nBefore the next wave, pick an item and open Forge.";
+                line==2 ? "See that seed? The stone grew around it long before\nwe dug this shaft. Whole, it powers a tower. Give the\nseam a tap and let’s see what else is inside." :
+                "Seedstone makes a plain tower or rune magic. Twinshard\nadds a second affix. Crownstone makes it rare. Try the\nForge when you prepare for the next wave.";
             Text(R(371,642,799,111),words,24,Cream,false,-1);
-            Text(R(371,772,811,48),line==3 ? "+1 Ink     +1 Pin     +1 builder level     +1 passive point" :
+            Text(R(371,772,811,48),line==3 ? "+1 Seedstone     +1 Twinshard     +1 builder level     +1 passive point" :
                 "Rescue reward    /    Glowstone and one builder level",21,Ice,false,-1,true);
             if (line==2 || line==3)
             {
@@ -114,8 +122,8 @@ namespace RuneTD
                 }
                 else
                 {
-                    CrystalReward(1,706,"Ink");
-                    CrystalReward(2,894,"Pin");
+                    CrystalReward(1,706,SupplyKind.Ink.Name());
+                    CrystalReward(2,894,SupplyKind.Pin.Name());
                 }
             }
             Button(R(1200,658,260,65),line==2 ? "Crack crystal" : line==3 ? "Claim reward" : "Next",Primary,true,21);

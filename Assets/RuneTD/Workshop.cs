@@ -4,6 +4,13 @@ namespace RuneTD
 {
     public enum SupplyKind { Ink, Pin, Seal, Crest, Scrap }
 
+    // Keep stock indices and old identifiers stable for existing inventories.
+    public static class Inclusions
+    {
+        static readonly string[] names={"Seedstone","Twinshard","Crownstone","Starshard","Grit"};
+        public static string Name(this SupplyKind supply) => names[(int)supply];
+    }
+
     public sealed partial class Mastery
     {
         public int[] stock=new int[5];
@@ -16,12 +23,12 @@ namespace RuneTD
             {
                 for(int i=0;i<4;i++) stock[i]++;
                 stock[4]+=2;
-                return "Foundry supplies   ·   1 Ink, Pin, Seal and Crest   ·   2 Scrap";
+                return "Four inclusions   ·   +2 Grit";
             }
             int index=(wave-2)%5;
             int quantity=index==4 ? 2 : 1;
             stock[index]+=quantity;
-            return "+"+quantity+" "+(SupplyKind)index;
+            return "+"+quantity+" "+((SupplyKind)index).Name();
         }
     }
 
@@ -40,7 +47,7 @@ namespace RuneTD
             if (mat==SupplyKind.Scrap && item.rolls.Length!=Forge.Slots)
                 return "Repair only removes the fourth affix of a rare item.";
             if (mat!=SupplyKind.Scrap && NextStep(item)!=mat) return "Use the next material for this item.";
-            if (Mastery.stock[(int)mat]<Price(mat)) return "Earn more "+mat+" at the Foundry.";
+            if (Mastery.stock[(int)mat]<Price(mat)) return "Earn more "+mat.Name()+" at the Foundry.";
             return null;
         }
 

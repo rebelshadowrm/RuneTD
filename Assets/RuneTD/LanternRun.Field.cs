@@ -237,10 +237,10 @@ namespace RuneTD
                     "Check your tower trees for unspent points. Swapping keeps XP and runes on each item.";
             if (run.Mission==Contract.Foundry && run.Phase==Phase.Plan)
                 hint=run.Wave==1 ? "Enemies enter from the east. Guard the smith to earn crafting supplies." :
-                    run.Wave==2 ? "Choose a tower or rune in Inventory. Open Forge and preview a new affix before spending Ink." :
+                    run.Wave==2 ? "Choose a tower or rune in Inventory. Open Forge and preview a new affix before spending Seedstone." :
                     run.Wave==4 ? "Filter for Rare in Inventory. Compare your new Arrow with your own work." :
                     run.BossWave ? $"{run.BossName} approaches from the east. Defend the smith." :
-                    "Use Scrap on a four-affix rare to recover a Crest. Your gear keeps its tree and sockets.";
+                    "Use Grit on a four-affix rare to recover a Starshard. Your gear keeps its tree and sockets.";
             if (!run.Returning && !run.Drill && run.Phase==Phase.Plan && run.Count>0)
             {
                 switch(run.Wave)

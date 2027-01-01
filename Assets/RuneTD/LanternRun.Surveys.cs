@@ -49,7 +49,7 @@ namespace RuneTD
             Text(R(230,66,820,65),"Pell’s expeditions",43,Cream,true,-1);
             var native=Habitat.For(site);
             Text(R(232,132,1030,40),native.Summary,21,Mint,false,-1);
-            Text(R(1166,81,315,62),$"{m.Scrap} Scrap",31,Gold,true,1);
+            Text(R(1166,81,315,62),$"{m.Scrap} Grit",31,Gold,true,1);
             Flourish(800,196,1370);
             Text(R(109,221,450,52),"Destination",28,Gold,true,-1);
             for(int i=0;i<Survey.Names.Length;i++)
@@ -65,7 +65,7 @@ namespace RuneTD
                 Button(R(873+(i-1)*194,248,181,57),(active && tier==i ? "›   " : "")+$"Tier {i}",active ? null : ()=>tier=level,tier==i,20);
             }
             Text(R(583,320,858,39),$"+{route.HealthPercent}% enemy health    ·    {route.Warning}",21,Ice,false,-1);
-            Text(R(582,371,860,41),"Each optional risk adds 1 Scrap, 10 XP and 1 item level.",19,Muted,false,-1);
+            Text(R(582,371,860,41),"Each optional risk adds 1 Grit, 10 XP and 1 item level.",19,Muted,false,-1);
             Button(R(582,426,263,61),route.Has(Risk.Reach) ? "Reach   ·   On" : "Reach   ·   Off",
                 active ? null : ()=>risks^=Risk.Reach,route.Has(Risk.Reach),21);
             Button(R(1134,426,310,61),route.Has(Risk.Fury) ? "Fury   ·   On" : "Fury   ·   Off",
@@ -75,7 +75,7 @@ namespace RuneTD
             Button(R(855,426,269,61),route.Has(Risk.Migration) ? "Migration   ·   On" : "Migration   ·   Off",
                 active ? null : ()=>risks^=Risk.Migration,route.Has(Risk.Migration),20);
             Text(R(850,491,280,45),native.Visitors,18,route.Has(Risk.Migration) ? Mint : Muted);
-            Text(R(584,555,868,42),$"Victory    ·    {route.Prize} Scrap    ·    {route.Experience} XP    ·    Rare Arrow base, item level {route.ItemLevel}",22,Gold,false,-1,true);
+            Text(R(584,555,868,42),$"Victory    ·    {route.Prize} Grit    ·    {route.Experience} XP    ·    Rare Arrow base, item level {route.ItemLevel}",22,Gold,false,-1,true);
             Text(R(584,608,862,78),active ? $"Wave {ticket.wave}    ·    "+(ticket.spent || ticket.state==Outcome.Retry ? "Last attempt" : "One free retry left")+
                 "\nLeaving during combat counts as a loss. No loot before victory." :
                 "One free retry per expedition. Quitting mid-wave counts as a loss.\nOn defeat you lose the entry fee. Loot is paid only on victory.",21,Cream,false,-1);
@@ -88,9 +88,9 @@ namespace RuneTD
                 return;
             }
             var error=m.Refusal(route);
-            Text(R(550,737,556,101),error ?? (ticket.state==Outcome.None ? "Earn more Scrap in Ash Foundry." :
+            Text(R(550,737,556,101),error ?? (ticket.state==Outcome.None ? "Earn more Grit in Ash Foundry." :
                 $"Last trip    ·    Tier {ticket.tier}    ·    {ticket.state} on wave {ticket.wave}")+"\nEntry is charged immediately.",19,error==null ? Muted : Red,false,-1);
-            Button(R(1114,751,375,77),$"Enter for {tier} Scrap",error==null ? ()=>Buy(route) : null,true,23);
+            Button(R(1114,751,375,77),$"Enter for {tier} Grit",error==null ? ()=>Buy(route) : null,true,23);
         }
     }
 }
