@@ -218,14 +218,19 @@ namespace RuneTD
             Tap(710,844); yield return null;
             for(int choice=0;choice<6;choice++)
             {
-                Tap(260+500*(choice/2),490+186*(choice%2)); yield return null;
+                var face=Faces[choice];
+                Tap((int)(face.x*1600/1672),(int)(face.y*900/941)); yield return null;
+                Check(builder==Guild.Order[choice],"Tavern character "+choice);
+                Tap((int)Seal((choice+1)%6).x,752); yield return null;
+                Check(builder==Guild.Order[(choice+1)%6],"Alternate portrait");
+                Tap((int)Seal(choice).x,752); yield return null;
                 Check(builder==Guild.Order[choice],"Select builder "+choice);
                 Tap(703,837); yield return null;
                 Check(talents && inspected==Guild.Region(builder)*4,"Passive start");
                 if (builder==Builder.Hag) Capture("attunement");
                 Tap(1339,714); yield return null;
             }
-            Tap(810,490); yield return null;
+            Tap(628,270); yield return null;
             Capture("builders");
             Tap(990,838); yield return null;
             Tap(1300,779); yield return null;
@@ -780,6 +785,7 @@ namespace RuneTD
             // Take a second builder through a fresh socket-free rescue and a full replay.
             Tap(1240,474); yield return null;
             Check(builder==Builder.Hag && roster.hag.pack.towers.Count==0,"Fresh Hag");
+            Capture("hagChoice");
             for (int attempt=0;attempt<2;attempt++)
             {
                 Tap(990,838); yield return null;
@@ -839,7 +845,7 @@ namespace RuneTD
                 Check(page==Page.Builders && again.hag.clears==attempt+1 && again.hag.xp==50 &&
                       again.hag.Points==1 && again.oren.Has(Gift.Volley),"One level across repeats");
             }
-            Tap(294,476); yield return null;
+            Tap(160,280); yield return null;
             Tap(990,838); yield return null;
             Tap(1300,703); yield return null;
             Tap(1300,703); yield return null;

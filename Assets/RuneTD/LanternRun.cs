@@ -487,10 +487,14 @@ namespace RuneTD
             if (page == Page.Builders && !talents)
             {
                 int index=Array.IndexOf(Guild.Order,builder);
-                if (kb.leftArrowKey.wasPressedThisFrame) builder=Guild.Order[(index+4)%6];
-                if (kb.rightArrowKey.wasPressedThisFrame) builder=Guild.Order[(index+2)%6];
-                if (kb.upArrowKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame)
-                    builder=Guild.Order[index^1];
+                int direction=kb.leftArrowKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame ? -1 :
+                    kb.rightArrowKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame ? 1 : 0;
+                if (direction!=0)
+                {
+                    builder=Guild.Order[(index+direction+6)%6];
+                    focus=-1;
+                    pointer=Seal(Array.IndexOf(Guild.Order,builder));
+                }
             }
             if (page != Page.Field || meterOpen || reviewing || paused || inspecting || swapping || treeItem!=null || transfer != null || run.Phase == Phase.Report) return;
             if (kb.iKey.wasPressedThisFrame) { TogglePack(); return; }
