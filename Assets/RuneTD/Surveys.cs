@@ -3,7 +3,7 @@ using System;
 namespace RuneTD
 {
     [Flags]
-    public enum Risk { None=0, Reach=1, Fury=2 }
+    public enum Risk { None=0, Reach=1, Fury=2, Migration=4 }
 
     public readonly struct Survey
     {
@@ -13,15 +13,15 @@ namespace RuneTD
         public const int MaxTier=3;
         public static readonly string[] Names={"Glowstone Mine","East Hoist","Lower Sluice","Ash Foundry","Jade Spillway","Sealed Vault"};
         public Survey(Contract site,int tier,Risk risks) { Site=site; Tier=tier; Risks=risks; }
-        public bool Valid => (uint)Site<Names.Length && Tier>=1 && Tier<=MaxTier && (uint)Risks<=3;
+        public bool Valid => (uint)Site<Names.Length && Tier>=1 && Tier<=MaxTier && (uint)Risks<=7;
         public bool Has(Risk mod) => (Risks&mod)!=0;
-        public int Bonus => (Has(Risk.Reach) ? 1 : 0)+(Has(Risk.Fury) ? 1 : 0);
+        public int Bonus => (Has(Risk.Reach) ? 1 : 0)+(Has(Risk.Fury) ? 1 : 0)+(Has(Risk.Migration) ? 1 : 0);
         public int HealthPercent => Tier*15;
         public int Prize => Tier+1+Bonus;
         public int Experience => 25*Tier+10*Bonus;
         public int ItemLevel => 3+2*Tier+Bonus;
         public string Warning => Site==Contract.Vault ? "Eclipse reduces ridge range by 1 m." :
-            Site==Contract.Spillway ? "Surges speed up beetles by 50%." :
+            Site==Contract.Spillway ? "Surges speed up enemies by 50%." :
             Site==Contract.Rescue ? "Boss on wave 10." : "Bosses on waves 5 and 10.";
     }
 

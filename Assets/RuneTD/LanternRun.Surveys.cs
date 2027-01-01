@@ -47,7 +47,8 @@ namespace RuneTD
             Frame(R(54,41,1492,820),Copper,Ink);
             Emblem(builder,R(103,70,100,100));
             Text(R(230,66,820,65),"Pell’s expeditions",43,Cream,true,-1);
-            Text(R(232,132,1030,40),"Glowstone dust draws fresh swarms. Hold the cart for ten waves.",21,Muted,false,-1);
+            var native=Habitat.For(site);
+            Text(R(232,132,1030,40),native.Summary,21,Mint,false,-1);
             Text(R(1166,81,315,62),$"{m.Scrap} Scrap",31,Gold,true,1);
             Flourish(800,196,1370);
             Text(R(109,221,450,52),"Destination",28,Gold,true,-1);
@@ -65,12 +66,15 @@ namespace RuneTD
             }
             Text(R(583,320,858,39),$"+{route.HealthPercent}% enemy health    ·    {route.Warning}",21,Ice,false,-1);
             Text(R(582,371,860,41),"Each optional risk adds 1 Scrap, 10 XP and 1 item level.",19,Muted,false,-1);
-            Button(R(582,426,418,61),route.Has(Risk.Reach) ? "Reach   ·   On" : "Reach   ·   Off",
+            Button(R(582,426,263,61),route.Has(Risk.Reach) ? "Reach   ·   On" : "Reach   ·   Off",
                 active ? null : ()=>risks^=Risk.Reach,route.Has(Risk.Reach),21);
-            Button(R(1020,426,425,61),route.Has(Risk.Fury) ? "Fury   ·   On" : "Fury   ·   Off",
+            Button(R(1134,426,310,61),route.Has(Risk.Fury) ? "Fury   ·   On" : "Fury   ·   Off",
                 active ? null : ()=>risks^=Risk.Fury,route.Has(Risk.Fury),21);
-            Text(R(582,491,418,45),"Enemy attacks reach 1 m farther.",19,Muted);
-            Text(R(1020,491,425,45),"Each enemy hit deals 4 more damage.",19,Muted);
+            Text(R(582,491,263,45),"+1 m attack range",19,Muted);
+            Text(R(1134,491,310,45),"+4 damage per hit",19,Muted);
+            Button(R(855,426,269,61),route.Has(Risk.Migration) ? "Migration   ·   On" : "Migration   ·   Off",
+                active ? null : ()=>risks^=Risk.Migration,route.Has(Risk.Migration),20);
+            Text(R(850,491,280,45),native.Visitors,18,route.Has(Risk.Migration) ? Mint : Muted);
             Text(R(584,555,868,42),$"Victory    ·    {route.Prize} Scrap    ·    {route.Experience} XP    ·    Rare Arrow base, item level {route.ItemLevel}",22,Gold,false,-1,true);
             Text(R(584,608,862,78),active ? $"Wave {ticket.wave}    ·    "+(ticket.spent || ticket.state==Outcome.Retry ? "Last attempt" : "One free retry left")+
                 "\nLeaving during combat counts as a loss. No loot before victory." :

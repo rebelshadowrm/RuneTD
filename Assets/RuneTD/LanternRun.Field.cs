@@ -146,11 +146,80 @@ namespace RuneTD
             Bar(R(478,128,324,9),left/(float)ticks,tint);
         }
 
+        Texture2D bestiary;
+        // Split the three rows at the transparent gaps between individual sprites.
+        static readonly int[] MonsterTop={0,284,568,887};
+        static readonly int[,] Edges={
+            {0,292,590,883,1184,1464,1774},
+            {0,294,598,883,1182,1492,1774},
+            {0,302,579,887,1173,1485,1774}
+        };
+
+        void Monster(Habitat pool,int row,Rect dest,bool reverse=false)
+        {
+            if (!bestiary) bestiary=Resources.Load<Texture2D>("Bestiary");
+            int i=(int)pool.Site;
+            float u=Edges[row,i]/1774f,v=Edges[row,i+1]/1774f;
+            GUI.DrawTextureWithTexCoords(dest,bestiary,R(reverse ? v : u,1-MonsterTop[row+1]/887f,
+                reverse ? u-v : v-u,(MonsterTop[row+1]-MonsterTop[row])/887f));
+        }
+
+        static Color Tint(Element type) => type==Element.Fire ? RGB(0xff8b39) : type==Element.Ice ? Ice :
+            type==Element.Lightning ? RGB(0xffe875) : type==Element.Mystic ? RGB(0xdb9aff) : Cream;
+
+        static void ArrowHead(Vector2 tip,Vector2 direction)
+        {
+            var side=Vector2.Perpendicular(direction);
+            var tail=tip-direction*31;
+            Beam(tail,tip,5,Ink);
+            Beam(tail,tip,2,Gold);
+            for(int sign=-1;sign<=1;sign+=2)
+            {
+                Beam(tip,tip-direction*9+sign*side*4,3,Cream);
+                Beam(tail,tail-direction*7+sign*side*4,4,Red);
+            }
+        }
+
+        // Instant skills retain their original hit tick. These short trails are
+        // cosmetic. Longbow arrows use actual flight coordinates below.
+        void AttackTrail(Strike hit,Vector2 end)
+        {
+            var start=ScreenPoint(hit.From)-Vector2.up*54;
+            float t=Mathf.Clamp01(hit.Age/.15f);
+            var p=Vector2.Lerp(start,end,t);
+            if (hit.Chain)
+            {
+                var kink=(start+end)*.5f+Vector2.up*23;
+                var light=Fade(Ice,1-t);
+                Beam(start,kink,5,light);
+                Beam(kink,end,4,light);
+            }
+            else if (hit.Family==TowerBase.Cannon)
+            {
+                if (t<1)
+                {
+                    p.y-=160*t*(1-t);
+                    Ring(p,10,Gold);
+                    Gem(p,13,Panel);
+                    Gem(p+new Vector2(-3,-4),5,Cream);
+                }
+                else Ring(end,12+(hit.Age-.15f)*385,Fade(Gold,1-(hit.Age-.15f)/.14f));
+            }
+            else if (t<1)
+            {
+                if (hit.Family==TowerBase.Arrow) ArrowHead(p,(end-start).normalized);
+                else if (hit.Family==TowerBase.Bounce) Ring(p,10,Gold);
+                else if (hit.Family==TowerBase.Vanguard)
+                    Beam(end+new Vector2(-27,23),end+new Vector2(27,-23),6,Fade(Cream,1-t));
+                else Ring(end,8+t*31,Fade(Mint,1-t));
+            }
+        }
+
         void Field()
         {
             DrawCliffs();
             string hint = run.Phase==Phase.Fight ? "Select a tower to inspect it.   •   Gear and placement unlock between waves."
-                : run.Count==0 ? "Place a tower on the trail, floor or ridge.   •   Stop the beetles before they reach the cart."
+                : run.Count==0 ? "Place a tower on the trail, floor or ridge.   •   Stop the swarm before they reach the cart."
                 : "Protect the cart. Three breaches lose the wave.   •   Select a tower to move it or inspect its gear.";
             if (run.Drill) hint=run.Phase==Phase.Plan
                 ? "Practice only   •   Place all four towers. Use Vanguard to draw fire and Chime to protect nearby allies."
@@ -167,11 +236,11 @@ namespace RuneTD
                     run.BossWave ? $"{run.BossName} arrives from the west. Keep the gate secure." :
                     "Check your tower trees for unspent points. Swapping keeps XP and runes on each item.";
             if (run.Mission==Contract.Foundry && run.Phase==Phase.Plan)
-                hint=run.Wave==1 ? "Enemies enter from the east. Guard the smith to earn a workbench and supplies." :
+                hint=run.Wave==1 ? "Enemies enter from the east. Guard the smith to earn crafting supplies." :
                     run.Wave==2 ? "Choose a tower or rune in Inventory. Open Forge and preview a new affix before spending Ink." :
                     run.Wave==4 ? "Filter for Rare in Inventory. Compare your new Arrow with your own work." :
                     run.BossWave ? $"{run.BossName} approaches from the east. Defend the smith." :
-                    "Use Scrap to remove the last affix and recover its material. Your gear keeps its tree and sockets.";
+                    "Use Scrap on a four-affix rare to recover a Crest. Your gear keeps its tree and sockets.";
             if (!run.Returning && !run.Drill && run.Phase==Phase.Plan && run.Count>0)
             {
                 switch(run.Wave)
@@ -201,6 +270,8 @@ namespace RuneTD
                     (run.BossWave ? "   "+run.BossName+" approaches." : ""));
                 DrawHazard(surge);
             }
+            if (run.Phase==Phase.Plan && run.Paid && run.Route.Has(Risk.Migration))
+                hint+="    ·    Visitors   "+Habitat.For(run.Mission).Visitors;
             TowerItem preview = placing ?? pinned;
             if (preview!=null)
             {
@@ -278,12 +349,12 @@ namespace RuneTD
                     if (e.Attack==Attack.Slash)
                         pos=Vector2.Lerp(pos,ScreenPoint(e.Target.Position),.58f*Mathf.Pow((8-e.Windup)/7f,3));
                 }
-                if (e.Boss) GUI.color=Gold;
-                else if (e.Attack==Attack.Spit) GUI.color=Ice;
-                Cell(sheet,3,Square(pos-Vector2.up*(12+2*Mathf.Sin(e.Age)),e.Boss ? 143 : 89),!e.Reverse);
-                GUI.color=Color.white;
-                if (e.Attack!=Attack.None) Text(R(pos.x-69,pos.y-84,138,30),
-                    e.Boss ? run.BossName : e.Sapper ? $"#{e.Number} Sapper" : $"#{e.Number}  {e.Attack}",16,e.Attack==Attack.Spit ? Ice : Cream,false,0,true);
+                bool ranged=e.Attack==Attack.Spit;
+                float gait=e.Windup>0 ? 0 : Mathf.Abs(Mathf.Sin(e.Age*.75f));
+                Monster(e.Habitat,e.Boss ? 2 : ranged ? 1 : 0,
+                    Square(pos-Vector2.up*(14+5*gait),e.Boss ? 111 : 69),e.Reverse);
+                if (e.Attack!=Attack.None) Text(R(pos.x-85,pos.y-87,170,30),
+                    e.Boss ? run.BossName : ranged ? e.Habitat.Ranged : e.Habitat.Ground,16,Tint(e.Element),false,0,true);
                 Bar(R(pos.x-31,pos.y-54,62,10),(float)e.Health/e.MaxHealth,e.Fire!=null ? Gold : e.ShockUntil>run.Clock ? Ice : Red);
             }
             foreach (var e in run.Enemies)
@@ -296,8 +367,7 @@ namespace RuneTD
             {
                 var p=ScreenPoint(flight.Position);
                 var dir=(ScreenPoint(flight.Target.Position)-p).normalized;
-                Beam(p-dir*27,p,5,Gold);
-                Gem(p,10,Cream);
+                ArrowHead(p,dir);
             }
             foreach (var hit in strikes)
             {
@@ -318,15 +388,15 @@ namespace RuneTD
                     Text(R(end.x-55,end.y-108-hit.Age*62,110,43),$"{hit.Damage}",24,color,true);
                     continue;
                 }
-                if (hit.Direct && hit.Age<.22f)
-                    Beam(ScreenPoint(hit.From)-Vector2.up*64,end,4,Fade(Gold,1-hit.Age/.22f));
+                if (hit.Direct && hit.Age<.29f) AttackTrail(hit,end);
                 Text(R(end.x-36,end.y-67-hit.Age*55,72,33),hit.Damage.ToString(),24,
                      Fade(hit.Direct ? Cream : Red,1-hit.Age),true);
             }
             Frame(R(0,0,1600,67),Copper,Ink);
             Text(R(24,6,301,53),run.Paid ? $"T{run.Route.Tier}   {run.Location}" : run.Location,run.Paid ? 22 : 28,Cream,true,-1);
             Text(R(308,6,190,53),run.Drill ? "DRILL" : $"WAVE   {run.Wave} / {MineDefense.LastWave}",21,Gold,false,0,true);
-            Cell(sheet,3,R(506,0,64,64));
+            var pool=Habitat.For(run.Mission);
+            Monster(pool,run.BossWave ? 2 : 0,R(511,5,55,55));
             Text(R(574,6,170,53),$"{run.Kills} / {run.Size} slain",21,Cream,false,-1);
             Text(R(748,6,172,53),run.Brace ? "Cart  +  Brace" : "Cart",21,Ice,false,1,true);
             for (int i=0;i<3;i++) Gem(new Vector2(950+35*i,33),20,run.Cargo>i ? Ice : Edge);
@@ -379,13 +449,14 @@ namespace RuneTD
             if (target==null) return;
             Vector2 a=ScreenPoint(e.Position), b=ScreenPoint(target.Position)-Vector2.up*36;
             Color color=hateful ? RGB(0xe7a0ff) : Red;
-            Beam(a,b,7,Fade(Ink,.77f));
-            Beam(a,b,3,color);
+            Ring(b,16+e.Windup*2,color);
             float phase=(8-e.Windup)/7f;
             if (e.Attack==Attack.Spit)
             {
-                Gem(Vector2.Lerp(a,b,phase),16,color);
-                Gem(Vector2.Lerp(a,b,Mathf.Max(0,phase-.12f)),9,color);
+                var bolt=Vector2.Lerp(a,b,phase)-Vector2.up*(78*phase*(1-phase));
+                Ring(bolt,10,color);
+                Gem(bolt,15,Tint(e.Element));
+                Gem(bolt-(b-a).normalized*15,8,Tint(e.Element));
             }
             else
             {
@@ -433,7 +504,7 @@ namespace RuneTD
             Button(R(1280,198,260,54),"Combat details",OpenMeter);
             Frame(R(350,166,900,568),Copper,Ink);
             Text(R(370,199,860,70),!won ? "Cart overrun" : run.Drill ? "Line held" : run.Finished ? (run.Returning ? run.Location+" secured" : "Glowstone recovered") : $"Wave {run.Wave} cleared",42,won ? Cream : Red,true);
-            Text(R(386,276,828,45),$"{run.Kills} beetles slain    ·    {run.Cargo} crystals safe    ·    {run.Clock*.1f:0.0} seconds",22,Muted);
+            Text(R(386,276,828,45),$"{run.Kills} enemies slain    ·    {run.Cargo} crystals safe    ·    {run.Clock*.1f:0.0} seconds",22,Muted);
             Flourish(800,341,735);
             if (run.Trace.Count==0 && run.RuneEvents.Count==0) Cell(won ? gear : sheet,3,R(732,365,136,136));
             else

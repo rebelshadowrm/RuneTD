@@ -32,7 +32,7 @@ namespace RuneTD
             ImpactShot(d,first,weapon,ShotBonus(d,weapon));
 
         // Only primary contacts start chains. Each branch gets a fresh visited set.
-        void ImpactShot(Defender d,Crawler first,Weapon weapon,int bonus)
+        internal void ImpactShot(Defender d,Crawler first,Weapon weapon,int bonus)
         {
             var visited=new HashSet<Crawler>();
             Crawler primary=first, previous=null;

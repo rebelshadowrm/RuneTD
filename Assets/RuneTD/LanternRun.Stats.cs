@@ -53,7 +53,7 @@ namespace RuneTD
                 if (i%2==0) Fill(R(813,top,605,39),Ink);
                 Text(R(833,top,565,39),sources[n],19,Cream,false,-1);
             }
-            Text(R(157,712,600,74),"Area increases splash radius. Armor reduces each hit.\nResistance mitigates up to 75%. Gain uses the full stat.",18,Muted,false,-1);
+            Text(R(157,712,600,74),"Area increases splash radius. Armor reduces physical hits.\nResistance mitigates up to 75%. Gain uses the full stat.",18,Muted,false,-1);
             Button(R(790,723,190,60),"Previous",statPage>0 ? ()=>statPage-- : null);
             Button(R(991,723,190,60),"Next",(statPage+1)*rows<sources.Count ? ()=>statPage++ : null);
             Button(R(1194,723,251,60),"Back",Back,true);

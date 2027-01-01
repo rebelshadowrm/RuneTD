@@ -71,16 +71,16 @@ static class CheckEngine
         var guard=g.Pack.AddBase("Cinder",4);
         Check(g.Place(guard,new Point(510,222)),"new variant");
         var d=g.At(0);
-        Check(g.Stats(guard).Hit==3 && g.Mitigate(d,Element.Fire,10)==6 &&
+        Check(g.Stats(guard).Hit==3 && g.Mitigate(d,Element.Fire,10)==8 &&
             g.Mitigate(d,Element.Physical,10)==8,"resistance, armor and conversion");
         guard.rolls=new[]{new Affix{stat=Stat.FireWard,tier=1,value=15}};
-        Check(g.Stats(guard).Hit==5 && g.Mitigate(d,Element.Fire,10)==5,"affix double duty");
+        Check(g.Stats(guard).Hit==5 && g.Mitigate(d,Element.Fire,10)==6,"affix double duty");
         var foe=new Crawler { Number=1, Health=200, Progress=5, Attack=Attack.Slash,Element=Element.Fire };
         g.Enemies.Add(foe);
         g.RunPassives(d,Trigger.Pulse,null,0);
         Check(foe.Threat(d)>0 && foe.Threat(d)==Crawler.Pulse(foe.Position.Distance(d.Position)),"challenge");
         for(int i=0;i<10;i++) g.Strike(foe,d,false);
-        Check(d.HP==15 && foe.Health==182,"mitigation, evasion, retaliation");
+        Check(d.HP==6 && foe.Health==182,"mitigation, evasion, retaliation");
         var bow=m.pack.AddBase("Longbow",3);
         Check(g.Place(bow,new Point(450,473)),"longbow");
         g.Shoot(g.At(1),foe,g.Stats(bow));
