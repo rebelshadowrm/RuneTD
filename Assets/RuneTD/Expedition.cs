@@ -16,7 +16,8 @@ namespace RuneTD
         public int force;
         public int insight;
         public int Level => 1 + xp / 50;
-        public int Points => Level - 1 - force - insight - Spent;
+        public int Earned => Level-1+(returnedCargo ? 1 : 0);
+        public int Points => Earned - force - insight - Spent;
 
         public void Train(bool power)
         {
@@ -29,7 +30,7 @@ namespace RuneTD
     [Serializable]
     public sealed class Roster
     {
-        public const int Version=7;
+        public const int Version=8;
         public int version=Version;
         public Mastery mara=new Mastery(), oren=new Mastery(), warden=new Mastery(),
             fletch=new Mastery(), hag=new Mastery(), cantor=new Mastery();
@@ -56,7 +57,7 @@ namespace RuneTD
                 var m=For(who);
                 if (m==null || m.xp<0 || m.xp>int.MaxValue-50 || m.clears<0 || (m.rescued && m.clears==0) ||
                     m.paidThrough<0 || m.paidThrough>=MineDefense.LastWave || m.force<0 || m.insight<0 ||
-                    (long)m.force+m.insight+m.Spent>m.Level-1 || !Grid.Connected(who,m.passives) || !m.ValidContracts() || !m.ValidStock() ||
+                    (long)m.force+m.insight+m.Spent>m.Earned || !Grid.Connected(who,m.passives) || !m.ValidContracts() || !m.ValidStock() || !m.ValidQuests(who) ||
                     m.pack==null || !m.pack.IsValid()) return false;
             }
             return true;

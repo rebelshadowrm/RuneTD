@@ -40,6 +40,10 @@ namespace RuneTD
                 Radius+=skills.Bonus(Gift.Reach,12);
                 Interval-=skills.Bonus(Gift.Draw);
                 if (Burn>0) Burn+=skills.Bonus(Gift.Kindle);
+                if (skills.Has(Discipline.Shatter) && cannon) Splash+=60;
+                if (skills.Has(Discipline.Watch)) Radius+=30;
+                if (skills.Has(Discipline.Crossfire)) Fourth+=8;
+                if (skills.Has(Discipline.Fork) && item.family==TowerBase.Arrow) Bounces++;
                 if (skills.Has(Gift.Rhythm)) Period=cadence ? 3 : 6;
             }
             if (talents!=0)
@@ -259,15 +263,17 @@ namespace RuneTD
                 if (!Drill) Drops.Roll(Wave,e.Number,e.Boss);
             }
             if (!periodic && Builder==Builder.Hag && e.Health>0)
-                Repeat(new Echo { Source=d, Enemy=e, Damage=Math.Max(1,amount/5)+Mastery.Bonus(Gift.Kindle) });
+                Repeat(new Echo { Source=d, Enemy=e, Damage=Math.Max(1,amount/5)+Mastery.Bonus(Gift.Kindle)+(Mastery.Has(Discipline.Blight) ? 2 : 0) });
             Hit?.Invoke(d,e.Position,amount,beam);
         }
+
+        public int PulseTicks => Mastery.Has(Discipline.Rally) ? 4 : 8;
 
         void Fire(Defender d)
         {
             if (d.HP==0) return;
             if (d.TauntCooldown>0) d.TauntCooldown--;
-            if (d.Tank && Clock%8==0)
+            if (d.Tank && Clock%PulseTicks==0)
                 foreach(var e in Enemies) e.AddThreat(d,Crawler.Pulse(d.Position.Distance(e.Position)));
             if (d.Support && Clock%16==0) Assist(d);
             if (d.Cooldown>0 && --d.Cooldown>0) return;

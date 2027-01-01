@@ -533,7 +533,35 @@ namespace RuneTD
                 }
                 roster=LoadRoster();
                 Check(roster.oren.Progress(destination).runs==1 && roster.oren.xp==(flood ? 290 : 350),"Zone reload");
+                if (flood)
+                {
+                    Check(page==Page.Ledger && roster.oren.NeedsTraining,"Ledger ready");
+                    Capture("ledger");
+                    Tap(1230,750); yield return null;
+                    roster=LoadRoster();
+                    Tap(990,838); yield return null;
+                    Check(page==Page.Ledger && roster.oren.NeedsTraining,"Resume ledger");
+                    Tap(475,620); yield return null;
+                    roster=LoadRoster();
+                    Check(page==Page.Builders && roster.oren.Has(Discipline.Watch) &&
+                        !roster.oren.Specialize(builder,1),"Pledge once");
+                }
             }
+            int points=roster.oren.Points;
+            Check(page==Page.Ending && !roster.oren.ExpeditionsUnlocked,"Cargo pending");
+            Tap(1322,654); yield return null;
+            Tap(1322,746); yield return null;
+            roster=LoadRoster();
+            Tap(990,838); yield return null;
+            Check(page==Page.Ending && line==0 && roster.oren.Points==points,"Resume ending");
+            Tap(1322,654); yield return null;
+            Capture("ending");
+            Tap(1322,654); yield return null;
+            roster=LoadRoster();
+            Check(page==Page.Builders && talents && roster.oren.Points==points+1 &&
+                roster.oren.ExpeditionsUnlocked && !roster.oren.ReturnCargo() && speaker.mute,"Final quest reward");
+            Capture("specialist");
+            Tap(1339,714); yield return null;
             // Take a second builder through a fresh socket-free rescue and a full replay.
             Tap(1240,474); yield return null;
             Check(builder==Builder.Hag && roster.hag.pack.towers.Count==0,"Fresh Hag");
@@ -650,6 +678,16 @@ namespace RuneTD
             roster=LoadRoster();
             Check(!v5.Contains("\"stock\":") && roster.IsValid() && roster.oren.stock.All(n=>n==0) &&
                 roster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,"Upgrade v5 workshop");
+            foreach (int previous in new[]{6,7})
+            {
+                string prior=JsonUtility.ToJson(roster).Replace("\"version\":"+Roster.Version,"\"version\":"+previous)
+                    .Replace(",\"discipline\":0","").Replace(",\"returnedCargo\":false","");
+                File.WriteAllText(profile,prior);
+                roster=LoadRoster();
+                Check(!recoveredBackup && !prior.Contains("\"discipline\":") && roster.IsValid() &&
+                    !roster.oren.ExpeditionsUnlocked && roster.oren.discipline==Discipline.None &&
+                    roster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,"Upgrade v"+previous+" quests");
+            }
             const string future = "{\"version\":999}";
             File.WriteAllText(profile,future);
             roster = LoadRoster();

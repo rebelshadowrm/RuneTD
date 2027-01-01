@@ -112,7 +112,7 @@ namespace RuneTD
                 if (ally==null || other.MaxHP-other.HP>ally.MaxHP-ally.HP) ally=other;
             }
             if (ally==null) return;
-            ApplyAid(d,ally,4+Mastery.Bonus(Gift.Salve,2),ally.Ward==0 ? 3 : 0);
+            ApplyAid(d,ally,4+Mastery.Bonus(Gift.Salve,2),ally.Ward==0 ? (Mastery.Has(Discipline.Chorus) ? 8 : 3) : 0);
         }
 
         internal void Strike(Crawler e,Defender d,bool secondary)
@@ -123,7 +123,7 @@ namespace RuneTD
             int absorbed=Math.Min(d.Ward,damage);
             d.Ward-=absorbed;
             if (absorbed>0) d.Protector.WaveAid+=absorbed;
-            int net=Math.Max(0,damage-absorbed-Mastery.Bonus(Gift.Plate));
+            int net=Math.Max(0,damage-absorbed-Mastery.Bonus(Gift.Plate)-(Mastery.Has(Discipline.Bulwark) ? 3 : 0));
             int debt=Builder==Builder.Hag ? net/2 : 0;
             if (debt>0)
             {
