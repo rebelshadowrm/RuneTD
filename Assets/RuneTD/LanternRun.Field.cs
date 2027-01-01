@@ -8,17 +8,29 @@ namespace RuneTD
     {
         static Vector2 ScreenPoint(Point p) => new Vector2(p.X,p.Y);
         static readonly Rect Mine = R(0,64,1280,640);
-        Texture2D cliffs;
+        Texture2D cliffs,terrain;
+        Battlefield currentMap;
 
         // Cache bands of broken rock under the actual build polygons. Sample the painted
         // floor in the top face so the strata keep the same texture as the mine.
         void DrawCliffs()
         {
+            if (currentMap!=run.Map)
+            {
+                if (cliffs) Destroy(cliffs);
+                cliffs=null;
+                currentMap=run.Map;
+                terrain=currentMap==MineMap.Layout ? mine : Resources.Load<Texture2D>(currentMap.Art);
+            }
+            GUI.DrawTexture(Mine,terrain);
             if (!cliffs)
             {
                 cliffs = new Texture2D(1280,640,TextureFormat.RGBA32,false);
                 var pixels = new Color32[1280*640];
-                foreach (var ledge in MineMap.Ledges)
+                bool jade=currentMap==Zones.Spillway, vault=currentMap==Zones.Vault;
+                Color dark=jade ? RGB(0x11291d) : vault ? RGB(0x281227) : RGB(0x0b1024);
+                Color lightStone=jade ? RGB(0xc3b174) : vault ? RGB(0xce8659) : RGB(0x6e8cbc);
+                foreach (var ledge in currentMap.Ledges)
                 {
                     int min=(int)ledge.Min(p=>p.Y), max=(int)ledge.Max(p=>p.Y);
                     for (int y=min; y<=max; y++)
@@ -47,11 +59,11 @@ namespace RuneTD
                                 float light=grain+.14f-depth*.014f;
                                 if (seam<3 || depth>relief) light*=.23f;
                                 else if (seam<6 || depth<4) light+=.27f;
-                                var rock=Color.Lerp(RGB(0x0b1024),RGB(0x6e8cbc),light);
+                                var rock=Color.Lerp(dark,lightStone,light);
                                 if (depth>relief) rock.a=.5f;
                                 pixels[index-1280*depth]=rock;
                             }
-                            pixels[index]=new Color(.48f,.59f,.71f,.14f);
+                            pixels[index]=jade || vault ? Fade(lightStone,.26f) : new Color(.48f,.59f,.71f,.14f);
                         }
                     }
                 }
@@ -59,10 +71,10 @@ namespace RuneTD
                 cliffs.Apply(false,true);
             }
             GUI.DrawTexture(Mine,cliffs);
-            foreach (var ledge in MineMap.Ledges)
+            foreach (var ledge in currentMap.Ledges)
                 for(int i=0;i<ledge.Length;i++)
                     Beam(ScreenPoint(ledge[i]),ScreenPoint(ledge[(i+1)%ledge.Length]),2,
-                         placing==null ? RGB(0x8596ad) : Ice);
+                         placing!=null ? Ice : currentMap==MineMap.Layout ? RGB(0x8596ad) : Gold);
         }
 
         static void Ring(Vector2 center, float radius, Color color)
@@ -103,9 +115,29 @@ namespace RuneTD
             Beam(Vector2.Lerp(b,tip,.93f),tip,.127f*size,Ink);
         }
 
+        void DrawHazard(bool surge)
+        {
+            var tint=surge ? Ice : RGB(0xea93ff);
+            if (run.HazardActive)
+            {
+                Fill(Mine,Fade(surge ? RGB(0x168695) : RGB(0x16042b),surge ? .15f : .32f));
+                if (surge)
+                    for (int i=0;i<24;i++)
+                    {
+                        float t=(i+run.Clock%6/6f)*.5f;
+                        Beam(ScreenPoint(run.Map.Trail(t)),ScreenPoint(run.Map.Trail(t+.22f)),6,Fade(Ice,.84f));
+                    }
+            }
+            int ticks=run.HazardActive ? run.CycleTicks-run.CalmTicks : run.CalmTicks;
+            int left=run.Phase==Phase.Plan ? ticks : run.UntilChange;
+            Frame(R(456,80,368,69),run.HazardActive ? tint : Copper,Ink);
+            Text(R(460,85,360,40),$"{run.Map.Danger}    ·    {(run.HazardActive ? "Ends in" : "Starts in")} {left/10f:0.0} s",20,
+                run.HazardActive ? tint : Cream,true);
+            Bar(R(478,128,324,9),left/(float)ticks,tint);
+        }
+
         void Field()
         {
-            GUI.DrawTexture(Mine,mine);
             DrawCliffs();
             string hint = run.Phase==Phase.Fight ? "Select a tower to inspect it.   •   Gear and placement unlock between waves."
                 : run.Count==0 ? "Choose a tower in your inventory, then place it beside the trail.   •   Stop the beetles before they reach the cart."
@@ -143,6 +175,16 @@ namespace RuneTD
                     case 10: hint="The Quarry King follows the pack. If he reaches the cart, the rescue fails."; break;
                 }
             }
+            if (run.Map.Danger!=Hazard.None)
+            {
+                bool surge=run.Map.Danger==Hazard.Surge;
+                string rule=surge ? "Surge   ·   Non-boss enemies move 50% faster for 2 s" :
+                    "Eclipse   ·   Ridge towers lose 1 m of range for 3 s";
+                hint=rule+"   •   "+(run.Phase==Phase.Fight ? "Select a tower to see its live range." :
+                    (run.Reversed ? "Enemies from the east." : "Enemies from the west.")+
+                    (run.BossWave ? "   "+run.BossName+" approaches." : ""));
+                DrawHazard(surge);
+            }
             TowerItem preview = placing ?? pinned;
             if (preview!=null)
             {
@@ -156,8 +198,8 @@ namespace RuneTD
                     string reason=run.CheckPlacement(preview,p,out var surface);
                     tint=reason!=null ? Red : Mint;
                     bool covers=false;
-                    for (int i=1;i<MineMap.Road.Length;i++)
-                        covers |= p.ToSegment(MineMap.Road[i-1],MineMap.Road[i])<=weapon.Radius;
+                    for (int i=1;i<currentMap.Road.Length;i++)
+                        covers |= p.ToSegment(currentMap.Road[i-1],currentMap.Road[i])<=weapon.Radius;
                     hint = (reason ?? $"{surface}   •   Click to place {preview.family}") +
                         (reason==null && !covers ? "   •   Out of reach of the trail!" : "") + "   •   Arrows to adjust   •   Esc cancels";
                 }
@@ -166,7 +208,7 @@ namespace RuneTD
                     Ring(ScreenPoint(p),weapon.Radius,Fade(tint,.80f));
                     for(int i=0;i<=48;i++)
                     {
-                        var step=MineMap.Trail(i*.25f);
+                        var step=currentMap.Trail(i*.25f);
                         if (step.Distance(p)<=weapon.Radius) Gem(ScreenPoint(step),11,tint);
                     }
                     if (ghost)
@@ -205,6 +247,11 @@ namespace RuneTD
                 bool hover=placing==null && Hot(R(p.x-42,p.y-100,84,132),()=>Pin(d.Item));
                 bool selected=d.Item==pinned;
                 Ring(p,35,selected ? Ice : hover ? Cream : Edge);
+                if (run.Eclipsed && d.Surface==Surface.Ridge)
+                {
+                    Ring(p,40,RGB(0xea93ff));
+                    GUI.color=RGB(0xd289fc);
+                }
                 if (d.HP==0) GUI.color=Fade(Red,.43f);
                 Art(d.Item,p-Vector2.up*40,121);
                 GUI.color=Color.white;

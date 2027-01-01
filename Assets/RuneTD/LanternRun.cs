@@ -145,6 +145,11 @@ namespace RuneTD
                     {
                         foreach (var who in Guild.Order)
                             if (loaded.For(who)!=null) loaded.For(who).stock=new int[5];
+                        loaded.version=6;
+                    }
+                    // New contract IDs must not be mistaken for a damaged v6 profile by RC5.
+                    if (loaded.version==6)
+                    {
                         loaded.version=Roster.Version;
                     }
                     if (!loaded.IsValid()) continue;
@@ -245,7 +250,7 @@ namespace RuneTD
 
         void Aim(TowerItem item)
         {
-            pointer = Slot(item)>0 ? ScreenPoint(run.Record(item.id).Position) : new Vector2(450,473);
+            pointer = Slot(item)>0 ? ScreenPoint(run.Record(item.id).Position) : run.Map==MineMap.Layout ? new Vector2(450,473) : new Vector2(392,335);
             placing = item;
             packOpen = false;
         }

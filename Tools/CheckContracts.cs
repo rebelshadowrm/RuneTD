@@ -72,6 +72,7 @@ static class CheckContracts
         Check(replay.Finished && m.xp==110 && m.clears==1 && m.Progress(Contract.Hoist).runs==1 &&
             m.Progress(Contract.Hoist).paid==0 && roster.IsValid(),"Persistent outcome");
         Console.WriteLine(who+" East Hoist clear, "+m.xp+" XP");
+        Check(m.Learn(who,Guild.Region(who)*4+1),"Spend Hoist level");
         Check(m.pack.Preview(chain.id,bounce.id).Confirm(),"Chain on Bounce");
         Sluice(who,roster,arrow,tank);
     }
@@ -111,6 +112,8 @@ static class CheckContracts
             g.Start();
             if (wave==4) Check(!g.Swap(arrow,m.pack.towers.First(t=>t.family==TowerBase.Arrow && t!=arrow)),"Fight swap");
             for (int i=0;i<500;i++) g.Tick();
+            if (g.Cargo==0)
+                Console.WriteLine("LOSS "+who+" Chime "+string.Join("/",g.At(4).Item.rolls.Select(r=>r.Description))+" kills "+g.Kills);
             Check(g.Cargo>0 && g.Phase==Phase.Report && m.xp==110+wave*5+wave/5*5,"Sluice "+who+" wave "+wave);
             g.Prepare();
         }
@@ -121,6 +124,7 @@ static class CheckContracts
         Check(drops.Guarantees.Count==0 && size==m.pack.towers.Count+m.pack.runes.Count,"Covered rewards");
         Console.WriteLine(who+" Sluice clear, "+m.xp+" XP");
         Foundry(who,roster,arrow,tank);
+        CheckZones.Run(who,roster);
     }
 
     static void Foundry(Builder who,Roster roster,TowerItem arrow,TowerItem tank)

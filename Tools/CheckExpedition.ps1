@@ -3,8 +3,8 @@ $root = Split-Path $PSScriptRoot
 $version = ((Get-Content "$root/ProjectSettings/ProjectVersion.txt")[0] -split ' ')[1]
 $mono = "$env:ProgramFiles/Unity/Hub/Editor/$version/Editor/Data/MonoBleedingEdge"
 New-Item -ItemType Directory -Force "$root/Out" | Out-Null
-$simulation = 'Expedition', 'Inventory', 'MineMap', 'MineDefense', 'Threat', 'Contacts', 'Loot', 'Builders', 'Echoes', 'Contracts', 'TowerTree', 'Gear', 'Workshop' | ForEach-Object { "$root/Assets/RuneTD/$_.cs" }
-& "$mono/bin/mono.exe" "$mono/lib/mono/4.5/mcs.exe" -langversion:latest $simulation "$PSScriptRoot/CheckExpedition.cs" "$PSScriptRoot/CheckThreat.cs" "$PSScriptRoot/CheckLoot.cs" "$PSScriptRoot/CheckBuilders.cs" "$PSScriptRoot/CheckContracts.cs" "$PSScriptRoot/CheckTrees.cs" "$PSScriptRoot/CheckGear.cs" "-out:$root/Out/CheckExpedition.exe"
+$simulation = 'Expedition', 'Inventory', 'MineMap', 'MineDefense', 'Threat', 'Contacts', 'Loot', 'Builders', 'Echoes', 'Contracts', 'TowerTree', 'Gear', 'Workshop', 'Zones' | ForEach-Object { "$root/Assets/RuneTD/$_.cs" }
+& "$mono/bin/mono.exe" "$mono/lib/mono/4.5/mcs.exe" -langversion:latest $simulation "$PSScriptRoot/CheckExpedition.cs" "$PSScriptRoot/CheckThreat.cs" "$PSScriptRoot/CheckLoot.cs" "$PSScriptRoot/CheckBuilders.cs" "$PSScriptRoot/CheckContracts.cs" "$PSScriptRoot/CheckTrees.cs" "$PSScriptRoot/CheckGear.cs" "$PSScriptRoot/CheckZones.cs" "-out:$root/Out/CheckExpedition.exe"
 if ($LASTEXITCODE) { throw "Compile failed" }
 & "$mono/bin/mono.exe" "$root/Out/CheckExpedition.exe"
 if ($LASTEXITCODE) { throw "Checks failed" }

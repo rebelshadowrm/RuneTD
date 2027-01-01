@@ -9,7 +9,7 @@ namespace RuneTD
         static int Sum(Stat stat,TowerItem item,RuneItem type,RuneItem aug,RuneItem mod) =>
             item.Bonus(stat)+(type?.Bonus(stat) ?? 0)+(aug?.Bonus(stat) ?? 0)+(mod?.Bonus(stat) ?? 0);
 
-        public Weapon(TowerItem item, RuneItem type, int level, bool survey, bool cadence=false, Mastery skills=null, bool haste=false, int talents=0, RuneItem aug=null, RuneItem mod=null)
+        public Weapon(TowerItem item, RuneItem type, int level, bool survey, bool cadence=false, Mastery skills=null, bool haste=false, int talents=0, RuneItem aug=null, RuneItem mod=null,int rangeAdjustment=0)
         {
             bool cannon = item.family == TowerBase.Cannon;
             Hit = (cannon ? 7 : 4) + level - 1;
@@ -27,6 +27,7 @@ namespace RuneTD
             Burn = type?.family == RuneBase.Ignite ? 2 : 0;
             Hit+=Sum(Stat.Impact,item,type,aug,mod);
             Radius+=Sum(Stat.Reach,item,type,aug,mod)+(item.frame==FrameKind.Longbow ? 45 : item.frame==FrameKind.Repeater ? -15 : 0);
+            Radius+=rangeAdjustment;
             Interval-=Sum(Stat.Speed,item,type,aug,mod);
             Fourth=Sum(Stat.Volley,item,type,aug,mod)+(skills?.Fourth ?? 0);
             Splash+=Sum(Stat.Blast,item,type,aug,mod);
@@ -76,7 +77,9 @@ namespace RuneTD
         public bool Boss, Reverse, Sapper;
         public int Health, MaxHealth, Age, Period;
         public float Progress;
-        public Point Position => MineMap.Trail(Reverse ? Math.Max(0,12-Progress) : Progress);
+        public Battlefield Map=MineMap.Layout;
+        public int BoostTicks;
+        public Point Position => Map.Trail(Reverse ? Math.Max(0,12-Progress) : Progress);
         public Defender IgnitedBy;
         public int Ticks, Burn, NextTick;
     }
@@ -123,6 +126,7 @@ namespace RuneTD
             if (!mastery.CanEnter(mission) || (drill && mission!=Contract.Rescue))
                 throw new InvalidOperationException("Contract locked");
             Mission=mission;
+            Map=Zones.For(mission);
             Drill=drill;
             Mastery=drill ? new Mastery() : mastery;
             Builder = builder;
@@ -158,12 +162,12 @@ namespace RuneTD
             var aug=incoming?.Slot==Socket.Augment ? incoming : Pack.Equipped(item.id,Socket.Augment);
             var mod=incoming?.Slot==Socket.Modification ? incoming : Pack.Equipped(item.id,Socket.Modification);
             return new Weapon(item,type,Level(item),Builder==Builder.Oren,aug?.family==RuneBase.Cadence,
-                Mastery,aug?.family==RuneBase.Haste,mask,aug,mod);
+                Mastery,aug?.family==RuneBase.Haste,mask,aug,mod,RangeAdjustment(item));
         }
 
         public string CheckPlacement(TowerItem item, Point p, out Surface surface)
         {
-            string error = MineMap.Check(p, out surface, Reversed);
+            string error = Map.Check(p, out surface, Reversed);
             if (Phase!=Phase.Plan || item==null || Pack.FindTower(item.id)!=item) return "Select an owned tower";
             if (Mastery.Level<item.Required) return "Requires builder level "+item.Required;
             if (error != null) return error;
@@ -315,7 +319,8 @@ namespace RuneTD
             {
                 if (e.Health<=0) continue;
                 if (Attacking(e)) continue;
-                e.Progress=++e.Age/(e.Boss ? 18f : e.Sapper ? 10f : 12f);
+                if (Surging && !e.Boss) e.BoostTicks++;
+                e.Progress=(++e.Age+e.BoostTicks*.5f)/(e.Boss ? 18f : e.Sapper ? 10f : 12f);
                 if (e.Progress<12) continue;
                 if (e.Boss) { Cargo=0; Brace=false; }
                 else if (!Brace) Cargo--;

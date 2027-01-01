@@ -413,7 +413,7 @@ namespace RuneTD
             Tap(280,833); yield return null;
             Check(chapter==0,"Return to mines");
             Tap(1260,833); yield return null;
-            Tap(800,682); yield return null;
+            Tap(282,682); yield return null;
             Check(run.Mission==Contract.Foundry && !run.Mastery.Workshop,"Foundry entry");
             var original=run.Pack.FindTower(arrow.id);
             string originalTree=JsonUtility.ToJson(original.tree);
@@ -482,6 +482,58 @@ namespace RuneTD
             roster=LoadRoster();
             Check(roster.oren.xp==230 && roster.oren.Progress(Contract.Foundry).runs==1 &&
                 roster.oren.pack.FindTower(arrow.id).rolls.Length==4 && speaker.mute,"Foundry persisted");
+            Tap(703,837); yield return null;
+            foreach (int node in new[]{4,6,7})
+            {
+                var pos=NodePosition(node);
+                Tap((int)pos.x,(int)pos.y); yield return null;
+                Tap(1092,709); yield return null;
+            }
+            Tap(1339,714); yield return null;
+            Check(LoadRoster().oren.Has(Gift.Powder),"Survey cluster");
+            foreach (var destination in new[]{Contract.Spillway,Contract.Vault})
+            {
+                bool flood=destination==Contract.Spillway;
+                Tap(990,838); yield return null;
+                Check(chapter==1 && page==Page.Contracts,"Upper contracts");
+                if (flood) Capture("journey");
+                Tap(flood ? 800 : 1300,682); yield return null;
+                Check(run.Mission==destination && run.Count==0 && run.Level(run.Pack.FindTower(arrow.id))==1,
+                    "New map "+destination);
+                var places=flood ? new[]{new Point(373,351),new Point(843,435),new Point(610,290),
+                    new Point(162,529),new Point(284,319)} :
+                    new[]{new Point(873,354),new Point(323,568),new Point(645,408),
+                    new Point(1060,516),new Point(944,303)};
+                for(int i=0;i<5;i++)
+                {
+                    if (!packOpen) { Tap(1400,740); yield return null; }
+                    int index=run.Pack.towers.FindIndex(t=>t.family==team[i]);
+                    ScrollPack(index/PageSize-packPage); yield return null;
+                    Tap(150,209+47*(index%PageSize)); yield return null;
+                    Tap(220,632); yield return null;
+                    Tap((int)places[i].X,(int)places[i].Y); yield return null;
+                    Check(run.Count==i+1,"Zone placement "+i);
+                }
+                Tap(120,807); yield return null;
+                int range=run.Stats(pinned).Radius;
+                Check(terrain && currentMap==run.Map && pinned==run.At(0).Item,"Zone terrain");
+                Capture(flood ? "spillway" : "vault");
+                for(int wave=1;wave<=10;wave++)
+                {
+                    Tap(1410,801); yield return null;
+                    if (wave==5)
+                    {
+                        Until(run.CalmTicks+8); yield return null;
+                        Check(run.HazardActive && run.Stats(pinned).Radius==range-(flood ? 0 : 50),"Hazard");
+                        Capture(flood ? "surge" : "eclipse");
+                    }
+                    Until(); yield return null;
+                    Check(run.Phase==Phase.Report && run.Cargo>0,destination+" wave "+wave);
+                    Tap(1000,666); yield return null;
+                }
+                roster=LoadRoster();
+                Check(roster.oren.Progress(destination).runs==1 && roster.oren.xp==(flood ? 290 : 350),"Zone reload");
+            }
             // Take a second builder through a fresh socket-free rescue and a full replay.
             Tap(1240,474); yield return null;
             Check(builder==Builder.Hag && roster.hag.pack.towers.Count==0,"Fresh Hag");
