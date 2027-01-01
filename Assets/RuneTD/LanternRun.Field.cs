@@ -140,7 +140,7 @@ namespace RuneTD
         {
             DrawCliffs();
             string hint = run.Phase==Phase.Fight ? "Select a tower to inspect it.   •   Gear and placement unlock between waves."
-                : run.Count==0 ? "Choose a tower in your inventory, then place it beside the trail.   •   Stop the beetles before they reach the cart."
+                : run.Count==0 ? "Place a tower on the trail, floor or ridge.   •   Stop the beetles before they reach the cart."
                 : "Protect the cart. Three breaches lose the wave.   •   Select a tower to move it or inspect its gear.";
             if (run.Drill) hint=run.Phase==Phase.Plan
                 ? "Practice only   •   Place all four towers. Use Vanguard to draw fire and Chime to protect nearby allies."
@@ -204,7 +204,7 @@ namespace RuneTD
                     bool covers=false;
                     for (int i=1;i<currentMap.Road.Length;i++)
                         covers |= p.ToSegment(currentMap.Road[i-1],currentMap.Road[i])<=weapon.Radius;
-                    hint = (reason ?? $"{surface}   •   Click to place {preview.family}") +
+                    hint = (reason ?? $"{(surface==Surface.Ridge ? "Ridge  ·  Z1" : "Ground  ·  Z0")}   •   Click to place {preview.Name}") +
                         (reason==null && !covers ? "   •   Out of reach of the trail!" : "") + "   •   Arrows to adjust   •   Esc cancels";
                 }
                 if (!ghost || Mine.Contains(pointer))
@@ -221,28 +221,13 @@ namespace RuneTD
                         GUI.color=Fade(tint,.84f);
                         Art(placing,pointer-Vector2.up*40,121);
                         GUI.color=Color.white;
+                        Gem(pointer,9,tint);
                     }
                 }
             }
             var cart=ScreenPoint(run.Cart);
             Cell(sheet,2,Square(cart-Vector2.up*21,144));
             if (breachAge<1.5f) Text(R(run.Reversed ? 18 : 1040,223,230,40),impact,22,Red,true);
-            foreach(var e in run.Enemies)
-            {
-                var pos=ScreenPoint(e.Position);
-                if (e.Windup>0)
-                {
-                    if (e.Attack==Attack.Slash)
-                        pos=Vector2.Lerp(pos,ScreenPoint(e.Target.Position),.58f*Mathf.Pow((8-e.Windup)/7f,3));
-                }
-                if (e.Boss) GUI.color=Gold;
-                else if (e.Attack==Attack.Spit) GUI.color=Ice;
-                Cell(sheet,3,Square(pos-Vector2.up*(12+2*Mathf.Sin(e.Age)),e.Boss ? 143 : 89),!e.Reverse);
-                GUI.color=Color.white;
-                if (e.Attack!=Attack.None) Text(R(pos.x-69,pos.y-84,138,30),
-                    e.Boss ? run.BossName : e.Sapper ? $"#{e.Number} Sapper" : $"#{e.Number}  {e.Attack}",16,e.Attack==Attack.Spit ? Ice : Cream,false,0,true);
-                Bar(R(pos.x-31,pos.y-54,62,10),(float)e.Health/e.MaxHealth,e.Fire!=null ? Gold : e.ShockUntil>run.Clock ? Ice : Red);
-            }
             for (int i=0;i<5;i++)
             {
                 var d=run.At(i);
@@ -269,6 +254,23 @@ namespace RuneTD
                 }
                 Frame(R(p.x-15,p.y+10,30,30),selected ? Ice : Copper,Ink);
                 Text(R(p.x-15,p.y+10,30,30),$"{i+1}",17,selected ? Ice : Gold,false,0,true);
+            }
+            // Keep attackers visible as they cross occupied road tiles.
+            foreach(var e in run.Enemies)
+            {
+                var pos=ScreenPoint(e.Position);
+                if (e.Windup>0)
+                {
+                    if (e.Attack==Attack.Slash)
+                        pos=Vector2.Lerp(pos,ScreenPoint(e.Target.Position),.58f*Mathf.Pow((8-e.Windup)/7f,3));
+                }
+                if (e.Boss) GUI.color=Gold;
+                else if (e.Attack==Attack.Spit) GUI.color=Ice;
+                Cell(sheet,3,Square(pos-Vector2.up*(12+2*Mathf.Sin(e.Age)),e.Boss ? 143 : 89),!e.Reverse);
+                GUI.color=Color.white;
+                if (e.Attack!=Attack.None) Text(R(pos.x-69,pos.y-84,138,30),
+                    e.Boss ? run.BossName : e.Sapper ? $"#{e.Number} Sapper" : $"#{e.Number}  {e.Attack}",16,e.Attack==Attack.Spit ? Ice : Cream,false,0,true);
+                Bar(R(pos.x-31,pos.y-54,62,10),(float)e.Health/e.MaxHealth,e.Fire!=null ? Gold : e.ShockUntil>run.Clock ? Ice : Red);
             }
             foreach (var e in run.Enemies)
             {

@@ -139,8 +139,24 @@ static class CheckExpedition
         var arrow = m.pack.towers.Single();
         g.Start();
         Assert(arrow.family==TowerBase.Arrow && g.Count==0 && g.Phase==Phase.Plan, "No auto tower");
-        Assert(!g.Place(arrow,MineMap.Trail(3)) && !g.Place(arrow,new Point(10,540)) &&
-               !g.Place(arrow,new Point(1130,421)) && !g.Place(arrow,new Point(299,395)), "Exclusions");
+        Assert(!g.Place(arrow,new Point(10,540)) && !g.Place(arrow,new Point(1130,421)), "Exclusions");
+        // Near the lower mine ridge this strip used to fail both the road
+        // clearance test and the cliff margin. The anchor now decides height.
+        foreach (var b in TowerCatalog.All)
+        {
+            var test=new MineDefense(builder,new Mastery { xp=350 });
+            var item=test.Pack.AddBase(b.key,b.level);
+            foreach (var p in new[]{MineMap.Trail(3),new Point(360,360),new Point(360,391),new Point(360,394)})
+            {
+                var surface=p.Y<392 ? Surface.Floor : Surface.Ridge;
+                Assert(test.Place(item,p) && test.Count==1 && test.At(0).Surface==surface,b.key+" elevation "+p.Y);
+                var enemy=new Crawler{Progress=3,Attack=Attack.Slash};
+                Assert(enemy.Reaches(test.At(0))==(surface==Surface.Floor),"Melee elevation "+b.key);
+                enemy.Attack=Attack.Spit;
+                Assert(enemy.Reaches(test.At(0)),"Ranged elevation "+b.key);
+            }
+            Assert(!test.Place(test.Pack.towers.First(),new Point(364,390)), "Tower spacing across ledge");
+        }
         foreach (var p in new[]{new Point(328,468),new Point(408,482),new Point(790,271),new Point(859,241)})
             Assert(g.Place(arrow,p) && g.At(0).Surface==Surface.Ridge && g.Count==1,"Ridge "+p.X);
         foreach (var p in new[]{new Point(210,224),new Point(710,584),new Point(93,193)})
