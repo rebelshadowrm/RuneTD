@@ -44,8 +44,7 @@ namespace RuneTD
             Mission==Contract.Spillway ? (Wave==5 ? "Mossback" : "Lockbreaker") :
             Mission==Contract.Foundry ? (Wave==5 ? "Kiln Drake" : "Slag King") :
             Mission==Contract.Sluice ? (Wave==5 ? "Flood Eater" : "Gatekeeper") : !Returning ? "Quarry King" : Wave==5 ? "Chainbreaker" : "Iron Maw";
-        public string Location => Drill ? "Threat practice" : Mission==Contract.Spillway ? "Jade Spillway" :
-            Mission==Contract.Vault ? "Sealed Vault" : Mission==Contract.Foundry ? "Ash Foundry" : Mission==Contract.Sluice ? "Lower Sluice" : Returning ? "East Hoist" : "Glowstone Mine";
+        public string Location => Drill ? "Threat practice" : Survey.Names[(int)Mission];
         public int BuilderXP { get; private set; }
         public Point Cart => Map.Road[Reversed ? 0 : 12];
 
@@ -54,6 +53,7 @@ namespace RuneTD
         void SettleWave()
         {
             if (Drill) return;
+            if (Paid) { SettleSurvey(); return; }
             var record=Mastery.Progress(Mission);
             int paid=Returning ? record?.paid ?? 0 : Mastery.paidThrough;
             int completed=Returning ? record?.runs ?? 0 : Mastery.clears;
@@ -105,8 +105,10 @@ namespace RuneTD
                 if (Mission==Contract.Vault) hp+=boss ? 62 : 13;
                 attack=boss || sapper ? Attack.Spit : Spawned%3==0 ? Attack.Slash : Attack.None;
             }
-            return new Crawler { Map=Map,Health=hp,MaxHealth=hp,Number=Spawned+1,Boss=boss,Reverse=Reversed,
+            var enemy=new Crawler { Map=Map,Health=hp,MaxHealth=hp,Number=Spawned+1,Boss=boss,Reverse=Reversed,
                 Sapper=sapper,Attack=attack,Hateful=Drill || Wave>=8 || sapper || boss };
+            Scale(enemy);
+            return enemy;
         }
     }
 }

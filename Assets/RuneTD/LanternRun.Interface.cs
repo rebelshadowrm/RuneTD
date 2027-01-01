@@ -206,6 +206,7 @@ namespace RuneTD
                 Button(R(852,809,302,66),StoryLabel(roster.For(builder)),Primary,true,24);
             }
             else if (page==Page.Contracts) Contracts();
+            else if (page==Page.Surveys) SurveyBoard();
             else if (page==Page.Homecoming) Homecoming();
             else if (page==Page.Ledger) Ledger();
             else if (page==Page.Ending) Ending();
@@ -228,9 +229,9 @@ namespace RuneTD
             Frame(R(530,198,540,503),Copper,Ink);
             Text(R(530,238,540,70),"Paused",45,Cream,true);
             Button(R(603,352,394,67),"Resume",Back,true);
-            Button(R(603,437,394,61),"Restart Run",Restart);
-            Button(R(603,514,394,61),"Change Builder",()=>Show(Page.Builders));
-            Text(R(530,607,540,48),run.Drill ? "Practice uses temporary gear." : "Leaving resets tower levels. Your gear stays.",19,Muted);
+            if (!run.Paid) Button(R(603,437,394,61),"Restart Run",Restart);
+            Button(R(603,514,394,61),run.Paid ? "Forfeit expedition" : "Change Builder",()=>Show(Page.Builders));
+            Text(R(530,607,540,48),run.Paid ? "Leaving forfeits entry and rewards." : run.Drill ? "Practice uses temporary gear." : "Leaving resets tower levels. Your gear stays.",19,Muted);
         }
     }
 }

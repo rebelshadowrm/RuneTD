@@ -175,6 +175,10 @@ namespace RuneTD
                     case 10: hint="The Quarry King follows the pack. If he reaches the cart, the rescue fails."; break;
                 }
             }
+            if (run.Paid)
+                hint=$"Tier {run.Route.Tier}    ·    +{run.Route.HealthPercent}% health    ·    Risks   {run.Route.Risks}    ·    "+
+                    (run.RetrySpent ? "No retries left" : "One retry left")+
+                    (run.BossWave ? "    ·    Stop "+run.BossName : run.Reversed ? "    ·    From the east" : "    ·    From the west");
             if (run.Map.Danger!=Hazard.None)
             {
                 bool surge=run.Map.Danger==Hazard.Surge;
@@ -296,7 +300,7 @@ namespace RuneTD
                      Fade(hit.Direct ? Cream : Red,1-hit.Age),true);
             }
             Frame(R(0,0,1600,67),Copper,Ink);
-            Text(R(24,6,301,53),run.Location,28,Cream,true,-1);
+            Text(R(24,6,301,53),run.Paid ? $"T{run.Route.Tier}   {run.Location}" : run.Location,run.Paid ? 22 : 28,Cream,true,-1);
             Text(R(308,6,190,53),run.Drill ? "DRILL" : $"WAVE   {run.Wave} / {MineDefense.LastWave}",21,Gold,false,0,true);
             Cell(sheet,3,R(506,0,64,64));
             Text(R(574,6,170,53),$"{run.Kills} / {run.Size} slain",21,Cream,false,-1);
@@ -396,6 +400,13 @@ namespace RuneTD
                 var down=run.Records.FirstOrDefault(d=>d.HP==0);
                 Text(R(391,358,818,53),down!=null ? $"{Label(down.Item)} fell to {down.LastHit}" : "Your towers survived.",22,down!=null ? Red : Mint);
                 Button(R(590,429,420,61),"Review attacks",()=>{reviewing=true; tracePage=0;});
+            }
+            if (run.Paid)
+            {
+                Text(R(385,506,830,77),run.Summary,21,Gold);
+                Button(R(417,632,332,65),run.Closed ? "Tavern" : "Forfeit expedition",()=>Show(Page.Builders));
+                Button(R(760,632,418,65),run.Closed ? "Expeditions" : won ? "Prepare Next Wave" : "Use last retry",Next,true,23);
+                return;
             }
             Text(R(385,506,830,77),!won && run.BossWave && run.Enemies.Count==0 ? $"{run.BossName} reached the cart. Cover a longer stretch of trail." : !won ? "Move your towers to cover more of the trail.\nRetry keeps your gear and resets this wave's XP."
                 : run.Drill ? "Practice complete. Temporary towers stay here."

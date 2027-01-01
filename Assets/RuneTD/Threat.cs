@@ -46,8 +46,8 @@ namespace RuneTD
         public bool Reaches(Defender d)
         {
             if (d==null || d.HP<=0 || Attack==Attack.None) return false;
-            return Attack==Attack.Spit ? Position.Distance(d.Position)<=255 :
-                d.Surface==Surface.Floor && Position.Distance(d.Position)<=157;
+            return Attack==Attack.Spit ? Position.Distance(d.Position)<=255+ExtraReach :
+                d.Surface==Surface.Floor && Position.Distance(d.Position)<=157+ExtraReach;
         }
 
         public static int Pulse(float distance) => Math.Max(0, (int)Math.Ceiling((220-distance)/26));
@@ -119,7 +119,7 @@ namespace RuneTD
         {
             if (d==null) return;
             if (!e.Reaches(d)) { Log(e,"Missed "+Name(d)); return; }
-            int damage=secondary ? 6 : 10;
+            int damage=(secondary ? 6 : 10)+e.ExtraDamage;
             int absorbed=Math.Min(d.Ward,damage);
             d.Ward-=absorbed;
             if (absorbed>0) d.Protector.WaveAid+=absorbed;

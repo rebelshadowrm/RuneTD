@@ -201,6 +201,7 @@ static class CheckExpedition
     static void Main()
     {
         CheckQuests.Run();
+        CheckSurveys.Run();
         CheckGear.Run();
         CheckTrees.Run();
         CheckThreat.Run();
