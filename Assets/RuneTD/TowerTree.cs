@@ -163,6 +163,6 @@ namespace RuneTD
 
         public int ExtraHealth(TowerItem item,int mask) => (Builder==Builder.Warden ? 10 : 0)+
             Mastery.Bonus(Gift.Hearth,6)+(item.family==TowerBase.Vanguard ? Mastery.Bonus(Gift.Bastion,10) : 0)+
-            item.tree.Life(mask);
+            item.tree.Life(mask)+item.Bonus(Stat.Armor);
     }
 }

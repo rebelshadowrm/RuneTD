@@ -5,12 +5,17 @@ namespace RuneTD
 {
     public readonly struct Weapon
     {
-        public readonly int Hit, Interval, Radius, Splash, Burn, Bounces, Chains, Period;
-        public Weapon(TowerItem item, RuneItem type, int level, bool survey, bool cadence=false, Mastery skills=null, bool haste=false, int talents=0, bool payload=false)
+        public readonly int Hit, Interval, Radius, Splash, Burn, Bounces, Chains, Period, Fourth;
+        static int Sum(Stat stat,TowerItem item,RuneItem type,RuneItem aug,RuneItem mod) =>
+            item.Bonus(stat)+(type?.Bonus(stat) ?? 0)+(aug?.Bonus(stat) ?? 0)+(mod?.Bonus(stat) ?? 0);
+
+        public Weapon(TowerItem item, RuneItem type, int level, bool survey, bool cadence=false, Mastery skills=null, bool haste=false, int talents=0, RuneItem aug=null, RuneItem mod=null)
         {
             bool cannon = item.family == TowerBase.Cannon;
             Hit = (cannon ? 7 : 4) + level - 1;
             Interval = cannon ? 16 : 8;
+            if (item.frame==FrameKind.Longbow) { Hit+=4; Interval=13; }
+            if (item.frame==FrameKind.Repeater) { Hit--; Interval=5; }
             Radius = (cannon ? 162 : 175) + (survey ? 25 : 0);
             Splash = (cannon ? 101 : 0) + (type?.family == RuneBase.Fireburst ? 115 : 0);
             if (item.family==TowerBase.Vanguard) { Hit=level; Radius=150+(survey ? 25 : 0); Interval=14; }
@@ -20,6 +25,13 @@ namespace RuneTD
             Period=cadence ? 5 : 10;
             if (Bounces>0) { Hit=level+2; Interval=12; }
             Burn = type?.family == RuneBase.Ignite ? 2 : 0;
+            Hit+=Sum(Stat.Impact,item,type,aug,mod);
+            Radius+=Sum(Stat.Reach,item,type,aug,mod)+(item.frame==FrameKind.Longbow ? 45 : item.frame==FrameKind.Repeater ? -15 : 0);
+            Interval-=Sum(Stat.Speed,item,type,aug,mod);
+            Fourth=Sum(Stat.Volley,item,type,aug,mod)+(skills?.Fourth ?? 0);
+            Splash+=Sum(Stat.Blast,item,type,aug,mod);
+            Burn+=Sum(Stat.Cinders,item,type,aug,mod);
+            Chains+=Sum(Stat.Arc,item,type,aug,mod);
             if (haste) Interval=Math.Max(1,Interval*4/5);
             if (skills!=null)
             {
@@ -40,7 +52,8 @@ namespace RuneTD
                 Bounces+=tree.Value(talents,Knack.Skip);
                 Chains+=tree.Value(talents,Knack.Spark);
             }
-            if (payload)
+            Interval=Math.Max(2,Interval);
+            if (mod?.family==RuneBase.Payload)
             {
                 Hit*=2;
                 Interval+= (Interval+1)/2;
@@ -145,13 +158,14 @@ namespace RuneTD
             var aug=incoming?.Slot==Socket.Augment ? incoming : Pack.Equipped(item.id,Socket.Augment);
             var mod=incoming?.Slot==Socket.Modification ? incoming : Pack.Equipped(item.id,Socket.Modification);
             return new Weapon(item,type,Level(item),Builder==Builder.Oren,aug?.family==RuneBase.Cadence,
-                Mastery,aug?.family==RuneBase.Haste,mask,mod?.family==RuneBase.Payload);
+                Mastery,aug?.family==RuneBase.Haste,mask,aug,mod);
         }
 
         public string CheckPlacement(TowerItem item, Point p, out Surface surface)
         {
             string error = MineMap.Check(p, out surface, Reversed);
             if (Phase!=Phase.Plan || item==null || Pack.FindTower(item.id)!=item) return "Select an owned tower";
+            if (Mastery.Level<item.Required) return "Requires builder level "+item.Required;
             if (error != null) return error;
             if (Count==Expedition.Capacity && Line.SlotOf(item.id)<0) return "All five slots occupied";
             for (int i=0;i<Expedition.Capacity;i++)
@@ -179,7 +193,7 @@ namespace RuneTD
 
         public bool Swap(TowerItem outgoing,TowerItem reserve)
         {
-            if (Phase!=Phase.Plan || outgoing==null || reserve==null ||
+            if (Phase!=Phase.Plan || outgoing==null || reserve==null || Mastery.Level<reserve.Required ||
                 Pack.FindTower(outgoing.id)!=outgoing || Pack.FindTower(reserve.id)!=reserve ||
                 !Line.Replace(outgoing.id,reserve.id)) return false;
             var prior=Record(outgoing.id);

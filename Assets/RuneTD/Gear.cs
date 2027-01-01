@@ -1,0 +1,128 @@
+﻿using System;
+using System.Collections.Generic;
+
+namespace RuneTD
+{
+    public enum FrameKind { Standard, Repeater, Longbow }
+    public enum Quality { Common, Magic, Rare }
+    public enum Stat { Impact, Reach, Speed, Volley, Blast, Cinders, Armor, Arc }
+
+    [Serializable]
+    public sealed class Affix
+    {
+        public Stat stat;
+        public int tier, value;
+
+        public string Description
+        {
+            get
+            {
+                switch(stat)
+                {
+                    case Stat.Impact: return "+"+value+" hit damage";
+                    case Stat.Reach: return $"+{value/50f:0.00} m range";
+                    case Stat.Speed: return $"-{value/10f:0.0} s shot interval";
+                    case Stat.Volley: return "+"+value+" damage every fourth shot";
+                    case Stat.Blast: return $"+{value/50f:0.00} m splash radius";
+                    case Stat.Cinders: return "+"+value+" burn per tick for 3 s";
+                    case Stat.Armor: return "+"+value+" tower health";
+                    default: return "+"+value+" chain per contact";
+                }
+            }
+        }
+    }
+
+    [Serializable]
+    public abstract class Gear
+    {
+        public string id;
+        public int itemLevel=1;
+        public Affix[] rolls=Array.Empty<Affix>();
+        public abstract Tags Tags {get;}
+        public Quality Rarity => rolls.Length==0 ? Quality.Common : rolls.Length<3 ? Quality.Magic : Quality.Rare;
+        public int Bonus(Stat stat)
+        {
+            foreach (var a in rolls) if (a.stat==stat) return a.value;
+            return 0;
+        }
+    }
+
+    public static class Forge
+    {
+        public const int Slots=4;
+
+        sealed class Rule
+        {
+            public readonly int Weight, First, Last, Step, MaxTier;
+            public readonly Tags Tags;
+            public Rule(int weight,int first,int last,int step,Tags tags=Tags.Weapon,int maxTier=3)
+            {
+                Weight=weight;
+                First=first;
+                Last=last;
+                Step=step;
+                Tags=tags;
+                MaxTier=maxTier;
+            }
+        }
+
+        // Tier numbers increase in strength. Four universal rolls keep every pool viable.
+        static readonly Rule[] Rules={
+            new Rule(15,1,2,1), new Rule(12,8,16,8), new Rule(6,1,1,1,Tags.Weapon,2),
+            new Rule(10,2,4,2), new Rule(9,20,35,15,Tags.Area), new Rule(7,1,1,1,Tags.Periodic),
+            new Rule(15,8,14,6,Tags.Guard), new Rule(3,1,1,0,Tags.Elemental,1)
+        };
+
+        static int Ceiling(Gear item,Rule rule) => Math.Min(rule.MaxTier,item.itemLevel>=5 ? 3 : item.itemLevel>=3 ? 2 : 1);
+
+        public static bool Valid(Gear item)
+        {
+            if (item.itemLevel<1 || item.rolls==null || item.rolls.Length>Slots) return false;
+            var used=new HashSet<Stat>();
+            foreach (var roll in item.rolls)
+            {
+                if (roll==null || (uint)roll.stat>=Rules.Length || !used.Add(roll.stat)) return false;
+                var rule=Rules[(int)roll.stat];
+                if ((item.Tags&rule.Tags)==0 || roll.tier<1 || roll.tier>Ceiling(item,rule)) return false;
+                int added=(roll.tier-1)*rule.Step;
+                if (roll.value<rule.First+added || roll.value>rule.Last+added) return false;
+            }
+            return true;
+        }
+
+        public static Affix Draw(Gear item,Random rng)
+        {
+            if (!Valid(item) || item.rolls.Length>=Slots) return null;
+            int pick=-1, weight=0;
+            for (int i=0;i<Rules.Length;i++)
+            {
+                var rule=Rules[i];
+                if ((item.Tags&rule.Tags)==0 || item.Bonus((Stat)i)!=0) continue;
+                weight+=rule.Weight;
+                if (rng.Next(weight)<rule.Weight) pick=i;
+            }
+            if (pick<0) return null;
+            var selected=Rules[pick];
+            int tier=1, cap=Ceiling(item,selected);
+            while (tier<cap && rng.Next(100)<38) tier++;
+            int value=rng.Next(selected.First,selected.Last+1)+(tier-1)*selected.Step;
+            return new Affix {stat=(Stat)pick,tier=tier,value=value};
+        }
+
+        public static void RollDrop(Gear item,int minimum=0)
+        {
+            if (item.rolls.Length!=0 || minimum<0 || minimum>Slots) throw new ArgumentException("Invalid drop");
+            var rng=new Random(Convert.ToInt32(item.id.Substring(8,7),16));
+            if (item is TowerItem t && t.family==TowerBase.Arrow && t.itemLevel>=3)
+                t.frame=rng.Next(2)==0 ? FrameKind.Longbow : FrameKind.Repeater;
+            int chance=rng.Next(100);
+            int count=Math.Max(minimum,chance<7 ? 3 : chance<20 ? 2 : chance<50 ? 1 : 0);
+            for (int i=0;i<count;i++)
+            {
+                var affix=Draw(item,rng);
+                Array.Resize(ref item.rolls,i+1);
+                item.rolls[i]=affix;
+            }
+        }
+    }
+}

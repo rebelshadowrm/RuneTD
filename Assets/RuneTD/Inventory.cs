@@ -9,21 +9,24 @@ namespace RuneTD
     public enum RuneBase { Fireburst = 1, Ignite = 2, Chain = 3, Cadence = 4, Haste = 5, Payload = 6 }
 
     [Serializable]
-    public sealed class TowerItem
+    public sealed class TowerItem : Gear
     {
-        public string id;
         public TowerBase family;
-        public int itemLevel;
+        public FrameKind frame;
+        public int Required => frame==FrameKind.Standard ? 1 : 3;
+        public string Name => frame==FrameKind.Standard ? family.ToString() : frame.ToString();
         public TowerTree tree;
-        public Tags Tags => TowerTree.Family(family);
+        public override Tags Tags => TowerTree.Family(family);
     }
 
     [Serializable]
-    public sealed class RuneItem
+    public sealed class RuneItem : Gear
     {
-        public string id;
         public RuneBase family;
         public string towerId;
+        public override Tags Tags => Tags.Weapon | (family==RuneBase.Fireburst ? Tags.Area :
+            family==RuneBase.Ignite || family==RuneBase.Cadence ? Tags.Periodic :
+            family==RuneBase.Chain ? Tags.Elemental : Tags.Projectile);
         public Socket Slot => family==RuneBase.Payload ? Socket.Modification :
             family == RuneBase.Cadence || family == RuneBase.Haste ? Socket.Augment : Socket.Type;
     }
@@ -44,10 +47,10 @@ namespace RuneTD
             return item;
         }
 
-        public RuneItem Add(RuneBase family)
+        public RuneItem Add(RuneBase family,int itemLevel=1)
         {
-            if (!Enum.IsDefined(typeof(RuneBase), family)) throw new ArgumentException("Invalid rune drop");
-            var item = new RuneItem { id = Guid.NewGuid().ToString("N"), family = family, towerId = "" };
+            if (itemLevel<1 || !Enum.IsDefined(typeof(RuneBase), family)) throw new ArgumentException("Invalid rune drop");
+            var item = new RuneItem { id = Guid.NewGuid().ToString("N"), family = family, towerId = "", itemLevel=itemLevel };
             runes.Add(item);
             return item;
         }
@@ -101,11 +104,13 @@ namespace RuneTD
             foreach (var t in towers)
                 if (t == null || !Guid.TryParseExact(t.id, "N", out _) || !ids.Add(t.id) ||
                     t.itemLevel < 1 || !Enum.IsDefined(typeof(TowerBase), t.family) ||
+                    !Enum.IsDefined(typeof(FrameKind),t.frame) || t.Required>t.itemLevel ||
+                    (t.frame!=FrameKind.Standard && t.family!=TowerBase.Arrow) || !Forge.Valid(t) ||
                     t.tree==null || !t.tree.Valid(t.Tags)) return false;
             foreach (var rune in runes)
             {
                 if (rune == null || !Guid.TryParseExact(rune.id, "N", out _) || !ids.Add(rune.id) ||
-                    !Enum.IsDefined(typeof(RuneBase), rune.family)) return false;
+                    !Enum.IsDefined(typeof(RuneBase), rune.family) || !Forge.Valid(rune)) return false;
                 if (rune.towerId != "" && (FindTower(rune.towerId) == null ||
                     !sockets.Add((rune.towerId, rune.Slot)))) return false;
             }

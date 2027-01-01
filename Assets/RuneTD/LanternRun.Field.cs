@@ -270,7 +270,7 @@ namespace RuneTD
                 bool chosen=d.Item==pinned;
                 Frame(r,chosen ? Ice : over ? Cream : Edge,Panel);
                 Art(d.Item,new Vector2(x+46,809),93);
-                Text(R(x+84,764,150,30),$"{i+1}   {d.Item.family}",20,chosen ? Ice : Cream,true,-1);
+                Text(R(x+84,764,150,30),$"{i+1}   {d.Item.Name}",20,chosen ? Ice : Cream,true,-1);
                 int level=run.Level(d.Item);
                 Text(R(x+84,797,150,25),d.HP==0 ? "Fallen" : $"Lv {level}   ·   {d.Surface}",17,Muted,false,-1);
                 Text(R(x+84,824,150,25),run.Pack.Equipped(d.Item.id,Socket.Type)?.family.ToString() ?? "Open Type",17,Gold,false,-1);

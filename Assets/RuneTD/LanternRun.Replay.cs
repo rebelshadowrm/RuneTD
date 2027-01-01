@@ -139,7 +139,7 @@ namespace RuneTD
             Tap(1240,765); yield return null;
             Tap(1500,390); yield return null;
             Check(run.Count==0 && pinned==null && candidate==arrow,"Recall");
-            Tap(332,630); yield return null;
+            Tap(274,630); yield return null;
             Check(treeItem==arrow && run.Chosen(arrow)==1 && run.Blocked(arrow,1)!=null,"Reserve tree");
             Capture("reserveTree");
             Back(); yield return null;
@@ -153,7 +153,7 @@ namespace RuneTD
             Tap(1400,740); yield return null;
             int fireIndex=run.Pack.towers.Count;
             while (packPage<fireIndex/PageSize) { Tap(343,118); yield return null; }
-            Tap(150,173+53*(fireIndex%PageSize)); yield return null;
+            Tap(150,209+47*(fireIndex%PageSize)); yield return null;
             Tap(220,632); yield return null;
             Tap(951,563); yield return null;
             var burst=rune;
@@ -164,7 +164,7 @@ namespace RuneTD
             Tap(1000,666); yield return null;
             Tap(1400,740); yield return null;
             ScrollPack(-packPage); yield return null;
-            Tap(150,226); yield return null;
+            Tap(150,256); yield return null;
             Tap(1330,103); yield return null;
             Capture("comparison");
             Check(!liveStats && candidate!=arrow && pinned==arrow,"Independent selection");
@@ -172,12 +172,12 @@ namespace RuneTD
             Tap(976,510); yield return null;
             var cannon=pinned;
             Tap(1400,740); yield return null;
-            Tap(150,171); yield return null;
-            Tap(150,226); yield return null;
+            Tap(150,209); yield return null;
+            Tap(150,256); yield return null;
             Tap(1540,508); yield return null;
             fireIndex=run.Pack.towers.Count;
             while (packPage<fireIndex/PageSize) { Tap(343,118); yield return null; }
-            Tap(150,173+53*(fireIndex%PageSize)); yield return null;
+            Tap(150,209+47*(fireIndex%PageSize)); yield return null;
             Tap(220,632); yield return null;
             Capture("transfer");
             Tap(642,563); yield return null;
@@ -200,7 +200,7 @@ namespace RuneTD
                     int index=run.Pack.towers.FindIndex(t=>t.family==TowerBase.Bounce);
                     Check(index>=0,"Bounce available");
                     ScrollPack(index/PageSize-packPage); yield return null;
-                    Tap(150,173+53*(index%PageSize)); yield return null;
+                    Tap(150,209+47*(index%PageSize)); yield return null;
                     Tap(220,632); yield return null;
                     Tap(450,473); yield return null;
                     Check(pinned.family==TowerBase.Bounce,"Bounce deployed");
@@ -212,7 +212,7 @@ namespace RuneTD
                     Tap(1400,740); yield return null;
                     int index=run.Pack.towers.Count+chain;
                     while (packPage<index/PageSize) { Tap(343,118); yield return null; }
-                    Tap(150,173+53*(index%PageSize)); yield return null;
+                    Tap(150,209+47*(index%PageSize)); yield return null;
                     Tap(220,632); yield return null;
                     Capture("chain");
                     Tap(951,563); yield return null;
@@ -254,7 +254,7 @@ namespace RuneTD
             string before=File.ReadAllText(profile);
             Tap(1320,845); yield return null;
             Check(run.Drill && run.Count==0,"Start drill");
-            int[] rows={226,280,173,335}, xs={598,510,450,976}, ys={290,222,473,510};
+            int[] rows={256,303,209,350}, xs={598,510,450,976}, ys={290,222,473,510};
             for(int i=0;i<4;i++)
             {
                 if (i!=0) { Tap(1400,740); yield return null; }
@@ -305,7 +305,7 @@ namespace RuneTD
                         int index=run.Pack.towers.FindIndex(t=>t.family==bases[i]);
                         Check(index>=0,"Owned "+bases[i]);
                         ScrollPack(index/PageSize-packPage); yield return null;
-                        Tap(150,173+53*(index%PageSize)); yield return null;
+                        Tap(150,209+47*(index%PageSize)); yield return null;
                         Tap(220,632); yield return null;
                         Tap(px[i],py[i]); yield return null;
                         Check(run.Count==i+1,"Hoist placement "+i);
@@ -317,7 +317,7 @@ namespace RuneTD
                     Tap(1400,740); yield return null;
                     int index=run.Pack.towers.Count+run.Pack.runes.FindIndex(r=>r.family==RuneBase.Haste);
                     ScrollPack(index/PageSize-packPage); yield return null;
-                    Tap(150,173+53*(index%PageSize)); yield return null;
+                    Tap(150,209+47*(index%PageSize)); yield return null;
                     Tap(220,632); yield return null;
                     Tap(951,563); yield return null;
                     Check(run.Pack.Equipped(arrow.id,Socket.Augment)?.family==RuneBase.Haste,"Haste");
@@ -351,7 +351,7 @@ namespace RuneTD
                         int index=run.Pack.towers.FindIndex(t=>t.family==team[i]);
                         Check(index>=0,"Sluice tower "+team[i]);
                         ScrollPack(index/PageSize-packPage); yield return null;
-                        Tap(150,173+53*(index%PageSize)); yield return null;
+                        Tap(150,209+47*(index%PageSize)); yield return null;
                         Tap(220,632); yield return null;
                         Tap(i==4 ? 356 : px[i],i==4 ? 469 : py[i]); yield return null;
                         Check(run.Count==i+1,"Sluice placement "+i);
@@ -365,8 +365,15 @@ namespace RuneTD
                     int index=run.Pack.towers.FindIndex(t=>t.family==TowerBase.Arrow && t.id!=arrow.id);
                     Check(index>=0,"Reserve guaranteed");
                     ScrollPack(index/PageSize-packPage); yield return null;
-                    Tap(150,173+53*(index%PageSize)); yield return null;
+                    Tap(150,209+47*(index%PageSize)); yield return null;
                     var spare=candidate;
+                    Check(spare.frame!=FrameKind.Standard && spare.rolls.Length>=1,"Magic or rare variant");
+                    Tap(364,626); yield return null;
+                    Check(inspecting && pinned.id==arrow.id && candidate==spare,"Compare bases");
+                    var reloaded=LoadRoster().oren.pack.FindTower(spare.id);
+                    Check(JsonUtility.ToJson(reloaded)==JsonUtility.ToJson(spare),"Gear, rolls and tree reloaded");
+                    Capture("rolls");
+                    Tap(1220,750); yield return null;
                     int carried=run.XP(arrow.id);
                     Tap(220,632); yield return null;
                     Capture("swap");
@@ -383,11 +390,9 @@ namespace RuneTD
                 {
                     Tap(120,807); yield return null;
                     Tap(1400,740); yield return null;
-                    int mod=run.Pack.runes.FindIndex(r=>r.family==RuneBase.Payload);
-                    Check(mod>=0,"Payload drop");
-                    int index=run.Pack.towers.Count+mod;
-                    ScrollPack(index/PageSize-packPage); yield return null;
-                    Tap(150,173+53*(index%PageSize)); yield return null;
+                    Tap(320,162); yield return null;
+                    Check(filter==Filter.Mod && rune?.family==RuneBase.Payload && pinned.id==arrow.id,"Filter mods");
+                    Capture("filter");
                     var old=run.Stats(pinned);
                     Tap(220,632); yield return null;
                     Capture("payload");
@@ -422,7 +427,7 @@ namespace RuneTD
                         int index=run.Pack.towers.FindIndex(t=>t.family==family);
                         Tap(1400,740); yield return null;
                         ScrollPack(index/PageSize-packPage); yield return null;
-                        Tap(150,173+53*(index%PageSize)); yield return null;
+                        Tap(150,209+47*(index%PageSize)); yield return null;
                         Tap(220,632); yield return null;
                         if (wave==4) Tap(976,510); else Tap(450,473);
                         yield return null;
@@ -505,6 +510,14 @@ namespace RuneTD
             Check(!v3.Contains("\"tree\":") && roster.IsValid() &&
                 roster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id &&
                 JsonUtility.ToJson(roster.oren.pack.FindTower(oldTower.id).tree)==legacyTower,"Upgrade v3 gear");
+            string v4=JsonUtility.ToJson(roster).Replace("\"version\":"+Roster.Version,"\"version\":4")
+                .Replace(",\"rolls\":[]","").Replace(",\"frame\":0","");
+            File.WriteAllText(profile,v4);
+            roster=LoadRoster();
+            var migrated=roster.oren.pack.FindTower(oldTower.id);
+            Check(!v4.Contains("\"rolls\":") && roster.IsValid() && migrated.Rarity==Quality.Common &&
+                JsonUtility.ToJson(migrated.tree)==legacyTower && roster.oren.pack.Equipped(migrated.id,Socket.Type)?.id==oldRune.id,
+                "Upgrade v4 inventory");
             const string future = "{\"version\":999}";
             File.WriteAllText(profile,future);
             roster = LoadRoster();
