@@ -154,8 +154,41 @@ namespace RuneTD
             }
         }
 
-        // Coordinates are local to the builder portrait. Vows spend their own points.
-        static readonly Vector2[] trail={new(84,52),new(165,4),new(89,131),new(205,-66),new(155,158),new(153,-151),new(65,217)};
+        // The six full scenes run in company order, top row first. Only the
+        // active builder needs a masked copy, shared between both tree states.
+        Texture2D vocation;
+        Builder illustrated;
+        Texture2D Vocation(Builder who)
+        {
+            if (vocation && illustrated==who) return vocation;
+            if (vocation) Destroy(vocation);
+            var sheet=Resources.Load<Texture2D>("Vocations");
+            int tile=Array.IndexOf(Guild.Order,who);
+            int width=sheet.width/3, height=sheet.height/2;
+            int size=Math.Min(width,height)-8;
+            var pixels=sheet.GetPixels(tile%3*width+(width-size)/2,(1-tile/3)*height+(height-size)/2,size,size);
+            for(int y=0;y<size;y++)
+            for(int x=0;x<size;x++)
+            {
+                float dx=(2*x+1f)/size-1, dy=(2*y+1f)/size-1;
+                float d=dx*dx+dy*dy;
+                float vignette=Mathf.SmoothStep(1,.38f,Mathf.InverseLerp(.40f,1,d));
+                ref var pixel=ref pixels[y*size+x];
+                pixel*=vignette;
+                pixel.a=Mathf.Clamp01((1-d)*size*.25f);
+            }
+            vocation=new Texture2D(size,size,TextureFormat.RGBA32,true);
+            vocation.wrapMode=TextureWrapMode.Clamp;
+            vocation.filterMode=FilterMode.Trilinear;
+            vocation.SetPixels(pixels);
+            vocation.Apply(true,true);
+            Resources.UnloadAsset(sheet);
+            illustrated=who;
+            return vocation;
+        }
+
+        // Leave a clear central silhouette for the builder's hands and tools.
+        static readonly Vector2[] trail={new(178,57),new(208,-23),new(164,134),new(193,-103),new(113,192),new(124,-182),new(48,228)};
         Vector2 AscentPosition(int id)
         {
             var pos=trail[id%7];
@@ -194,13 +227,12 @@ namespace RuneTD
             float radius=300*zoom;
             var c=atlasCenter;
             if (!In(mapWindow,-radius*1.4f).Contains(c)) return;
-            PrepareCompany();
             Disc(c,radius*1.06f,Fade(Copper,.1f));
             Disc(c,radius,Copper);
             Disc(c,radius*.984f,Ink);
             Disc(c,radius*.94f,Gold);
-            GUI.color=m.ExpeditionsUnlocked ? RGB(0x726681) : RGB(0xc6b5a9);
-            GUI.DrawTexture(Square(c,radius*1.87f),portraits[Array.IndexOf(Guild.Order,builder)]);
+            GUI.color=m.ExpeditionsUnlocked ? RGB(0xc3bdc8) : Color.white;
+            GUI.DrawTexture(Square(c,radius*1.87f),Vocation(builder));
             GUI.color=Color.white;
             if (zoom>.2f)
             {
@@ -223,7 +255,10 @@ namespace RuneTD
             {
                 var p=AscentPosition(i);
                 int parent=Mastery.Parent[i%7];
-                if (parent>=0) Beam(p,AscentPosition(i/7*7+parent),Mathf.Max(1,4*zoom),m.AscKnown(i) ? Gold : Copper);
+                if (parent<0) continue;
+                var from=AscentPosition(i/7*7+parent);
+                Beam(p,from,Mathf.Max(2,9*zoom),Fade(Ink,.87f));
+                Beam(p,from,Mathf.Max(1,4*zoom),m.AscKnown(i) ? Gold : Copper);
             }
             for(int i=0;i<14;i++)
             {
@@ -234,6 +269,7 @@ namespace RuneTD
                 float r=(major ? 29 : 18)*zoom;
                 bool over=Hot(Square(p,2*r+4),()=>Mark(id));
                 if (over) tip=id;
+                Disc(p,r*1.2f,Ink);
                 Jewel(p,r,Mastery.AscStat(Quests.Path(builder,i/7),i%7),major,m.AscKnown(i),over || inspected==id,m.AscOpen(i));
             }
         }
