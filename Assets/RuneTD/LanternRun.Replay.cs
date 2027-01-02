@@ -503,7 +503,12 @@ namespace RuneTD
             Tap(164,844); yield return null;
             Check(page==Page.Town && view==View.Bag,"Open inventory");
             Capture("loadout");
-            Tap(597,84); yield return null;
+            Tap(1002,263); yield return null;
+            Tap(1500,383); yield return null;
+            Check(Fixture(LoadRoster(),Builder.Oren).InSlot(8)?.id==arrow.id,"Equip eighth slot");
+            Tap(1500,383); yield return null;
+            Tap(1002,263); yield return null;
+            Tap(1430,73); yield return null;
             Check(view==View.Sheet,"Character with inventory");
             Capture("builderSheet");
             Back(); yield return null;
@@ -515,27 +520,28 @@ namespace RuneTD
             Back(); yield return null;
             Tap(201,482); yield return null;
             Check(page==Page.Town && run.InTown,"Enter town");
-            Tap(1115,216); yield return null;
+            Tap(997,715); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).vault[0]==1 && run.Mastery.stock[0]==0,"Store currency");
-            Tap(950,399); yield return null;
+            Tap(1002,263); yield return null;
             Check(centerpiece.id==arrow.id,"Place in crafting slot");
-            RightAt(new Vector2(132,310)); yield return null;
+            RightAt(new Vector2(233,310)); yield return null;
             Check(held==SupplyKind.Ink && fromVault && craftTargets.Count>0,"Target from stash");
-            pointer=new Vector2(468,514); yield return null;
+            pointer=new Vector2(377,514); yield return null;
             Check(SupplyCount==2,"Early currency gate");
             Capture("town");
             Back(); yield return null;
-            Tap(135,312); yield return null;
+            Tap(233,312); yield return null;
             Check(run.Mastery.stock[0]==1 && Fixture(LoadRoster(),Builder.Oren).vault[0]==0,"Withdraw currency");
-            Tap(265,149); yield return null;
+            Tap(205,149); yield return null;
             var loose=Loose(run.Pack).ToList();
             int free=loose.FindIndex(i=>i is RuneItem);
             Check(free>=0 && free<18,"Loose rune");
-            Tap(946+105*(free%6),390+109*(free/6)); yield return null;
+            var freeCell=Cells(Loose(run.Pack),24,6,BagX,BagY,24).ElementAt(free).rect.center;
+            Tap((int)freeCell.x,(int)freeCell.y); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).sorted.runes.Single().id==loose[free].id,"Rune stored");
             Tap(200,711); yield return null;
             Capture("runeStash");
-            Tap(110,300); yield return null;
+            Tap(72,253); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).sorted.runes.Count==0,"Withdraw rune");
             Tap(1420,823); yield return null;
             Tap(1050,520); yield return null;
@@ -619,13 +625,14 @@ namespace RuneTD
             Tap(222,823); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).crystals==0 && run.Mastery.stock[0]==2,"Crack in town");
             var looseRune=Loose(run.Pack).ToList().FindIndex(i=>i is RuneItem);
-            Tap(946+105*(looseRune%6),390+109*(looseRune/6)); yield return null;
+            var looseRuneCell=Cells(Loose(run.Pack),24,6,BagX,BagY,24).ElementAt(looseRune).rect.center;
+            Tap((int)looseRuneCell.x,(int)looseRuneCell.y); yield return null;
             var recipient=centerpiece as RuneItem;
             Check(recipient!=null,"Select rune for crafting");
             for(int i=0;i<2;i++)
             {
-                Check(RightAt(new Vector2(1115+i*92,218)),"Arm carried currency"); yield return null;
-                Tap(372,522); yield return null;
+                Check(RightAt(new Vector2(997+i*69,715)),"Arm carried currency"); yield return null;
+                Tap(285,522); yield return null;
                 Check(Fixture(LoadRoster(),Builder.Oren).pack.runes.Single(r=>r.id==recipient.id).rolls.Length==i+1,"Craft at center");
             }
             Tap(1420,823); yield return null;

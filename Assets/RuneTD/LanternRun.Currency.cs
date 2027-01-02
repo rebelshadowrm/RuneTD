@@ -75,7 +75,7 @@ namespace RuneTD
             bool over=box.Contains(pointer) && !modal;
             Frame(box,active ? Mint : over ? Cream : count==0 ? Edge : Copper,active ? RGB(0x224042) : Ink);
             GUI.color=count>0 ? Color.white : Fade(Color.white,.32f);
-            Inclusion(i+1,Square(box.center+Vector2.up*(compact ? 0 : 8),compact ? 48 : 66));
+            Inclusion(i+1,Square(box.center+Vector2.up*(compact ? 0 : 8),compact ? 48 : 54));
             GUI.color=Color.white;
             Text(R(box.x+5,box.y+2,box.width-12,26),count.ToString(),18,count>0 ? Cream : Muted,false,1,true);
             if (!compact) Text(R(box.x,box.yMax-29,box.width,26),kind.Name(),16,Gold,false,0,true);

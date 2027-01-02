@@ -9,15 +9,51 @@ namespace RuneTD
         public int[] vault=new int[5];
         public int crystals;
 
+        public const int Slots=8, VaultLimit=5000;
+        public TowerItem InSlot(int slot) => pack.towers.Find(t=>t.kitSlot==slot);
+
+        public void PrepareKit()
+        {
+            foreach (var t in pack.towers)
+            {
+                if (t.kitSlot!=0 || t.Required>Level) continue;
+                for(int i=1;i<=Slots;i++)
+                    if (InSlot(i)==null) { t.kitSlot=i; break; }
+                if (t.kitSlot==0) t.kitSlot=-1;
+            }
+        }
+
+        public bool Equip(TowerItem item,int slot,Func<bool> persist)
+        {
+            if (ticket.Active || !pack.towers.Contains(item) || slot<1 || slot>Slots || item.Required>Level) return false;
+            int prior=item.kitSlot;
+            var other=InSlot(slot);
+            item.kitSlot=other==item ? -1 : slot;
+            if (other!=null && other!=item) other.kitSlot=prior>0 ? prior : -1;
+            bool saved=false;
+            try { return saved=persist(); }
+            finally
+            {
+                if (!saved)
+                {
+                    item.kitSlot=prior;
+                    if (other!=null) other.kitSlot=slot;
+                }
+            }
+        }
+
         public bool ValidStorage()
         {
             if (general==null || sorted==null || !general.IsValid() || !sorted.IsValid() ||
                 vault==null || vault.Length!=5 || crystals<0 ||
                 Array.Exists(vault,n=>n<0 || n>=1000000000)) return false;
             var ids=new HashSet<string>();
+            var slots=new HashSet<int>();
             foreach (var bag in new[]{pack,general,sorted})
             {
-                foreach (var t in bag.towers) if (!ids.Add(t.id)) return false;
+                foreach (var t in bag.towers)
+                    if (!ids.Add(t.id) || t.kitSlot < -1 || t.kitSlot>Slots ||
+                        t.kitSlot>0 && (bag!=pack || !slots.Add(t.kitSlot))) return false;
                 foreach (var r in bag.runes) if (!ids.Add(r.id)) return false;
             }
             return true;
@@ -45,7 +81,8 @@ namespace RuneTD
             int index=src.towers.IndexOf(tower);
             var original=new List<RuneItem>(src.runes);
             var attached=src.runes.FindAll(r=>tower!=null ? r.towerId==tower.id : r==rune);
-            if (tower!=null) { src.towers.RemoveAt(index); dest.towers.Add(tower); }
+            int oldSlot=tower?.kitSlot ?? 0;
+            if (tower!=null) { tower.kitSlot=-1; src.towers.RemoveAt(index); dest.towers.Add(tower); }
             foreach (var r in attached) { src.runes.Remove(r); dest.runes.Add(r); }
             bool ok=false;
             try { ok=persist(); }
@@ -53,7 +90,7 @@ namespace RuneTD
             {
                 if (!ok)
                 {
-                    if (tower!=null) { dest.towers.Remove(tower); src.towers.Insert(index,tower); }
+                    if (tower!=null) { tower.kitSlot=oldSlot; dest.towers.Remove(tower); src.towers.Insert(index,tower); }
                     foreach (var r in attached) dest.runes.Remove(r);
                     src.runes.Clear();
                     src.runes.AddRange(original);
@@ -68,12 +105,13 @@ namespace RuneTD
             var from=deposit ? stock : vault;
             var to=deposit ? vault : stock;
             int i=(int)kind, n=from[i];
-            if (n==0 || n+to[i]>=1000000000) return false;
-            from[i]=0;
+            if (deposit) n=Math.Min(n,VaultLimit-to[i]);
+            if (n<=0 || n+to[i]>=1000000000) return false;
+            from[i]-=n;
             to[i]+=n;
             bool ok=false;
             try { return ok=persist(); }
-            finally { if (!ok) { from[i]=n; to[i]-=n; } }
+            finally { if (!ok) { from[i]+=n; to[i]-=n; } }
         }
 
         public bool Crack(Func<bool> persist)
