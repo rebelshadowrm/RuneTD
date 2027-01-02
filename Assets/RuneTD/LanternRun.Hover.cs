@@ -42,7 +42,12 @@ namespace RuneTD
             int extra=alt ? 26 : 0;
             int h=(tower!=null ? 245 : 215)+extra+item.rolls.Length*(32+extra);
             float x=pointer.x<1050 ? pointer.x+29 : pointer.x-523;
-            float y=Mathf.Clamp(pointer.y-h*.42f,9,891-h);
+            if (page==Page.Town && view==View.Vendor && Shift(leftPane,leftShift).Contains(pointer))
+            {
+                var pane=Shift(leftPane,leftShift);
+                x=pane.xMax<=1090 ? pane.xMax+12 : pane.x-506;
+            }
+            float y=Mathf.Clamp(pointer.y-h*.42f,9,(page==Page.Town ? 812 : 891)-h);
             var card=R(x,y,494,h);
             Fill(R(x+5,y+6,494,h),Fade(Color.black,.58f));
             Frame(card,trim,Ink);

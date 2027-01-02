@@ -271,6 +271,35 @@ namespace RuneTD
             Until(); yield return null;
             Check(Cleared(1) && run.Swap(original,spare) && m.InSlot(1)==spare && original.kitSlot<0 &&
                 run.At(0).Item==spare && gem.towerId==spare.id,"Exchange after the wave");
+            Show(Page.Campaign); yield return null;
+            Tap(415,710); yield return null;
+            Tap(245,600); yield return null;
+            Check(chosenLot==4 && merchant==Merchant.Smith,"Smith preview");
+            string id=lots[4].id;
+            Capture("market");
+            Check(BeginGrab(new Vector2(220,77)),"Grab vendor panel");
+            MoveGrab(new Vector2(324,110),true); yield return null;
+            Tap(605,738); yield return null;
+            leftShift=Vector2.zero; yield return null;
+            Check(LoadRoster().Current.progress.pack.FindTower(id)!=null && m.Sold(4),"Purchase survives reload");
+            var cell=EntryRect(layout.Items.Single(e=>e.Item?.id==id)).center;
+            Tap((int)cell.x,(int)cell.y); yield return null;
+            Tap(250,694); yield return null;
+            Check(LoadRoster().Current.progress.pack.FindTower(id)==null,"Sale survives reload");
+            Back(); yield return null;
+            Tap(1450,705); yield return null;
+            Tap(222,405); yield return null;
+            Tap(250,694); yield return null;
+            Check(m.Sold(11) && m.pack.runes.Exists(r=>r.id==lots[11].id),"Reveal sealed rune");
+            Tap(222,350); yield return null;
+            Tap(250,694); yield return null;
+            Check(m.Sold(10) && m.pack.FindTower(lots[10].id)!=null,"Reveal sealed tower");
+            Back(); yield return null;
+            Tap(1257,745); yield return null;
+            Tap(255,350); yield return null;
+            Check(merchant==Merchant.Scribe && chosenLot==5 && lots[5] is RuneItem,"Rune counter");
+            Tap(1290,854); yield return null;
+            Check(hub==Hub.Map && page==Page.Campaign,"Go straight from vendor to map");
             Show(Page.List);
         }
 
@@ -575,10 +604,19 @@ namespace RuneTD
             Capture("builderSheet");
             Back(); yield return null;
             Tap(562,403); yield return null;
-            Tap(1130,342); yield return null;
-            Tap(1130,553); yield return null;
+            Tap(242,278); yield return null;
+            Tap(736,455); yield return null;
+            Tap(415,710); yield return null;
+            Tap(245,282); yield return null;
+            Capture("smith");
+            Tap(1020,858); yield return null;
+            Tap(1130,604); yield return null;
+            Check(Fixture(LoadRoster(),Builder.Oren).trackedQuest==2,"Track the sample across sessions");
             Check(Progress.hunt==Mastery.Job.Accepted && Progress.salvage==Mastery.Job.Accepted,"Parallel jobs");
             Capture("notices");
+            Tap(1130,669); yield return null;
+            Check(hub==Hub.Map && mapQuest==Contract.Foundry && destination==Contract.Foundry &&
+                !Progress.CanEnter(destination),"Journal highlights locked quest without unlocking it");
             Back(); yield return null;
             Tap(201,482); yield return null;
             Check(page==Page.Town && run.InTown,"Enter town");
@@ -694,7 +732,10 @@ namespace RuneTD
             Check(page==Page.Campaign && Fixture(roster,Builder.Oren).Progress(Contract.Hoist).runs==1 &&
                 Fixture(roster,Builder.Oren).Level==3 && Fixture(roster,Builder.Oren).Points==1 && Fixture(roster,Builder.Oren).Has(Gift.Volley),"Hoist persisted");
             Check(Progress.crystals==1,"Contract yields glowstone");
-            Tap(222,721); yield return null;
+            Tap(561,447); yield return null;
+            Capture("cutter");
+            Tap(222,681); yield return null;
+            Tap(774,412); yield return null;
             Tap(201,482); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).crystals==0 && run.Mastery.stock[0]==2,"Crack in town");
             var looseRune=Loose(run.Pack).ToList().FindIndex(i=>i is RuneItem);
@@ -801,7 +842,7 @@ namespace RuneTD
                     Check(Progress.Store(builder,spareGear,false,SaveTrade)==null,"Make room for Foundry drops");
             Tap(561,447); yield return null;
             int beforeClaim=Progress.crystals;
-            Tap(1130,342); yield return null;
+            Tap(245,278); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).crystals==beforeClaim+1 && Progress.hunt==Mastery.Job.Paid,"Saved turn-in");
             Back(); yield return null;
             Tap(1050,520); yield return null;

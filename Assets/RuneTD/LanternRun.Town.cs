@@ -15,7 +15,7 @@ namespace RuneTD
         static readonly string[] grouping={"Item level","Base type","Rarity"};
         static readonly string[] runeTabs={"All","Type","Augment","Mod"};
 
-        enum View { Stash, Bag, Sheet }
+        enum View { Stash, Bag, Sheet, Vendor }
         View view;
 
         void Visit(View open=View.Stash)
@@ -48,6 +48,15 @@ namespace RuneTD
         void SelectItem(Gear item)
         {
             tradeNote=null;
+            if (view==View.Vendor)
+            {
+                if (merchant!=Merchant.Cutter && !(item is TowerItem equipped && equipped.kitSlot>0))
+                {
+                    centerpiece=centerpiece==item ? null : item;
+                    chosenLot=-1;
+                }
+                return;
+            }
             if (view!=View.Stash) { centerpiece=item; view=View.Bag; return; }
             if (Keyboard.current?.ctrlKey.isPressed==true) Deposit(item,false);
             else if (tab==Shelf.Currency) centerpiece=centerpiece==item ? null : item;
@@ -289,9 +298,10 @@ namespace RuneTD
         int sheetPage;
         void LeftContent()
         {
-            Text(R(49,58,470,46),view==View.Sheet ? "Character" : view==View.Bag ? "Item" : "Stash",24,Gold,true);
+            Text(R(49,58,470,46),view==View.Vendor ? stalls[(int)merchant] : view==View.Sheet ? "Character" : view==View.Bag ? "Item" : "Stash",24,Gold,true);
             if (view==View.Sheet) BuilderSheet();
             else if (view==View.Bag) Loadout();
+            else if (view==View.Vendor) Shop();
             else
             {
                 int tabs=run.Mastery.ExpeditionsUnlocked ? 5 : 4;

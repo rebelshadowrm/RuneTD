@@ -31,6 +31,7 @@ namespace RuneTD
 
         void OpenMap()
         {
+            mapQuest=null;
             hub=Hub.Map;
             destination=Contract.Rescue;
             for (int i=1;i<pins.Length;i++)
@@ -77,18 +78,19 @@ namespace RuneTD
             Frame(R(578,24,444,74),Copper,Fade(Ink,.9f));
             Text(R(578,24,444,74),"Lantern Square",35,Cream,true);
             Landmark(220,589,263,198,m.ticket.Active ? "Stash locked" : "Stash",
-                m.ticket.Active ? null : ()=>Visit(),m.crystals>0);
-            bool ready=m.hunt==Job.Ready || m.salvage==Job.Ready;
-            Landmark(561,548,237,263,ready ? "Turn in quest" : "Quest board",()=>hub=Hub.Jobs,ready);
-            Landmark(1058,649,264,247,"World map   [ M ]",OpenMap,true);
-            if (m.ExpeditionsUnlocked) Landmark(1390,548,257,347,m.ticket.Active ? "Resume contract" : "Contracts",OpenSurveys,true);
-            if (m.crystals>0 && !m.ticket.Active)
-                Landmark(236,710,268,40,"Crack glowstone   ×"+m.crystals,()=>Progress.Crack(SaveTrade),true);
+                m.ticket.Active ? null : ()=>Visit());
+            Trader(Merchant.Cutter,6,586,555,m.hunt==Job.Ready || m.hunt==Job.Unclaimed || m.crystals>0);
+            Trader(Merchant.Smith,0,415,747,m.salvage==Job.Ready || m.salvage==Job.Unclaimed);
+            Trader(Merchant.Scribe,4,1257,755);
+            Trader(Merchant.Gambler,3,1483,752);
+            Landmark(1040,649,208,215,"World map",OpenMap,true);
+            if (m.ExpeditionsUnlocked) Landmark(1390,536,257,347,m.ticket.Active ? "Resume contract" : "Contracts",OpenSurveys,true);
+            Tracker();
         }
 
         enum Desk { Stash, Inventory, Character, Passives, Journal, Map, Settings }
         Desk? CurrentDesk => talents ? Desk.Passives : page==Page.Town ?
-            view==View.Stash ? Desk.Stash : view==View.Sheet ? Desk.Character : Desk.Inventory :
+            view==View.Vendor ? (Desk?)null : view==View.Stash ? Desk.Stash : view==View.Sheet ? Desk.Character : Desk.Inventory :
             hub==Hub.Map ? Desk.Map : hub==Hub.Jobs ? Desk.Journal : hub==Hub.Options ? Desk.Settings : (Desk?)null;
 
         void Navigate(Desk next)
@@ -110,7 +112,7 @@ namespace RuneTD
 
         void Dock()
         {
-            if (page!=Page.Town && page!=Page.Campaign || hub==Hub.Console) return;
+            if (page!=Page.Town && page!=Page.Campaign && page!=Page.Surveys || hub==Hub.Console) return;
             Fill(R(0,820,1600,80),Fade(Ink,.96f));
             Fill(R(0,820,1600,2),Copper);
             for(int i=0;i<7;i++)
@@ -123,35 +125,6 @@ namespace RuneTD
                 Button(rect,label,locked ? null : ()=>Navigate(desk),on,19);
                 if (on) Fill(R(rect.x+10,rect.yMax-5,rect.width-20,2),Gold);
             }
-        }
-
-        void Notices()
-        {
-            var m=Progress;
-            Frame(R(243,74,1114,746),Copper,Ink);
-            Text(R(250,97,1100,67),"Guild notices",38,Cream,true);
-            Text(R(250,175,1100,49),m.ExpeditionsUnlocked ? "The cargo is safe. The arch is open for contracts." :
-                m.HasLedger ? "The ledger names the Collector. Recover the cargo at the Sealed Vault." :
-                m.CanEnter(Contract.Spillway) ? "Meet Pell at Jade Spillway to recover the ledger." :
-                m.Cleared(Contract.Hoist) ? "Drain the Lower Sluice and forge a key at Ash Foundry, in either order." :
-                "Follow the cart stamp to East Hoist, then investigate both leads.",22,Gold);
-            for(int i=0;i<2;i++)
-            {
-                bool iron=i==0;
-                int y=249+215*i;
-                var job=iron ? m.hunt : m.salvage;
-                Frame(R(295,y,1010,194),job==Job.Ready ? Gold : Edge,Panel);
-                Monster(Habitat.For(iron ? Contract.Hoist : Contract.Foundry),0,R(314,y+44,110,110));
-                Text(R(448,y+15,548,50),iron ? "Teeth in the gears" : "The smith’s sample",26,Cream,true,-1);
-                Text(R(448,y+72,560,43),iron ? $"Kill Iron rats at East Hoist   ·   {m.rats} / {Mastery.RatGoal}" :
-                    job>=Job.Ready ? "Slag sample recovered" : "Clear Ash Foundry to recover a slag sample.",20,Ice,false,-1);
-                Text(R(448,y+124,548,42),iron ? "Reward   ·   1 raw glowstone" : "Reward   ·   50 builder XP",19,Gold,false,-1);
-                Button(R(1024,y+64,245,65),job==Job.Paid ? "Completed" : job==Job.Accepted ? "In progress" :
-                    job==Job.Ready ? "Claim reward" : "Accept quest",
-                    m.ticket.Active || job==Job.Paid || job==Job.Accepted ? null : ()=>m.TakeJob(iron,SaveTrade),true,19);
-            }
-            Button(R(345,713,395,64),"Back to town",Back);
-            Button(R(860,713,395,64),"World map",OpenMap,true);
         }
 
         void World()
@@ -185,6 +158,7 @@ namespace RuneTD
                 bool hot=Hot(R(x,p.y-112,198,172),()=>destination=id);
                 if (hot) preview=id;
                 Color c=hot || destination==id ? Cream : m.Cleared(id) ? Mint : m.CanEnter(id) ? Gold : Muted;
+                if (mapQuest==id) { Disc(p,31,Gold); Disc(p,27,Ink); }
                 Disc(p,16,Ink);
                 Gem(p,hot || destination==id ? 21 : 16,c);
                 Frame(R(x,p.y+19,198,42),c,destination==id ? RGB(0x733818) : Ink);
@@ -223,7 +197,7 @@ namespace RuneTD
 
         bool TownKeys(Keyboard kb)
         {
-            if (page!=Page.Campaign && page!=Page.Town) return false;
+            if (page!=Page.Campaign && page!=Page.Town && page!=Page.Surveys) return false;
             if (hub==Hub.Console)
             {
                 if (kb.enterKey.wasPressedThisFrame) ExecuteCommand();
