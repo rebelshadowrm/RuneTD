@@ -49,6 +49,58 @@ static class CheckBuilders
         Expect(g.PendingEchoes==0 && d.HP==0,"Early removal");
     }
 
+    // Walk from point five to the first reward on each forward branch. Stop
+    // there, so a deeper constellation cannot count as an immediate choice.
+    static int[][] NextRewards(int goal)
+    {
+        var paths=Atlas.Nodes[goal].Links.Where(i=>i>=Atlas.FirstNearby).Select(first=>{
+            int next=Atlas.Nodes[first].Links.Single(i=>i!=goal);
+            if (Atlas.Nodes[next].Notable) return new[]{first,next};
+            return new[]{first,next,Atlas.Nodes[next].Links.Single(i=>i!=first)};
+        }).ToArray();
+        Expect(paths.Length==3 && paths.Select(p=>p.Last()).Distinct().Count()==3,"Three productive choices");
+        Expect(paths.Select(p=>Atlas.Nodes[p[0]].Effect).Distinct().Count()==3,"Distinct bonuses on point six");
+        foreach(var path in paths)
+        {
+            var reward=Atlas.Nodes[path.Last()];
+            Expect(reward.Notable && path.All(i=>Atlas.Nodes[i].Region==reward.Region &&
+                Atlas.Nodes[i].Stat!=Focus.Travel) && path.Take(path.Length-1).All(i=>
+                !Atlas.Nodes[i].Notable && (Atlas.Nodes[i].Stat==reward.Stat || Atlas.Nodes[i].Stat==reward.Secondary)),
+                "Local themed lead-in to "+reward.Name);
+        }
+        return paths;
+    }
+
+    static void CheckChoices(Builder role,int[] opening)
+    {
+        int goal=opening.Last(),other=goal^1;
+        var paths=NextRewards(goal);
+        var opposite=NextRewards(other);
+        int shared=paths.Select(p=>p.Last()).Intersect(opposite.Select(p=>p.Last())).Single();
+        Expect(paths.Concat(opposite).Count(p=>p.Length==2)==5,"Five quick choices and one longer investment");
+        foreach(var path in paths)
+        {
+            var m=new Mastery {xp=550};
+            foreach(int id in opening.Concat(path)) Expect(m.Learn(role,id),"Buy through "+id);
+            Expect(m.ValidPath(role) && m.roads.Length==0 && m.Spent==5+path.Length,"No attribute toll");
+            int reward=path.Last();
+            // Every reward can continue to the ring or the vocation figure
+            // without retracing a step, taking another reward or using the bypass.
+            var exits=Atlas.Nodes[reward].Links.Where(i=>Atlas.Nodes[i].Stat==Focus.Travel)
+                .SelectMany(i=>Atlas.Nodes[i].Links.Where(j=>j!=reward))
+                .SelectMany(j=>Atlas.Nodes[j].Stat==Focus.Travel ? Atlas.Nodes[j].Links.ToArray() : new[]{j});
+            Expect(exits.Any(i=>Atlas.OnHighway(i) || i>=Atlas.FirstRoad+48 && i<Atlas.FirstLane &&
+                Atlas.Nodes[i].Stat!=Focus.Travel),"Exit from "+Atlas.Nodes[reward].Name);
+            if (reward!=shared) continue;
+            var back=opposite.Single(p=>p.Last()==shared);
+            Expect(path.Length==2 && back.Length==2 && m.Learn(role,back[0]) && m.Learn(role,other) &&
+                m.Spent==9 && m.ValidPath(role) && m.roads.Length==0,"Cross directly in four picks");
+            Expect(m.Refund(role,shared,()=>true)!=null && m.Knows(shared),"Protect the crossing");
+            Expect(m.RefundSelection(role,new[]{other,back[0],shared},()=>true)==null && m.ValidPath(role),
+                "Refund the crossing as a group");
+        }
+    }
+
     public static void Run()
     {
         int size=Atlas.Nodes.Count;
@@ -79,7 +131,9 @@ static class CheckBuilders
                     Expect(Atlas.Nodes[three].Links.Single(i=>i!=two)==goal,"No cross-links between the three smalls");
                     var stat=Atlas.Nodes[one].Stat;
                     var focused=new Mastery {xp=250};
-                    foreach(int i in new[]{root,one,two,three,goal})
+                    int[] opening={root,one,two,three,goal};
+                    CheckChoices(role,opening);
+                    foreach(int i in opening)
                         Expect(focused.Learn(role,i),"Specialization to "+goal);
                     Expect(focused.roads.Length==0 && stat==Atlas.Nodes[two].Stat && stat==Atlas.Nodes[three].Stat,
                         "Both branches stay on theme");
@@ -147,6 +201,19 @@ static class CheckBuilders
             "Removed cross-class shortcut refunds only disconnected travel");
         int branch=Atlas.Nodes[8].Links.Single(i=>Atlas.Nodes[i].Stat==Focus.Periodic);
         int leaf=Atlas.Nodes[branch].Links.Single(i=>i!=8);
+        int oldRoad=Atlas.FirstLane+4*6+5;
+        int oldEntrance=Atlas.Nodes[oldRoad].Links.Single(i=>i<Atlas.FirstLane);
+        var legacy=new Mastery {xp=350,passives=(1<<8)|(1<<10),
+            learned=new[]{branch,leaf,Atlas.Nodes[leaf].Links.Single(i=>i!=branch),oldRoad,oldEntrance},
+            roads=new[]{Aptitude.Command}};
+        var tank=legacy.pack.AddBase("Cinder",4);
+        tank.kitSlot=1;
+        Expect(legacy.CanUse(Builder.Hag,tank),"v20 equipped tower");
+        int available=legacy.Points;
+        legacy.MigrateOpenings(Builder.Hag,true);
+        Expect(legacy.Points==available+1 && legacy.ValidPath(Builder.Hag) && legacy.CanUse(Builder.Hag,tank) &&
+            legacy.Knows(10) && !legacy.Knows(oldEntrance) && legacy.roads.Single()==Aptitude.Command,
+            "Reroute v20 attribute and refund disconnected figure without stranding the equipped tower");
         var starter=new Mastery {xp=150};
         Expect(starter.Learn(Builder.Hag,8) && starter.Learn(Builder.Hag,branch) &&
             !starter.Learn(Builder.Hag,leaf,()=>false) && starter.Points==1 &&

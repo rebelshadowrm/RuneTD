@@ -37,8 +37,8 @@ namespace RuneTD
         void CenterAtlas()
         {
             var direction=AxisVector(Guild.Region(builder));
-            zoom=Mathf.Abs(direction.y)>.9f ? .575f : .69f;
-            atlasCenter=mapWindow.center-direction*328*zoom;
+            zoom=Mathf.Abs(direction.y)>.9f ? .505f : .58f;
+            atlasCenter=mapWindow.center-direction*392*zoom;
         }
 
         static Vector2 AxisVector(int region)
@@ -56,10 +56,10 @@ namespace RuneTD
         void ZoomAtlas(float next,Vector2 pivot)
         {
             if (inspected!=NoNode) ClearSelection();
-            next=Mathf.Clamp(next,.104f,2.1f);
+            next=Mathf.Clamp(next,.095f,2.1f);
             atlasCenter=pivot+(atlasCenter-pivot)*(next/zoom);
             zoom=next;
-            if (next<=.104f) atlasCenter=mapWindow.center;
+            if (next<=.095f) atlasCenter=mapWindow.center;
             ResetFocus();
         }
 
