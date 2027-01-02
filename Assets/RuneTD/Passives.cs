@@ -5,7 +5,7 @@ namespace RuneTD
 {
     // The first twelve ids are the original save bits.
     // Positions are in world units independent of the viewport.
-    public enum Focus { Life, Armor, Damage, Range, Area, Periodic, Healing, Fire, Cold, Lightning, Mystic, Travel, Command, Precision, Attunement, Evasion, Speed, Arrows, Siege, Bounce, Guard, Chime, Flame, FireHit, Ignite, StormHit, Shock, BurnTime, FirePierce, StormPierce, Volley, Fireburst, Chain, Payload, Haste, Cadence }
+    public enum Focus { Life, Armor, Damage, Range, Area, Periodic, Healing, Fire, Cold, Lightning, Mystic, Travel, Command, Precision, Attunement, Evasion, Speed, Arrows, Siege, Bounce, Guard, Chime, Flame, FireHit, Ignite, StormHit, Shock, BurnTime, FirePierce, StormPierce, Volley, Fireburst, Chain, Payload, Haste, Cadence, Elemental }
     public enum Aptitude { Command, Precision, Attunement }
 
     public sealed class Passive
@@ -39,18 +39,18 @@ namespace RuneTD
     public static partial class Atlas
     {
         public static readonly string[] Labels={"Foundation","Plating","Impact","Sight","Blast","Afterglow",
-            "Renewal","Embers","Rime","Storm","Veil"};
+            "Renewal","Fire ward","Cold ward","Storm ward","Mystic ward"};
         static readonly string[] stats={"tower health","armor","hit damage","range","area radius","damage over time",
             "healing","fire resistance","cold resistance","lightning resistance","mystic resistance"};
         // Starts pair a direct benefit with a second line. Give low-base attacks
         // a reach bonus when rounding absorbs the first damage increase.
-        static readonly int[] opening={18,12,30,37,12,12,10,20,18,12,37,37};
+        static readonly int[] opening={18,12,30,37,12,12,10,20,18,12,30,30};
         static readonly int[] small={8,15,12,4,8,15,15,3,3,3,2};
         public static readonly List<Passive> Nodes=new List<Passive>();
         static readonly string[] subjects={"evasion","projectile speed","Arrow hit damage","Cannon hit damage",
             "Bounce hit damage","Vanguard health","Chime health","fire damage","fire hit damage","burn damage",
             "lightning hits","Shock effect","burn duration","fire penetration on hit","lightning penetration on hit",
-            "fourth-shot damage","Fireburst hits","Chain hits","Payload hits","Haste host range","Cadence host range"};
+            "fourth-shot damage","Fireburst hits","Chain hits","Payload hits","Haste host range","Cadence host range","elemental damage"};
         public static string Label(Focus f)
         {
             if ((int)f<Labels.Length) return Labels[(int)f];
@@ -86,7 +86,17 @@ namespace RuneTD
         {
             int first=Nodes.Count;
             for(int i=0;i<points.Length;i++)
-                Add(r,points[i].Item1,points[i].Item2,stat,i==points.Length-1 ? title : null);
+            {
+                bool tip=i==points.Length-1;
+                // The two sides of the kiln specialize in impacts and burns.
+                var focus=stat==Focus.Flame && i>=1 && i<=3 ? Focus.FireHit :
+                    stat==Focus.Flame && i>=4 && i<=6 ? Focus.Ignite : stat;
+                int amount=BaseValue(focus)*(tip ? 2 : 1);
+                var bonus=stat==Focus.Flame ? Focus.FirePierce : stat==Focus.StormHit ? Focus.StormPierce :
+                    stat==Focus.Ignite ? Focus.BurnTime : stat==Focus.Elemental ? Focus.Area : stat;
+                Nodes.Add(new Passive(r,Guild.Angles[r],Expansion+points[i].Item1,points[i].Item2,
+                    focus,amount,tip,tip ? title : null,null,bonus,tip && bonus!=stat ? BaseValue(bonus) : 0));
+            }
             foreach (var route in routes)
                 for(int i=1;i<route.Length;i++)
                     Connect(first+route[i-1],first+route[i]);
@@ -95,26 +105,41 @@ namespace RuneTD
         static int Road(int region,int radius,int side)
             => Add(region,radius,side,Focus.Travel,"Crossroads",5,"Choose +5 Command, Precision or Attunement");
 
+        // Preserve the old ids by appending the new lanes after the outer districts.
+        const int Expansion=405;
+        static void Opening(int r,int side,Focus inner,Focus outer,int entrance)
+        {
+            int start=4*r+side,sign=2*side-1,goal=start+2;
+            int highway=FirstRoad+8*r+4*side;
+            // Four points by road. Five for a focused route or a mixed investment.
+            Connect(highway+1,goal);
+            Chain(start,Add(r,516,sign*43,inner,null,BaseValue(inner)),
+                Add(r,607,sign*47,inner,null,BaseValue(inner)),
+                Add(r,705,sign*69,inner,null,BaseValue(inner)),goal);
+            Chain(highway,Add(r,592,sign*149,outer,null,BaseValue(outer)),
+                Add(r,691,sign*178,outer,null,BaseValue(outer)),goal);
+            Chain(goal,Road(r,875,sign*134),entrance);
+        }
+
         static Atlas()
         {
             Focus[] gifts={
-                Focus.Life,Focus.Healing,Focus.Armor,Focus.Life,
+                Focus.Life,Focus.Siege,Focus.Armor,Focus.Siege,
                 Focus.Range,Focus.Damage,Focus.Damage,Focus.Damage,
-                Focus.Periodic,Focus.Healing,Focus.Mystic,Focus.Damage,
+                Focus.Periodic,Focus.Healing,Focus.Periodic,Focus.Healing,
                 Focus.Damage,Focus.Life,Focus.Damage,Focus.Armor,
                 Focus.Damage,Focus.Life,Focus.Range,Focus.Life,
-                Focus.Damage,Focus.Life,Focus.Healing,Focus.Armor
+                Focus.Elemental,Focus.Life,Focus.Periodic,Focus.Healing
             };
-            string[] titles={"Iron Oath","Hold the Line","Eagle Eye","Broadheads","Sanctuary","Dawn Chorus"};
+            string[] titles={"Iron Oath","Hold the Line","Eagle Eye","Broadheads","Dawn Chorus","Sanctuary"};
             for(int i=0;i<24;i++)
             {
                 int r=i/4,k=i%4;
                 bool major=k>=2;
-                Nodes.Add(new Passive(r,Guild.Angles[r],major ? 479 : 403,(k%2==0 ? -1 : 1)*(major ? 94 : 49),
+                Nodes.Add(new Passive(r,Guild.Angles[r],major ? 794 : 430,(k%2==0 ? -1 : 1)*(major ? 134 : 62),
                     gifts[i],i<12 ? 0 : opening[i-12],major,
                     i<12 ? Grid.Names[i] : major ? titles[(r-3)*2+k-2] : null,i<12 ? Grid.Effects[i] : null,
                     StartBonus[i],StartAmount[i]));
-                if (major) Connect(i-2,i);
             }
 
             // Two routes from each start, with a low-cost detour to fix a requirement.
@@ -122,15 +147,15 @@ namespace RuneTD
                 for(int side=0;side<2;side++)
                 {
                     int sign=side*2-1;
-                    int road=Road(r,390,sign*144);
+                    int road=Road(r,521,sign*216);
                     Connect(road,r*4+side);
-                    Connect(road,Road(r,497,sign*207));
-                    Connect(road+1,Road(r,628,sign*272));
-                    Connect(road+2,Road(r,770,sign*317));
+                    Connect(road,Road(r,700,sign*300));
+                    Connect(road+1,Road(r,895,sign*363));
+                    Connect(road+2,Road(r,1090,sign*425));
                 }
 
             // Hammer, compass rose, crescent, shield, drawn bow, chapel.
-            int[] tips=new int[6];
+            int[] tips=new int[6],entry=new int[6];
             for(int r=0;r<6;r++)
             {
                 int first=Nodes.Count;
@@ -161,29 +186,27 @@ namespace RuneTD
                             new[]{0,2,5,3,1},new[]{2,4,3},new[]{5,6});
                         break;
                 }
-                Connect(r*4+2,first);
-                Connect(r*4+3,first+1);
+                entry[r]=first;
                 tips[r]=Nodes.Count-1;
             }
             // No shared edge until the outer roads. Place the six specialist
             // constellations beyond them, with a separate attribute spur.
             int[] clockwise={2,1,4,0,3,5};
-            Focus[] specialties={Focus.Fire,Focus.Lightning,Focus.Mystic,Focus.Life,Focus.Damage,Focus.Cold};
-            string[] names={"Kiln Heart","Forked Sky","Unseen Eye","Cornerstone","Bodkin","Winter Star"};
+            Focus[] specialties={Focus.Flame,Focus.StormHit,Focus.Ignite,Focus.Damage,Focus.Arrows,Focus.Elemental};
+            string[] names={"Kiln Heart","Forked Sky","Smouldering Eye","Shield Bash","Bodkin","Prismatic Star"};
             for(int a=0;a<6;a++)
             {
                 int r=clockwise[a],next=clockwise[(a+1)%6];
-                int hub=Road(r,875,0);
+                int hub=Road(r,Expansion+875,0);
                 Connect(tips[r],hub);
                 for(int side=0;side<2;side++)
                 {
                     int end=FirstRoad+r*8+side*4+3;
-                    int turn=Road(r,850,side==0 ? -170 : 170);
+                    int turn=Road(r,Expansion+850,side==0 ? -170 : 170);
                     Connect(hub,turn);
                     Connect(turn,end);
-                    Connect(turn,end-1);
                     var type=(Aptitude)new[]{0,1,2,0,1,2}[r];
-                    Connect(turn,Add(r,984,side==0 ? -242 : 242,Focus.Command+(int)type,type+" mastery",20,"+20 "+type));
+                    Connect(turn,Add(r,Expansion+984,side==0 ? -242 : 242,Focus.Command+(int)type,type+" mastery",20,"+20 "+type));
                 }
                 Connect(FirstRoad+r*8+7,FirstRoad+next*8+3);
                 int first=Nodes.Count;
@@ -208,7 +231,7 @@ namespace RuneTD
                 {
                     // Retain the old junction and its links in allocated saves.
                     int tip=first+5;
-                    var star=new Passive(r,Guild.Angles[r],1230,0,Focus.Cold,6,true,"Frost crown",null,Focus.Life,8);
+                    var star=new Passive(r,Guild.Angles[r],Expansion+1230,0,Focus.Elemental,28,true,"Sun crown",null,Focus.Flame,14);
                     star.Links.AddRange(Nodes[tip].Links);
                     Nodes[tip]=star;
                 }
@@ -216,6 +239,18 @@ namespace RuneTD
                 gateways[r]=hub;
             }
             Outlands();
+            Opening(0,0,Focus.Armor,Focus.Life,entry[0]);
+            Opening(0,1,Focus.Siege,Focus.Area,entry[0]+1);
+            Opening(1,0,Focus.Range,Focus.Evasion,entry[1]);
+            Opening(1,1,Focus.Damage,Focus.Arrows,entry[1]+1);
+            Opening(2,0,Focus.Periodic,Focus.Flame,entry[2]);
+            Opening(2,1,Focus.Healing,Focus.Life,entry[2]+1);
+            Opening(3,0,Focus.Damage,Focus.Volley,entry[3]);
+            Opening(3,1,Focus.Armor,Focus.Life,entry[3]+1);
+            Opening(4,0,Focus.Arrows,Focus.Range,entry[4]);
+            Opening(4,1,Focus.Evasion,Focus.Life,entry[4]+1);
+            Opening(5,0,Focus.Periodic,Focus.Elemental,entry[5]);
+            Opening(5,1,Focus.Healing,Focus.Life,entry[5]+1);
         }
     }
 
@@ -298,11 +333,16 @@ namespace RuneTD
         public bool ValidPath(Builder role)
         {
             if ((passives & ~4095)!=0) return false;
-            if (learned==null || learned.Length==0) return (roads?.Length ?? 0)==0 && Grid.Connected(role,passives);
+            if (learned==null) return false;
             var unique=new HashSet<int>();
             foreach(int i in learned) if (i<12 || i>=Atlas.Nodes.Count || !unique.Add(i)) return false;
             if (Array.FindAll(learned,i=>Atlas.Nodes[i].Stat==Focus.Travel).Length!=(roads?.Length ?? 0) ||
                 roads!=null && Array.Exists(roads,t=>(uint)t>2)) return false;
+            return Reachable(role).Count==Spent;
+        }
+
+        HashSet<int> Reachable(Builder role)
+        {
             var seen=new HashSet<int>();
             var queue=new Queue<int>();
             int start=Guild.Region(role)*4;
@@ -313,7 +353,27 @@ namespace RuneTD
                 if (!seen.Add(i)) continue;
                 foreach(int j in Atlas.Nodes[i].Links) if (Knows(j)) queue.Enqueue(j);
             }
-            return seen.Count==Spent;
+            return seen;
+        }
+
+        // Old skips can strand an entire branch. Keep connected investments,
+        // including the chosen attribute of each retained road, and refund the rest.
+        public void MigrateOpenings(Builder role)
+        {
+            if (learned==null) learned=Array.Empty<int>();
+            var keep=Reachable(role);
+            for(int id=0;id<12;id++)
+                if (!keep.Contains(id)) passives&=~(1<<id);
+            var choices=new List<Aptitude>();
+            int index=0;
+            foreach(int id in learned)
+                if (Atlas.Nodes[id].Stat==Focus.Travel)
+                {
+                    if (keep.Contains(id)) choices.Add(roads[index]);
+                    index++;
+                }
+            learned=Array.FindAll(learned,keep.Contains);
+            roads=choices.ToArray();
         }
 
         public const int RefundPrice=3;
@@ -380,7 +440,9 @@ namespace RuneTD
 
         public int Increase(Focus f)
         {
-            int value=f==Focus.Periodic ? Bonus(Gift.Kindle,25) : f==Focus.Healing ? Bonus(Gift.Rhythm,25) : 0;
+            int value=f==Focus.Periodic ? Bonus(Gift.Kindle,25)+Bonus(Gift.Study,30) :
+                f==Focus.Healing ? Bonus(Gift.Rhythm,25)+Bonus(Gift.Inscription,30) :
+                f==Focus.Damage ? Bonus(Gift.StoneShot,12) : 0;
             if (ascent!=0)
                 for(int i=0;i<14;i++)
                     if (i%7!=0 && AscKnown(i) && AscStat(discipline,i%7)==f) value+=AscAmount(f,i%7);

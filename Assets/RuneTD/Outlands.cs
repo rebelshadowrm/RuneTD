@@ -8,9 +8,9 @@ namespace RuneTD
         static readonly int[] gateways=new int[6];
         // Secondary lines keep the original save bits and their combat effects.
         static readonly F[] StartBonus={
-            F.Armor,F.Siege,F.Life,F.Area, F.Life,F.Speed,F.Evasion,F.Range, F.Flame,F.Life,F.Mystic,F.Healing,
-            F.Siege,F.Armor,F.Volley,F.Life, F.Range,F.Evasion,F.Arrows,F.Evasion, F.Periodic,F.Healing,F.Area,F.Life};
-        static readonly int[] StartAmount={12,18,10,12, 12,24,18,6, 10,12,5,12, 10,12,3,12, 4,15,18,20, 15,18,12,12};
+            F.Armor,F.Siege,F.Life,F.Area, F.Evasion,F.Speed,F.Range,F.Arrows, F.Flame,F.Life,F.Flame,F.Life,
+            F.Siege,F.Armor,F.Volley,F.Life, F.Range,F.Evasion,F.Arrows,F.Evasion, F.Periodic,F.Healing,F.Elemental,F.Life};
+        static readonly int[] StartAmount={12,18,10,12, 18,24,6,18, 10,12,18,12, 10,12,3,12, 4,15,18,20, 15,18,12,12};
 
         static int BaseValue(F f)
         {
@@ -38,22 +38,22 @@ namespace RuneTD
                 new Theme("Breach guard",F.Armor,F.Guard),new Theme("Ash cloud",F.Fireburst,F.Area),new Theme("Quarry shot",F.Payload,F.Siege),new Theme("Quench",F.Cold,F.Armor),new Theme("Dead weight",F.Volley,F.Damage),new Theme("Redoubt",F.Life,F.Fire),new Theme("Shale fan",F.Bounce,F.Area)
             },
             new Theme[]{ // Surveyor
-                new Theme("Storm vane",F.StormHit,F.Shock),new Theme("Survey line",F.Range,F.Speed),new Theme("Lightning rod",F.Lightning,F.Life),new Theme("Quick trace",F.Evasion,F.Haste),
+                new Theme("Storm vane",F.StormHit,F.Shock),new Theme("Survey line",F.Range,F.Speed),new Theme("Lightning rod",F.StormHit,F.Lightning),new Theme("Quick trace",F.Evasion,F.Haste),
                 new Theme("Divining fork",F.Chain,F.StormPierce),new Theme("Night glass",F.Mystic,F.Range),new Theme("Copper web",F.Shock,F.StormHit),new Theme("Wayfinder",F.Speed,F.Arrows),new Theme("Skylight",F.Cadence,F.Range),
                 new Theme("Switchback",F.Bounce,F.Evasion),new Theme("Far beacon",F.Chime,F.Healing),new Theme("Cloud break",F.StormHit,F.StormPierce),new Theme("Headwind",F.Evasion,F.Cold),new Theme("Long fuse",F.BurnTime,F.Area),new Theme("Overlook",F.Range,F.Volley),
                 new Theme("Live wire",F.Shock,F.Chain),new Theme("Glass prism",F.FireHit,F.StormHit),new Theme("Ranging shot",F.Arrows,F.Range),new Theme("Polar star",F.Cold,F.Lightning),new Theme("Thunderhead",F.StormHit,F.Chain),new Theme("Vantage",F.Haste,F.Speed),new Theme("Tailwind",F.Evasion,F.Range)
             },
             new Theme[]{ // Hag
-                new Theme("Wildfire",F.FireHit,F.Ignite),new Theme("Coven",F.Periodic,F.Healing),new Theme("Black glass",F.Mystic,F.Life),new Theme("Aftershock",F.Shock,F.StormHit),
+                new Theme("Wildfire",F.FireHit,F.Ignite),new Theme("Coven",F.Periodic,F.BurnTime),new Theme("Mirror fire",F.Elemental,F.FireHit),new Theme("Aftershock",F.Shock,F.StormHit),
                 new Theme("Kindling",F.Ignite,F.BurnTime),new Theme("Starfall",F.Fireburst,F.Area),new Theme("Moon ward",F.Cold,F.Mystic),new Theme("Storm dance",F.Chain,F.Shock),new Theme("Pyre",F.Flame,F.FirePierce),
                 new Theme("Seething",F.Periodic,F.Ignite),new Theme("Crucible",F.Flame,F.Fire),new Theme("Hex mark",F.Payload,F.Periodic),new Theme("Second breath",F.Healing,F.Life),new Theme("Spark gap",F.StormHit,F.StormPierce),new Theme("Candlewick",F.BurnTime,F.Flame),
                 new Theme("Dusk veil",F.Mystic,F.Evasion),new Theme("Flashpoint",F.FireHit,F.FirePierce),new Theme("Burning crown",F.Ignite,F.Periodic),new Theme("Wintering",F.Life,F.Cold),new Theme("Storm eye",F.Shock,F.Lightning),new Theme("Red moon",F.Fireburst,F.FireHit),new Theme("Long night",F.Periodic,F.BurnTime)
             },
             new Theme[]{ // Warden
-                new Theme("Shield wall",F.Guard,F.Armor),new Theme("Stalwart",F.Life,F.Fire),new Theme("Heavy hand",F.Volley,F.Siege),new Theme("Ramparts",F.Armor,F.Life),
-                new Theme("Stone keep",F.Guard,F.Life),new Theme("Tempered",F.Fire,F.Cold),new Theme("Relief",F.Healing,F.Guard),new Theme("Split ranks",F.Area,F.Bounce),new Theme("Reserves",F.Life,F.Healing),
-                new Theme("Iron scales",F.Armor,F.Lightning),new Theme("Sally port",F.Siege,F.Volley),new Theme("Steady march",F.Cadence,F.Life),new Theme("Counterguard",F.Guard,F.Evasion),new Theme("Rear guard",F.Chime,F.Armor),new Theme("Cold iron",F.Cold,F.Life),
-                new Theme("Wardstone",F.Mystic,F.Armor),new Theme("Battlements",F.Range,F.Siege),new Theme("Heavy guard",F.Guard,F.Fire),new Theme("Shellproof",F.Armor,F.Life),new Theme("Rally point",F.Healing,F.Chime),new Theme("Garrison",F.Life,F.Guard),new Theme("Gatehouse",F.Siege,F.Area)
+                new Theme("Shield wall",F.Guard,F.Armor),new Theme("Stalwart",F.Life,F.Fire),new Theme("Heavy hand",F.Volley,F.Siege),new Theme("Ramparts",F.Damage,F.Siege),
+                new Theme("Catapult",F.Siege,F.Area),new Theme("Tempered",F.FireHit,F.Fire),new Theme("Relief",F.Healing,F.Guard),new Theme("Split ranks",F.Area,F.Bounce),new Theme("Reserves",F.Life,F.Healing),
+                new Theme("Iron hail",F.Payload,F.Damage),new Theme("Sally port",F.Siege,F.Volley),new Theme("Steady march",F.Cadence,F.Life),new Theme("Counterguard",F.Guard,F.Evasion),new Theme("Rear guard",F.Chime,F.Armor),new Theme("Cold iron",F.Cold,F.Life),
+                new Theme("Wardstone",F.Mystic,F.Armor),new Theme("Battlements",F.Range,F.Siege),new Theme("Heavy ordnance",F.Siege,F.Fireburst),new Theme("Shrapnel",F.Area,F.Damage),new Theme("Rally point",F.Healing,F.Chime),new Theme("Garrison",F.Life,F.Guard),new Theme("Gatehouse",F.Siege,F.Area)
             },
             new Theme[]{ // Fletcher
                 new Theme("Pinion",F.Arrows,F.Speed),new Theme("Slipstream",F.Evasion,F.Range),new Theme("Quick nock",F.Volley,F.Arrows),new Theme("Scatter",F.Bounce,F.Speed),
@@ -62,17 +62,17 @@ namespace RuneTD
                 new Theme("Scouting party",F.Evasion,F.Guard),new Theme("Four winds",F.Volley,F.Speed),new Theme("Piercing rain",F.Arrows,F.Range),new Theme("Fire arrows",F.FireHit,F.Arrows),new Theme("Skipping stones",F.Bounce,F.Evasion),new Theme("Silent flight",F.Haste,F.Range),new Theme("High ground",F.Range,F.Speed)
             },
             new Theme[]{ // Cantor
-                new Theme("Benediction",F.Healing,F.Life),new Theme("Vesper",F.Chime,F.Healing),new Theme("Vigil",F.Life,F.Mystic),new Theme("Sacred flame",F.Flame,F.Periodic),
-                new Theme("Sanctum",F.Guard,F.Healing),new Theme("Matins",F.Chime,F.Range),new Theme("Consecration",F.Fire,F.Mystic),new Theme("Litany",F.Cadence,F.Healing),new Theme("Offering",F.Life,F.Armor),
-                new Theme("Alms",F.Healing,F.Guard),new Theme("Censer",F.Area,F.Fireburst),new Theme("Evening bell",F.Chime,F.Life),new Theme("Candle smoke",F.BurnTime,F.Ignite),new Theme("Penance",F.Periodic,F.Flame),new Theme("Winter hymn",F.Cold,F.Healing),
-                new Theme("Mercy",F.Healing,F.Chime),new Theme("Pilgrimage",F.Life,F.Lightning),new Theme("Procession",F.Haste,F.Chime),new Theme("Choir",F.Chime,F.Armor),new Theme("Sacristy",F.Mystic,F.Cold),new Theme("Chapel guard",F.Guard,F.Life),new Theme("Last rites",F.Periodic,F.Healing)
+                new Theme("Benediction",F.Healing,F.Life),new Theme("Vesper",F.Elemental,F.Flame),new Theme("Vigil",F.Life,F.Mystic),new Theme("Sacred flame",F.Flame,F.Periodic),
+                new Theme("Sanctum",F.Guard,F.Healing),new Theme("Matins",F.FireHit,F.FirePierce),new Theme("Consecration",F.Elemental,F.Fire),new Theme("Litany",F.Cadence,F.Healing),new Theme("Offering",F.Life,F.Armor),
+                new Theme("Daybreak",F.StormHit,F.Shock),new Theme("Censer",F.Area,F.Fireburst),new Theme("Evening bell",F.Chime,F.Life),new Theme("Candle smoke",F.BurnTime,F.Ignite),new Theme("Penance",F.Periodic,F.Flame),new Theme("Winter hymn",F.Elemental,F.Cold),
+                new Theme("Mercy",F.Healing,F.Chime),new Theme("Pilgrimage",F.Chain,F.StormPierce),new Theme("Procession",F.Haste,F.Chime),new Theme("Choir",F.Chime,F.Armor),new Theme("Brimstone",F.Ignite,F.Flame),new Theme("Judgement",F.Damage,F.Area),new Theme("Last rites",F.Periodic,F.BurnTime)
             }
         };
 
         static int Place(int region,double angle,double radius,double offset,F f,int amount,string title=null,F bonus=F.Life,int extra=0)
         {
             bool road=f==F.Travel;
-            Nodes.Add(new Passive(region,angle,radius,offset,f,amount,!road && title!=null,
+            Nodes.Add(new Passive(region,angle,Expansion+radius,offset,f,amount,!road && title!=null,
                 road ? "Crossroads" : title ?? Label(f),road ? "Choose +5 Command, Precision or Attunement" : null,bonus,extra));
             return Nodes.Count-1;
         }

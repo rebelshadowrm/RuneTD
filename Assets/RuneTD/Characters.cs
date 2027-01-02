@@ -14,7 +14,7 @@ namespace RuneTD
     [Serializable]
     public sealed class Characters
     {
-        public const int Version=18;
+        public const int Version=19;
         public int version=Version;
         public List<Character> entries=new List<Character>();
         public string selected="";

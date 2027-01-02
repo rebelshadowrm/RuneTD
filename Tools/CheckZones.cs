@@ -12,7 +12,11 @@ static class CheckZones
     public static void Run(Builder who,Roster roster)
     {
         var m=roster.For(who);
-        Check(m.Learn(who,Guild.Region(who)*4+2) && m.Learn(who,Guild.Region(who)*4+3),"finish local cluster");
+        int root=Guild.Region(who)*4+(who==Builder.Mara || who==Builder.Oren ? 1 : 0);
+        int one=Atlas.Nodes[root].Links.Single(i=>Atlas.Nodes[i].Stat!=Focus.Travel);
+        int two=Atlas.Nodes[one].Links.Single(i=>i!=root);
+        int three=Atlas.Nodes[two].Links.Single(i=>i!=one);
+        Check(m.Learn(who,one) && m.Learn(who,two) && m.Learn(who,three),"local damage route");
         var test=new MineDefense(who,m,false,Contract.Spillway);
         Check(test.Place(m.pack.towers[0],new Point(843,435)),"isolated tower");
         test.Start();
