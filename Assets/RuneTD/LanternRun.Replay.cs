@@ -84,14 +84,14 @@ namespace RuneTD
         IEnumerator ExpeditionRoute(TowerBase[] team,string id,int initial)
         {
             int[] x={450,976,560,710,356},y={473,510,245,584,469};
-            int towers=roster.oren.pack.towers.Count;
+            int towers=Fixture(roster,Builder.Oren).pack.towers.Count;
             int stock=initial-1, xp=350;
             for(int trip=0;trip<3;trip++)
             {
                 int level=Math.Max(1,trip);
                 if (trip!=0)
                 {
-                    Check(page==Page.Surveys && tier==level && roster.oren.OpenTier==level,"Next tier");
+                    Check(page==Page.Surveys && tier==level && Fixture(roster,Builder.Oren).OpenTier==level,"Next tier");
                     Tap(trip==2 ? 250 : 260,trip==2 ? 385 : 306); yield return null;
                     Tap(780,458); yield return null;
                     Tap(1230,458); yield return null;
@@ -99,7 +99,7 @@ namespace RuneTD
                     stock-=level;
                 }
                 Check(run.Paid && run.Mission==(trip==2 ? Contract.Hoist : Contract.Rescue) &&
-                    run.Count==0 && run.XP(id)==0 && LoadRoster().oren.Scrap==stock,"New paid trip "+trip);
+                    run.Count==0 && run.XP(id)==0 && Fixture(LoadRoster(),Builder.Oren).Scrap==stock,"New paid trip "+trip);
                 for(int i=0;i<team.Length;i++)
                 {
                     if (!packOpen) { Tap(1400,740); yield return null; }
@@ -138,7 +138,7 @@ namespace RuneTD
                         Check(page==Page.Title,"Leave expedition via main menu");
                         Tap(710,844); yield return null;
                         roster=LoadRoster();
-                        Tap(990,838); yield return null;
+                        Tap(1450,818); yield return null;
                         Tap(1270,835); yield return null;
                         Tap(1270,790); yield return null;
                         Check(run.Count==5 && run.Wave==6 && run.History.Any(r=>r.wave==5) && run.XP(id)==earned && earned>0 &&
@@ -152,7 +152,7 @@ namespace RuneTD
                         Until(3); yield return null;
                         Check(run.Enemies.Single().Risks==(Risk.Reach|Risk.Fury) &&
                             run.Enemies[0].MaxHealth==(trip==2 ? 20 : 10),"Scaled enemy");
-                        var disk=LoadRoster().oren;
+                        var disk=Fixture(LoadRoster(),Builder.Oren);
                         Check(disk.ticket.state==Outcome.Retry && disk.ticket.wave==1 && disk.Scrap==stock,
                             "Interrupted wave counts once");
                     }
@@ -160,7 +160,7 @@ namespace RuneTD
                     Check((wave<last ? Cleared(wave) : run.Phase==Phase.Report) && saved,"Expedition settled");
                     if (wave<last)
                     {
-                        Check(run.Cargo>0 && roster.oren.xp==xp && roster.oren.Scrap==stock,"Hold trip "+trip+" wave "+wave);
+                        Check(run.Cargo>0 && Fixture(roster,Builder.Oren).xp==xp && Fixture(roster,Builder.Oren).Scrap==stock,"Hold trip "+trip+" wave "+wave);
                         continue;
                     }
                     if (trip==0)
@@ -171,9 +171,9 @@ namespace RuneTD
                         Check(page==Page.Title,"Return to main menu after defeat");
                         Tap(710,844); yield return null;
                         roster=LoadRoster();
-                        Tap(990,838); yield return null;
+                        Tap(1450,818); yield return null;
                         Tap(1270,835); yield return null;
-                        Check(roster.oren.ticket.state==Outcome.Retry && roster.oren.Scrap==stock,"Retry pending");
+                        Check(Fixture(roster,Builder.Oren).ticket.state==Outcome.Retry && Fixture(roster,Builder.Oren).Scrap==stock,"Retry pending");
                         Capture("returnTrip");
                         Tap(1270,790); yield return null;
                         Check(run.Count==1 && run.At(4).Support && run.Wave==9 && run.RetrySpent &&
@@ -194,21 +194,23 @@ namespace RuneTD
                         Capture(trip==1 ? "tierOne" : "tierTwo");
                     }
                     roster=LoadRoster();
-                    var m=roster.oren;
+                    var m=Fixture(roster,Builder.Oren);
                     Check(m.ticket.state==(trip==0 ? Outcome.Defeat : Outcome.Victory) &&
                         m.highestTier==trip && m.xp==xp && m.Scrap==stock && m.pack.towers.Count==towers &&
                         m.clears==1 && m.Progress(Contract.Hoist).runs==1 && speaker.mute,"Durable result "+trip);
                     if (trip>0) Check(m.pack.towers.Last().Rarity==Quality.Rare &&
                         m.pack.towers.Last().itemLevel==5+2*trip,"Rare payout");
                     Tap(1000,666); yield return null;
-                    Check(page==Page.Surveys && !m.ticket.Active && LoadRoster().oren.Scrap==stock,"Return once");
+                    Check(page==Page.Surveys && !m.ticket.Active && Fixture(LoadRoster(),Builder.Oren).Scrap==stock,"Return once");
                 }
             }
-            Check(tier==3 && roster.oren.OpenTier==3,"Top tier unlocked");
+            Check(tier==3 && Fixture(roster,Builder.Oren).OpenTier==3,"Top tier unlocked");
             Capture("topTier");
             Tap(220,790); yield return null;
             Tap(778,826); yield return null;
         }
+
+        static Mastery Fixture(Characters book,Builder role) => book.entries.Single(c=>c.role==role).progress;
 
         IEnumerator Sequence()
         {
@@ -216,16 +218,22 @@ namespace RuneTD
             Check(speaker.mute,"Game audio must start muted");
             Capture("title");
             Tap(710,844); yield return null;
+            Check(page==Page.List && roster.entries.Count==0,"Empty Standard roster");
+            Capture("emptyRoster");
+            Tap(1100,819); yield return null;
+            Check(page==Page.League,"Standard");
+            Tap(875,655); yield return null;
             Check(page==Page.Arrival,"New game entrance");
             Step(1.9f); yield return null;
             Capture("door");
             Step(2); yield return null;
-            Check(page==Page.Builders,"Reach tavern");
+            Check(page==Page.Creation,"Reach tavern");
             Back(); yield return null;
-            Tap(710,844); yield return null;
-            Tap(1410,835); yield return null;
             for(int choice=0;choice<6;choice++)
             {
+                Tap(1100,819); yield return null;
+                Tap(875,655); yield return null;
+                Tap(1410,835); yield return null;
                 var seat=Seats[choice];
                 Tap((int)seat.x,(int)seat.y-60); yield return null;
                 Check(builder==Guild.Order[choice],"Tavern character "+choice);
@@ -233,11 +241,10 @@ namespace RuneTD
                 Check(builder==Guild.Order[(choice+1)%6],"Alternate portrait");
                 Tap((int)Seal(choice).x,752); yield return null;
                 Check(builder==Guild.Order[choice],"Select builder "+choice);
-                Tap(703,837); yield return null;
-                Check(talents && inspected==Guild.Region(builder)*4,"Passive start");
-                if (builder==Builder.Hag) Capture("attunement");
-                Tap(1339,714); yield return null;
-                Tap(990,838); yield return null;
+                foreach(char c in "Rune"+choice) TypeName(c);
+                yield return null;
+                if (builder==Builder.Hag) Capture("builders");
+                Tap(1450,818); yield return null;
                 Step(1); yield return null;
                 Check(page==Page.Story && sceneTime<WalkEnd,"Stand and walk");
                 if (choice==4) Capture("approach");
@@ -250,11 +257,12 @@ namespace RuneTD
                 Check(line==2 && page==Page.Story,"Reach mine");
                 if (choice==4) Capture("handoff");
                 Back(); yield return null;
-                Check(roster.For(builder).pack.towers.Count==0,"No gift before accepting");
+                Check(Progress.pack.towers.Count==0,"No gift before accepting");
             }
-            Tap(654,345); yield return null;
-            Capture("builders");
-            Tap(990,838); yield return null;
+            Capture("roster");
+            Tap(1200,486); yield return null;
+            Tap(1200,486); yield return null;
+            Check(page==Page.Story && builder==Builder.Oren,"Double click Oren");
             Tap(1300,779); yield return null;
             Check(run.Count==0 && run.Pack.towers.Count==1 && candidate.family==TowerBase.Arrow,"Pell's Arrow");
             Capture("inventory");
@@ -313,7 +321,7 @@ namespace RuneTD
             Tap(1410,801); yield return null;
             Until(); yield return null;
             Check(run.Cargo>0 && run.Pack.runes.Exists(r=>r.family==RuneBase.Fireburst),"Fireburst");
-            Check(Cleared(2) && LoadRoster().oren.pack.runes.Exists(r=>r.family==RuneBase.Fireburst),"Ready after Fireburst");
+            Check(Cleared(2) && Fixture(LoadRoster(),Builder.Oren).pack.runes.Exists(r=>r.family==RuneBase.Fireburst),"Ready after Fireburst");
             Step(3.1f);
             Check(bannerTime==0 && run.Wave==3 && run.Clock==0,"Banner fades without launching");
             yield return null;
@@ -351,7 +359,7 @@ namespace RuneTD
             Check(burst.towerId==arrow.id && pinned==cannon && metric==2,"Pin after sort and cancel");
             Tap(220,632); yield return null;
             Tap(951,563); yield return null;
-            Check(LoadRoster().oren.pack.Equipped(cannon.id,Socket.Type)?.id==burst.id,"Transfer saved");
+            Check(Fixture(LoadRoster(),Builder.Oren).pack.Equipped(cannon.id,Socket.Type)?.id==burst.id,"Transfer saved");
             Tap(125,810); yield return null;
             Tap(220,632); yield return null;
             Tap(951,563); yield return null;
@@ -397,35 +405,35 @@ namespace RuneTD
                 Until(); yield return null;
                 Check(Cleared(wave),"Wave "+wave);
             }
-            Check(run.Finished && run.Mastery.xp==0 && LoadRoster().oren.pack.runes.Exists(r=>r.family==RuneBase.Cadence),"Boss reward");
+            Check(run.Finished && run.Mastery.xp==0 && Fixture(LoadRoster(),Builder.Oren).pack.runes.Exists(r=>r.family==RuneBase.Cadence),"Boss reward");
             Check(speaker.mute,"Game audio must remain muted through combat");
             Capture("victory");
             Tap(1000,666); yield return null;
-            Check(page==Page.Homecoming && LoadRoster().oren.AwaitingPell,"Rescue pending");
+            Check(page==Page.Homecoming && Fixture(LoadRoster(),Builder.Oren).AwaitingPell,"Rescue pending");
             Capture("rescueStory");
             Back(); yield return null;
             roster=LoadRoster();
-            Tap(990,838); yield return null;
+            Tap(1450,818); yield return null;
             Check(page==Page.Homecoming,"Resume dialogue");
             Tap(1295,694); yield return null;
             Tap(1295,694); yield return null;
-            Check(line==2 && roster.oren.stock.All(n=>n==0),"Unopened crystal");
+            Check(line==2 && Fixture(roster,Builder.Oren).stock.All(n=>n==0),"Unopened crystal");
             Capture("crystal");
             Tap(800,360); yield return null;
             Capture("glowstone");
-            Check(line==3 && LoadRoster().oren.AwaitingPell,"No payment on preview");
+            Check(line==3 && Fixture(LoadRoster(),Builder.Oren).AwaitingPell,"No payment on preview");
             Tap(1295,694); yield return null;
-            Check(LoadRoster().oren.stock.SequenceEqual(new[]{1,1,0,0,0}),"Crystal supplies once");
-            Check(page==Page.Builders && talents && roster.oren.Level==2 && roster.oren.Points==1,"First point");
+            Check(Fixture(LoadRoster(),Builder.Oren).stock.SequenceEqual(new[]{1,1,0,0,0}),"Crystal supplies once");
+            Check(page==Page.Campaign && talents && Fixture(roster,Builder.Oren).Level==2 && Fixture(roster,Builder.Oren).Points==1,"First point");
             Tap(800,295); yield return null;
             Capture("training");
             Tap(1092,709); yield return null;
-            var trained=LoadRoster().oren;
+            var trained=Fixture(LoadRoster(),Builder.Oren);
             Check(trained.Has(Gift.Volley) && trained.Points==0 && trained.xp==50 &&
                   !trained.ClaimRescue() && trained.pack.FindTower(arrow.id)!=null,"Persistent passive");
             Tap(1339,714); yield return null;
             string before=File.ReadAllText(profile);
-            Tap(1320,845); yield return null;
+            Tap(1320,92); yield return null;
             Check(run.Drill && run.Count==0,"Start drill");
             int[] rows={256,303,209,350}, xs={598,510,450,976}, ys={290,222,473,510};
             for(int i=0;i<4;i++)
@@ -457,13 +465,12 @@ namespace RuneTD
             Tap(776,725); yield return null;
             Tap(1000,666); yield return null;
             roster=LoadRoster();
-            Tap(990,838); yield return null;
-            Check(page==Page.Contracts && roster.oren.Has(Gift.Volley),"Return from rescued profile");
+            Check(page==Page.Campaign && Fixture(roster,Builder.Oren).Has(Gift.Volley),"Return from rescued profile");
             Capture("contracts");
             Tap(160,94); yield return null;
             Check(page==Page.Town && run.InTown,"Enter town");
             Tap(955,216); yield return null;
-            Check(LoadRoster().oren.vault[0]==1 && run.Mastery.stock[0]==0,"Store currency");
+            Check(Fixture(LoadRoster(),Builder.Oren).vault[0]==1 && run.Mastery.stock[0]==0,"Store currency");
             Tap(950,399); yield return null;
             Check(centerpiece.id==arrow.id,"Place in crafting slot");
             RightAt(new Vector2(132,310)); yield return null;
@@ -473,17 +480,17 @@ namespace RuneTD
             Capture("town");
             Back(); yield return null;
             Tap(135,312); yield return null;
-            Check(run.Mastery.stock[0]==1 && LoadRoster().oren.vault[0]==0,"Withdraw currency");
+            Check(run.Mastery.stock[0]==1 && Fixture(LoadRoster(),Builder.Oren).vault[0]==0,"Withdraw currency");
             Tap(265,149); yield return null;
             var loose=Loose(run.Pack).ToList();
             int free=loose.FindIndex(i=>i is RuneItem);
             Check(free>=0 && free<18,"Loose rune");
             Tap(946+105*(free%6),390+109*(free/6)); yield return null;
-            Check(LoadRoster().oren.sorted.runes.Single().id==loose[free].id,"Rune stored");
+            Check(Fixture(LoadRoster(),Builder.Oren).sorted.runes.Single().id==loose[free].id,"Rune stored");
             Tap(200,711); yield return null;
             Capture("runeStash");
             Tap(110,300); yield return null;
-            Check(LoadRoster().oren.sorted.runes.Count==0,"Withdraw rune");
+            Check(Fixture(LoadRoster(),Builder.Oren).sorted.runes.Count==0,"Withdraw rune");
             Tap(1420,823); yield return null;
             Tap(800,682); yield return null;
             var persisted=run.Pack.FindTower(arrow.id);
@@ -519,7 +526,7 @@ namespace RuneTD
                     Tap(220,632); yield return null;
                     Capture("shock");
                     Tap(951,563); yield return null;
-                    Check(LoadRoster().oren.pack.Equipped(pinned.id,Socket.Type)?.family==RuneBase.Shock && run.Stats(pinned).FireRes==16,"Shock saved with fire resistance");
+                    Check(Fixture(LoadRoster(),Builder.Oren).pack.Equipped(pinned.id,Socket.Type)?.family==RuneBase.Shock && run.Stats(pinned).FireRes==16,"Shock saved with fire resistance");
                 }
                 if (wave==4)
                 {
@@ -540,7 +547,7 @@ namespace RuneTD
                     Capture("hoist");
                 }
                 Until(); yield return null;
-                Check(Cleared(wave) && LoadRoster().oren.xp==50+wave*5+wave/5*5,
+                Check(Cleared(wave) && Fixture(LoadRoster(),Builder.Oren).xp==50+wave*5+wave/5*5,
                     "Hoist clear "+wave);
                 if (wave==3)
                 {
@@ -554,13 +561,12 @@ namespace RuneTD
                 if (wave==MineDefense.LastWave) { Tap(1000,666); yield return null; }
             }
             roster=LoadRoster();
-            Check(page==Page.Builders && roster.oren.Progress(Contract.Hoist).runs==1 &&
-                roster.oren.Level==3 && roster.oren.Points==1 && roster.oren.Has(Gift.Volley),"Hoist persisted");
-            Tap(990,838); yield return null;
+            Check(page==Page.Campaign && Fixture(roster,Builder.Oren).Progress(Contract.Hoist).runs==1 &&
+                Fixture(roster,Builder.Oren).Level==3 && Fixture(roster,Builder.Oren).Points==1 && Fixture(roster,Builder.Oren).Has(Gift.Volley),"Hoist persisted");
             Tap(160,94); yield return null;
             Check(run.Mastery.crystals==1,"Contract yields glowstone");
             Tap(222,823); yield return null;
-            Check(LoadRoster().oren.crystals==0 && run.Mastery.stock[0]==2,"Crack in town");
+            Check(Fixture(LoadRoster(),Builder.Oren).crystals==0 && run.Mastery.stock[0]==2,"Crack in town");
             var looseRune=Loose(run.Pack).ToList().FindIndex(i=>i is RuneItem);
             Tap(946+105*(looseRune%6),390+109*(looseRune/6)); yield return null;
             var recipient=centerpiece as RuneItem;
@@ -569,7 +575,7 @@ namespace RuneTD
             {
                 Check(RightAt(new Vector2(954+i*127,218)),"Arm carried currency"); yield return null;
                 Tap(372,522); yield return null;
-                Check(LoadRoster().oren.pack.runes.Single(r=>r.id==recipient.id).rolls.Length==i+1,"Craft at center");
+                Check(Fixture(LoadRoster(),Builder.Oren).pack.runes.Single(r=>r.id==recipient.id).rolls.Length==i+1,"Craft at center");
             }
             Tap(1420,823); yield return null;
             Tap(1300,682); yield return null;
@@ -618,7 +624,7 @@ namespace RuneTD
                     Check(spare.frame!=FrameKind.Standard && spare.rolls.Length>=1,"Magic or rare variant");
                     Tap(364,626); yield return null;
                     Check(inspecting && pinned.id==arrow.id && candidate==spare,"Compare bases");
-                    var reloaded=LoadRoster().oren.pack.FindTower(spare.id);
+                    var reloaded=Fixture(LoadRoster(),Builder.Oren).pack.FindTower(spare.id);
                     Check(JsonUtility.ToJson(reloaded)==JsonUtility.ToJson(spare),"Gear, rolls and tree reloaded");
                     Capture("rolls");
                     Tap(1220,750); yield return null;
@@ -653,11 +659,10 @@ namespace RuneTD
                 if (wave==MineDefense.LastWave) { Tap(1000,666); yield return null; }
             }
             roster=LoadRoster();
-            Check(page==Page.Builders && roster.oren.Progress(Contract.Sluice).runs==1 &&
-                roster.oren.xp==170 && roster.oren.pack.Equipped(arrow.id,Socket.Modification)?.family==RuneBase.Payload,
+            Check(page==Page.Campaign && Fixture(roster,Builder.Oren).Progress(Contract.Sluice).runs==1 &&
+                Fixture(roster,Builder.Oren).xp==170 && Fixture(roster,Builder.Oren).pack.Equipped(arrow.id,Socket.Modification)?.family==RuneBase.Payload,
                 "Sluice reload");
-            Tap(990,838); yield return null;
-            Check(chapter==1 && page==Page.Contracts,"Foundry unlocked");
+            Check(chapter==1 && page==Page.Campaign,"Foundry unlocked");
             Tap(280,833); yield return null;
             Check(chapter==0,"Return to mines");
             Tap(1260,833); yield return null;
@@ -694,7 +699,7 @@ namespace RuneTD
                         Check(RightAt(new Vector2(500+93*stage,120)),"Select currency"); yield return null;
                         if (stage==2) Capture("seal");
                         Tap(110,208); yield return null;
-                        var banked=LoadRoster().oren;
+                        var banked=Fixture(LoadRoster(),Builder.Oren);
                         Check(!held.HasValue && banked.stock[stage]==(stage<2 ? 1 : 0) &&
                             banked.pack.FindTower(original.id).rolls.Length==stage+1 &&
                             banked.pack.Equipped(original.id,Socket.Type).id==burst.id,"Banked craft "+stage);
@@ -711,7 +716,7 @@ namespace RuneTD
                 if (wave==3)
                 {
                     var variant=run.Pack.towers.Single(t=>t.Name=="Cinder");
-                    Check(LoadRoster().oren.pack.FindTower(variant.id).Base.key=="Cinder","Blueprint saved");
+                    Check(Fixture(LoadRoster(),Builder.Oren).pack.FindTower(variant.id).Base.key=="Cinder","Blueprint saved");
                     Tap(1400,740); yield return null;
                     Tap(120,162); yield return null;
                     int index=visible.IndexOf(variant);
@@ -751,9 +756,9 @@ namespace RuneTD
                 if (wave==MineDefense.LastWave) { Tap(1000,666); yield return null; }
             }
             roster=LoadRoster();
-            Check(roster.oren.xp==230 && roster.oren.Progress(Contract.Foundry).runs==1 &&
-                roster.oren.pack.FindTower(arrow.id).rolls.Length==4 && speaker.mute,"Foundry persisted");
-            Tap(703,837); yield return null;
+            Check(Fixture(roster,Builder.Oren).xp==230 && Fixture(roster,Builder.Oren).Progress(Contract.Foundry).runs==1 &&
+                Fixture(roster,Builder.Oren).pack.FindTower(arrow.id).rolls.Length==4 && speaker.mute,"Foundry persisted");
+            Tap(890,837); yield return null;
             foreach (int node in new[]{4,6,7})
             {
                 var pos=NodePosition(node);
@@ -761,12 +766,11 @@ namespace RuneTD
                 Tap(1092,709); yield return null;
             }
             Tap(1339,714); yield return null;
-            Check(LoadRoster().oren.Has(Gift.Powder),"Survey cluster");
+            Check(Fixture(LoadRoster(),Builder.Oren).Has(Gift.Powder),"Survey cluster");
             foreach (var destination in new[]{Contract.Spillway,Contract.Vault})
             {
                 bool flood=destination==Contract.Spillway;
-                Tap(990,838); yield return null;
-                Check(chapter==1 && page==Page.Contracts,"Upper contracts");
+                Check(chapter==1 && page==Page.Campaign,"Upper contracts");
                 if (flood) Capture("journey");
                 Tap(flood ? 800 : 1300,682); yield return null;
                 Check(run.Mission==destination && run.Count==0 && run.Level(run.Pack.FindTower(arrow.id))==1,
@@ -803,39 +807,38 @@ namespace RuneTD
                     if (wave==MineDefense.LastWave) { Tap(1000,666); yield return null; }
                 }
                 roster=LoadRoster();
-                Check(roster.oren.Progress(destination).runs==1 && roster.oren.xp==(flood ? 290 : 350),"Zone reload");
+                Check(Fixture(roster,Builder.Oren).Progress(destination).runs==1 && Fixture(roster,Builder.Oren).xp==(flood ? 290 : 350),"Zone reload");
                 if (flood)
                 {
-                    Check(page==Page.Ledger && roster.oren.NeedsTraining,"Ledger ready");
+                    Check(page==Page.Ledger && Fixture(roster,Builder.Oren).NeedsTraining,"Ledger ready");
                     Capture("ledger");
                     Tap(1230,750); yield return null;
                     roster=LoadRoster();
-                    Tap(990,838); yield return null;
-                    Check(page==Page.Ledger && roster.oren.NeedsTraining,"Resume ledger");
+                    Tap(1450,818); yield return null;
+                    Check(page==Page.Ledger && Fixture(roster,Builder.Oren).NeedsTraining,"Resume ledger");
                     Tap(475,620); yield return null;
                     roster=LoadRoster();
-                    Check(page==Page.Builders && roster.oren.Has(Discipline.Watch) &&
-                        !roster.oren.Specialize(builder,1),"Pledge once");
+                    Check(page==Page.Campaign && Fixture(roster,Builder.Oren).Has(Discipline.Watch) &&
+                        !Fixture(roster,Builder.Oren).Specialize(builder,1),"Pledge once");
                 }
             }
-            int points=roster.oren.Points;
-            Check(page==Page.Ending && !roster.oren.ExpeditionsUnlocked,"Cargo pending");
+            int points=Fixture(roster,Builder.Oren).Points;
+            Check(page==Page.Ending && !Fixture(roster,Builder.Oren).ExpeditionsUnlocked,"Cargo pending");
             Tap(1322,654); yield return null;
             Tap(1322,746); yield return null;
             roster=LoadRoster();
-            Tap(990,838); yield return null;
-            Check(page==Page.Ending && line==0 && roster.oren.Points==points,"Resume ending");
+            Tap(1450,818); yield return null;
+            Check(page==Page.Ending && line==0 && Fixture(roster,Builder.Oren).Points==points,"Resume ending");
             Tap(1322,654); yield return null;
             Capture("ending");
             Tap(1322,654); yield return null;
             roster=LoadRoster();
-            Check(page==Page.Builders && talents && roster.oren.Points==points+1 &&
-                roster.oren.ExpeditionsUnlocked && !roster.oren.ReturnCargo() && speaker.mute,"Final quest reward");
+            Check(page==Page.Campaign && talents && Fixture(roster,Builder.Oren).Points==points+1 &&
+                Fixture(roster,Builder.Oren).ExpeditionsUnlocked && !Fixture(roster,Builder.Oren).ReturnCargo() && speaker.mute,"Final quest reward");
             Capture("specialist");
             Tap(1339,714); yield return null;
-            Tap(990,838); yield return null;
             Tap(1270,835); yield return null;
-            int scrap=roster.oren.Scrap;
+            int scrap=Fixture(roster,Builder.Oren).Scrap;
             Check(page==Page.Surveys && scrap>=1 && tier==1,"Expedition board");
             Tap(200,688); yield return null;
             Tap(1140,278); yield return null;
@@ -843,30 +846,30 @@ namespace RuneTD
             Tap(1230,458); yield return null;
             Check(!ClickAt(new Vector2(1270,790)),"Locked payment button disabled"); yield return null;
             Check(page==Page.Surveys && site==Contract.Vault && tier==2 &&
-                risks==(Risk.Reach|Risk.Fury) && roster.oren.Scrap==scrap,"Reject locked tier");
+                risks==(Risk.Reach|Risk.Fury) && Fixture(roster,Builder.Oren).Scrap==scrap,"Reject locked tier");
             Tap(952,278); yield return null;
             Tap(971,458); yield return null;
             Check(risks==(Risk.Reach|Risk.Fury|Risk.Migration),"Optional visitors");
             Capture("expeditions");
             Tap(971,458); yield return null;
             Tap(220,790); yield return null;
-            Check(LoadRoster().oren.Scrap==scrap && page==Page.Contracts,"Cancel expedition");
+            Check(Fixture(LoadRoster(),Builder.Oren).Scrap==scrap && page==Page.Campaign,"Cancel expedition");
             Tap(778,826); yield return null;
-            Tap(990,838); yield return null;
+            Tap(1450,818); yield return null;
             Tap(1270,835); yield return null;
             Tap(780,458); yield return null;
             Tap(1230,458); yield return null;
             Tap(1270,790); yield return null;
-            Check(run.Paid && roster.oren.Scrap==scrap-1 && LoadRoster().oren.Scrap==scrap-1,"Pay once");
+            Check(run.Paid && Fixture(roster,Builder.Oren).Scrap==scrap-1 && Fixture(LoadRoster(),Builder.Oren).Scrap==scrap-1,"Pay once");
             var trips=ExpeditionRoute(team,arrow.id,scrap);
             while (trips.MoveNext()) yield return null;
             // Take a second builder through a fresh socket-free rescue and a full replay.
-            Tap(1215,582); yield return null;
-            Check(builder==Builder.Hag && roster.hag.pack.towers.Count==0,"Fresh Hag");
+            Tap(1215,316); yield return null;
+            Tap(1450,818); yield return null;
+            Check(builder==Builder.Hag && Fixture(roster,Builder.Hag).pack.towers.Count==0,"Fresh Hag");
             Capture("hagChoice");
             for (int attempt=0;attempt<2;attempt++)
             {
-                Tap(990,838); yield return null;
                 if (attempt>0) { Tap(290,684); yield return null; }
                 Tap(1300,779); yield return null;
                 Check(run.Count==0 && run.Level(candidate)==1,"No retained field levels");
@@ -916,15 +919,35 @@ namespace RuneTD
                 if (attempt==0)
                 {
                     Tap(1295,758); yield return null;
-                    Check(talents && roster.hag.Points==1,"Skip and claim");
+                    Check(talents && Fixture(roster,Builder.Hag).Points==1,"Skip and claim");
                     Tap(1339,714); yield return null;
                 }
                 var again=LoadRoster();
-                Check(page==Page.Builders && again.hag.clears==attempt+1 && again.hag.xp==50 &&
-                      again.hag.Points==1 && again.hag.stock[0]==1 && again.hag.stock[1]==1 && again.oren.Has(Gift.Volley),"One level across repeats");
+                Check(page==Page.Campaign && Fixture(again,Builder.Hag).clears==attempt+1 && Fixture(again,Builder.Hag).xp==50 &&
+                      Fixture(again,Builder.Hag).Points==1 && Fixture(again,Builder.Hag).stock[0]==1 && Fixture(again,Builder.Hag).stock[1]==1 && Fixture(again,Builder.Oren).Has(Gift.Volley),"One level across repeats");
             }
-            Tap(335,321); yield return null;
-            Tap(990,838); yield return null;
+            Back(); yield return null;
+            string firstHagId=roster.selected;
+            Tap(1100,819); yield return null;
+            Tap(875,655); yield return null;
+            Tap(1410,835); yield return null;
+            Tap(1215,582); yield return null;
+            foreach(char c in "Briar") TypeName(c);
+            yield return null;
+            Tap(1200,834); yield return null;
+            Back(); yield return null;
+            roster=LoadRoster();
+            Check(roster.Current.role==Builder.Hag && roster.selected!=firstHagId && Progress.Level==1 &&
+                Progress.pack.towers.Count==0 && roster.entries.Single(c=>c.id==firstHagId).progress.Level==2,"Separate Hags");
+            Capture("twoHags");
+            Tap(1270,811); yield return null;
+            Back(); yield return null;
+            Check(roster.entries.Count==7,"Cancel delete");
+            Tap(1270,811); yield return null;
+            Tap(1390,661); yield return null;
+            Check(LoadRoster().entries.Count==6 && roster.entries.Any(c=>c.id==firstHagId),"Delete one Hag");
+            Tap(1160,665); yield return null;
+            Tap(1450,818); yield return null;
             Tap(1300,703); yield return null;
             Tap(240,821); yield return null;
             Tap(526,824); yield return null;
@@ -944,19 +967,8 @@ namespace RuneTD
             Tap(750,540); yield return null;
             Check(page==Page.Title && !paused,"Leave campaign via main menu");
             Tap(710,844); yield return null;
-            Check(page==Page.Builders && builder==Builder.Mara,"Resume selection");
-            Back(); yield return null;
-            string priorPreview=File.ReadAllText(profile);
-            Tap(750,769); yield return null;
-            Step(4); yield return null;
-            Tap(990,838); yield return null;
-            Step(2); yield return null;
-            Tap(240,821); yield return null;
-            Tap(526,824); yield return null;
-            Tap(526,824); yield return null;
-            Check(page==Page.Title && !previewStory && File.ReadAllText(profile)==priorPreview,"Read-only replay");
-            Tap(710,844); yield return null;
-            var pack = roster.mara.pack;
+            Check(page==Page.List && roster.Current.role==Builder.Mara,"Resume selection");
+            var pack = Fixture(roster,Builder.Mara).pack;
             var first = pack.Add(TowerBase.Arrow);
             var second = pack.Add(TowerBase.Arrow);
             var fire = pack.Add(RuneBase.Fireburst);
@@ -967,61 +979,62 @@ namespace RuneTD
             Check(cancel != null && cancel.From == second.id, "Preview");
             Save();
             var copy = LoadRoster();
-            Check(saved && copy.mara.pack.Equipped(second.id, Socket.Type)?.id == fire.id &&
-                copy.mara.pack.Equipped(first.id, Socket.Type) == null &&
-                copy.oren.pack.FindTower(first.id) == null, "Reload gear by owner");
+            Check(saved && Fixture(copy,Builder.Mara).pack.Equipped(second.id, Socket.Type)?.id == fire.id &&
+                Fixture(copy,Builder.Mara).pack.Equipped(first.id, Socket.Type) == null &&
+                Fixture(copy,Builder.Oren).pack.FindTower(first.id) == null, "Reload gear by owner");
             File.WriteAllText(profile, "{}");
             roster = LoadRoster();
-            Check(recoveredBackup && roster.mara.pack.Equipped(first.id, Socket.Type)?.id == fire.id, "Backup recovery");
+            Check(recoveredBackup && Fixture(roster,Builder.Mara).pack.Equipped(first.id, Socket.Type)?.id == fire.id, "Backup recovery");
             Save();
             Check(saved && LoadRoster().IsValid(), "Repair primary");
             const string legacy = "{\"mara\":{\"xp\":50,\"force\":1},\"oren\":{\"xp\":10}}";
             profile = Path.Combine(evidence,"migrated.json");
             File.WriteAllText(legacyProfile,legacy);
-            roster = LoadRoster();
-            Check(roster.IsValid() && roster.mara.force == 1 && roster.oren.xp == 10 &&
-                roster.mara.pack.towers.Count == 0, "Legacy import");
+            roster=LoadRoster(out var migratedRoster);
+            Check(roster.entries.Count==2 && roster.IsValid(),"Import played slots only");
+            Check(migratedRoster.IsValid() && migratedRoster.mara.force == 1 && migratedRoster.oren.xp == 10 &&
+                migratedRoster.mara.pack.towers.Count == 0, "Legacy import");
             Save();
             Check(saved && File.ReadAllText(legacyProfile) == legacy, "Preserve legacy file");
-            File.WriteAllText(profile,"{\"version\":1,\"mara\":"+JsonUtility.ToJson(roster.mara)+
-                ",\"oren\":"+JsonUtility.ToJson(roster.oren)+"}");
-            roster=LoadRoster();
-            Check(roster.IsValid() && roster.mara.force==1 && roster.oren.xp==10 &&
-                roster.hag.pack.towers.Count==0 && roster.cantor.Points==0,"Upgrade two-builder roster");
-            var oldTower=roster.oren.pack.Add(TowerBase.Cannon);
-            var oldRune=roster.oren.pack.Add(RuneBase.Ignite);
-            Check(roster.oren.pack.Preview(oldRune.id,oldTower.id).Confirm(),"Legacy socket");
+            File.WriteAllText(profile,"{\"version\":1,\"mara\":"+JsonUtility.ToJson(migratedRoster.mara)+
+                ",\"oren\":"+JsonUtility.ToJson(migratedRoster.oren)+"}");
+            LoadRoster(out migratedRoster);
+            Check(migratedRoster.IsValid() && migratedRoster.mara.force==1 && migratedRoster.oren.xp==10 &&
+                migratedRoster.hag.pack.towers.Count==0 && migratedRoster.cantor.Points==0,"Upgrade two-builder roster");
+            var oldTower=migratedRoster.oren.pack.Add(TowerBase.Cannon);
+            var oldRune=migratedRoster.oren.pack.Add(RuneBase.Ignite);
+            Check(migratedRoster.oren.pack.Preview(oldRune.id,oldTower.id).Confirm(),"Legacy socket");
             string legacyTower=JsonUtility.ToJson(oldTower.tree);
-            string v3=JsonUtility.ToJson(roster).Replace("\"version\":"+Roster.Version,"\"version\":3")
+            string v3=JsonUtility.ToJson(migratedRoster).Replace("\"version\":"+Roster.Version,"\"version\":3")
                 .Replace(",\"tree\":"+legacyTower,"");
             File.WriteAllText(profile,v3);
-            roster=LoadRoster();
-            Check(!v3.Contains("\"tree\":") && roster.IsValid() &&
-                roster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id &&
-                JsonUtility.ToJson(roster.oren.pack.FindTower(oldTower.id).tree)==legacyTower,"Upgrade v3 gear");
-            string v4=JsonUtility.ToJson(roster).Replace("\"version\":"+Roster.Version,"\"version\":4")
+            LoadRoster(out migratedRoster);
+            Check(!v3.Contains("\"tree\":") && migratedRoster.IsValid() &&
+                migratedRoster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id &&
+                JsonUtility.ToJson(migratedRoster.oren.pack.FindTower(oldTower.id).tree)==legacyTower,"Upgrade v3 gear");
+            string v4=JsonUtility.ToJson(migratedRoster).Replace("\"version\":"+Roster.Version,"\"version\":4")
                 .Replace(",\"rolls\":[]","").Replace(",\"frame\":0","");
             File.WriteAllText(profile,v4);
-            roster=LoadRoster();
-            var migrated=roster.oren.pack.FindTower(oldTower.id);
-            Check(!v4.Contains("\"rolls\":") && roster.IsValid() && migrated.Rarity==Quality.Common &&
-                JsonUtility.ToJson(migrated.tree)==legacyTower && roster.oren.pack.Equipped(migrated.id,Socket.Type)?.id==oldRune.id,
+            LoadRoster(out migratedRoster);
+            var migrated=migratedRoster.oren.pack.FindTower(oldTower.id);
+            Check(!v4.Contains("\"rolls\":") && migratedRoster.IsValid() && migrated.Rarity==Quality.Common &&
+                JsonUtility.ToJson(migrated.tree)==legacyTower && migratedRoster.oren.pack.Equipped(migrated.id,Socket.Type)?.id==oldRune.id,
                 "Upgrade v4 inventory");
-            string v5=JsonUtility.ToJson(roster).Replace("\"version\":"+Roster.Version,"\"version\":5")
+            string v5=JsonUtility.ToJson(migratedRoster).Replace("\"version\":"+Roster.Version,"\"version\":5")
                 .Replace(",\"stock\":[0,0,0,0,0]","").Replace(",\"refits\":0","");
             File.WriteAllText(profile,v5);
-            roster=LoadRoster();
-            Check(!v5.Contains("\"stock\":") && roster.IsValid() && roster.oren.stock.All(n=>n==0) &&
-                roster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,"Upgrade v5 workshop");
-            foreach (int previous in new[]{6,7,8,9,10,11,12})
+            LoadRoster(out migratedRoster);
+            Check(!v5.Contains("\"stock\":") && migratedRoster.IsValid() && migratedRoster.oren.stock.All(n=>n==0) &&
+                migratedRoster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,"Upgrade v5 workshop");
+            foreach (int previous in new[]{6,7,8,9,10,11,12,13})
             {
-                string prior=JsonUtility.ToJson(roster).Replace("\"version\":"+Roster.Version,"\"version\":"+previous)
+                string prior=JsonUtility.ToJson(migratedRoster).Replace("\"version\":"+Roster.Version,"\"version\":"+previous)
                     .Replace(",\"discipline\":0","").Replace(",\"returnedCargo\":false","");
                 File.WriteAllText(profile,prior);
-                roster=LoadRoster();
-                Check(!recoveredBackup && !prior.Contains("\"discipline\":") && roster.IsValid() &&
-                    !roster.oren.ExpeditionsUnlocked && roster.oren.discipline==Discipline.None &&
-                    roster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,"Upgrade v"+previous+" quests");
+                LoadRoster(out migratedRoster);
+                Check(!recoveredBackup && !prior.Contains("\"discipline\":") && migratedRoster.IsValid() &&
+                    !migratedRoster.oren.ExpeditionsUnlocked && migratedRoster.oren.discipline==Discipline.None &&
+                    migratedRoster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,"Upgrade v"+previous+" quests");
             }
             const string future = "{\"version\":999}";
             File.WriteAllText(profile,future);

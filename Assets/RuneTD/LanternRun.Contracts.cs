@@ -7,11 +7,11 @@ namespace RuneTD
         int chapter;
         void Contracts()
         {
-            var m=roster.For(builder);
+            var m=Progress;
             Button(R(55,65,328,66),m.ticket.Active ? "Stash locked on expedition" : m.crystals>0 ? $"Town   ·   {m.crystals} glowstone   [ I ]" : "Town stash    [ I ]",
                 m.ticket.Active ? null : Visit,true,19);
-            Text(R(0,52,1600,92),"Pell’s contracts",53,Cream,true);
-            Text(R(0,147,1600,45),$"{builder}   ·   Level {m.Level}    ·    {m.xp%50}/50 XP    ·    {m.pack.towers.Count} towers in inventory",22,Gold);
+            Text(R(0,52,1600,92),"Campaign",53,Cream,true);
+            Text(R(0,147,1600,45),$"{CharacterName}   ·   {Guild.Classes[(int)builder]}   ·   Level {m.Level}    ·    {m.xp%50}/50 XP    ·    {m.pack.towers.Count} towers in inventory",22,Gold);
             if (chapter==0)
             {
                 ContractCard(Contract.Rescue,44,"Glowstone Mine","I   ·   Rescue",
@@ -37,17 +37,19 @@ namespace RuneTD
                 ContractCard(Contract.Vault,1068,"Sealed Vault","VI   ·   The Collector",
                     "The ledger points to the old vault.\nStop the Collector and reclaim the cargo.",
                     "Eclipses cut ridge range by 1 m","From the east   ·   Bosses on 5 and 10");
-                if (m.ExpeditionsUnlocked) Button(R(1100,800,404,66),m.ticket.Active ? "Resume expedition   ›" : "Expeditions   ›",OpenSurveys,true);
-                Button(R(95,800,404,66),"‹   Mine contracts",()=>chapter=0);
+                if (m.ExpeditionsUnlocked) Button(R(1100,800,404,66),m.ticket.Active ? "Resume contract   ›" : "Contracts   ›",OpenSurveys,true);
+                Button(R(95,800,404,66),"‹   Mine chapters",()=>chapter=0);
             }
-            Button(R(598,800,404,66),"Back to builders",Back);
+            Button(R(558,800,227,66),"Characters",Back);
+            Button(R(798,800,240,66),m.Points>0 ? $"Passives  (+{m.Points})" : "Passives",OpenTraining);
+            Button(R(1230,65,320,66),"Practice   ·   Threat",()=>EnterMine(true));
         }
 
         void ContractCard(Contract id,int x,string title,string chapter,string story,string lesson,string approach)
         {
-            var record=roster.For(builder).Progress(id);
+            var record=Progress.Progress(id);
             bool rescue=id==Contract.Rescue;
-            bool unlocked=roster.For(builder).CanEnter(id);
+            bool unlocked=Progress.CanEnter(id);
             bool cleared=rescue || (record?.runs ?? 0)>0;
             Frame(R(x,244,488,514),!unlocked || cleared ? Edge : Gold,Ink);
             var pool=Habitat.For(id);
@@ -65,7 +67,7 @@ namespace RuneTD
             Text(R(x+10,590,468,33),rescue ? "10 waves   ·   Unlimited retries" : progress,18,Gold);
             string lockText=id==Contract.Spillway ? "Clear Ash Foundry first" :
                 id==Contract.Vault ? "Clear Jade Spillway first" : "Clear East Hoist first";
-            Button(R(x+34,650,420,70),!unlocked ? lockText : cleared ? "Replay contract" : "Accept contract",
+            Button(R(x+34,650,420,70),!unlocked ? lockText : cleared ? "Replay chapter" : "Start chapter",
                 !unlocked ? null : rescue ? ()=>Show(Page.Story) : ()=>EnterMine(false,id),true,23);
         }
     }

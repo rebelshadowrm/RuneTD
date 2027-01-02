@@ -7,6 +7,7 @@ namespace RuneTD
         public static readonly Builder[] Order={Builder.Mara,Builder.Warden,Builder.Oren,Builder.Fletch,Builder.Hag,Builder.Cantor};
         public static readonly string[] Regions={"Command","Survey","Attunement"};
         public static int Region(Builder b) => Array.IndexOf(Order,b)/2;
+        public static readonly string[] Classes={"Mason","Surveyor","Warden","Fletcher","Hag","Cantor"};
         public static readonly string[] Titles={"Mara the Mason","Oren the Surveyor","Warden","Fletch","The Hag","Cantor"};
         public static readonly string[] Perks={
             "Block the first breach of each wave.",

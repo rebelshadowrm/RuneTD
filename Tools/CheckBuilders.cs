@@ -51,6 +51,16 @@ static class CheckBuilders
 
     public static void Run()
     {
+        var book=new Characters();
+        Expect(book.Create("Aster",Builder.Hag,()=>true),"First Hag");
+        var first=book.Current;
+        first.progress.pack.Add(TowerBase.Arrow);
+        first.progress.xp=50;
+        Expect(book.Create("Birch",Builder.Hag,()=>true) && book.IsValid(),"Two Hags");
+        Expect(book.Current.progress.Level==1 && book.Current.progress.pack.towers.Count==0,"Independent gear and XP");
+        Expect(!book.Create(" aster ",Builder.Cantor,()=>true) && !book.Create("C",Builder.Hag,()=>false),"Collision and failed write");
+        Expect(!book.Delete(first.id,()=>true) && !book.Delete(book.selected,()=>false) && book.entries.Count==2,"Safe delete");
+        Expect(book.Delete(book.selected,()=>true) && book.Current==first && book.IsValid(),"Survivor");
         var roster=new Roster();
         foreach(var who in Guild.Order)
         {

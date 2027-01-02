@@ -8,10 +8,12 @@ namespace RuneTD
 {
     public sealed partial class LanternRun : MonoBehaviour
     {
-        enum Page { Title, Arrival, Builders, Story, Field, Homecoming, Contracts, Ledger, Ending, Surveys, Town }
+        enum Page { Title, List, League, Arrival, Creation, Story, Field, Homecoming, Campaign, Ledger, Ending, Surveys, Town }
         Page page;
         Builder builder;
-        Roster roster;
+        Characters roster;
+        Mastery Progress => roster.Current.progress;
+        string CharacterName => roster.Current.name;
         MineDefense run;
         int tracePage, line, metric, speed = 1, packPage;
         bool reviewing, paused, saved = true, talents, packOpen, liveStats;
@@ -28,6 +30,9 @@ namespace RuneTD
         AudioClip click, glass, thump, shot;
         readonly List<Strike> strikes = new List<Strike>();
         struct Strike { public TowerBase Family; public Point From, To; public bool Direct, Jump, Chain; public int Damage; public float Age; }
+
+        void OnEnable() { if (!replaying) BindKeyboard(Keyboard.current); }
+        void OnDisable() => BindKeyboard(null);
 
         void Awake()
         {
@@ -50,6 +55,7 @@ namespace RuneTD
             profile = Path.Combine(Application.persistentDataPath, "roster.json");
             legacyProfile = Path.Combine(Application.persistentDataPath, "builders.json");
             ConfigureReplay();
+            if (replaying) BindKeyboard(null);
             roster = LoadRoster();
         }
 
@@ -69,8 +75,11 @@ namespace RuneTD
             return clip;
         }
 
-        Roster LoadRoster()
+        Characters LoadRoster() => LoadRoster(out _);
+
+        Characters LoadRoster(out Roster old)
         {
+            old=null;
             // The prototype's builders.json remains a read-only migration source.
             bool migrate = !File.Exists(profile) && !File.Exists(profile + ".bak");
             string source = migrate ? legacyProfile : profile;
@@ -84,6 +93,13 @@ namespace RuneTD
                     var data = File.ReadAllText(path);
                     var loaded = new Roster { version=0, mara=null, oren=null, hag=null, warden=null, fletch=null, cantor=null };
                     JsonUtility.FromJsonOverwrite(data, loaded);
+                    if (loaded.version==Characters.Version)
+                    {
+                        var book=JsonUtility.FromJson<Characters>(data);
+                        if (!book.IsValid()) continue;
+                        recoveredBackup=path!=source;
+                        return book;
+                    }
                     if (loaded.version > Roster.Version)
                     {
                         protectProfile = true;
@@ -195,12 +211,13 @@ namespace RuneTD
                     }
                     if (!loaded.IsValid()) continue;
                     recoveredBackup = !migrate && path != source;
-                    return loaded;
+                    old=loaded;
+                    return Characters.Import(loaded);
                 }
                 catch (Exception ex) { Debug.LogWarning(ex.Message); }
             }
             if (found) { protectProfile = true; saved = false; }
-            return new Roster();
+            return new Characters();
         }
 
         void Save()
@@ -225,13 +242,16 @@ namespace RuneTD
         void Show(Page next)
         {
             page = next;
-            if (next==Page.Title) previewStory=false;
+            pendingDelete=null;
+            lastRow=null;
+            if (next==Page.List) listPage=Math.Max(0,roster.entries.IndexOf(roster.Current))/Rows;
+            if (next==Page.Arrival) { chosenClass=false; draftName=""; builder=Guild.Order[0]; }
             sceneTime=0;
             meterOpen=segmentMenu=false;
             held=null;
             tradeNote=null;
             showStats=false;
-            if (next==Page.Contracts) chapter=roster.For(builder).CanEnter(Contract.Foundry) ? 1 : 0;
+            if (next==Page.Campaign) chapter=Progress.CanEnter(Contract.Foundry) ? 1 : 0;
             filter=Filter.All;
             inspecting = swapping = reviewing = paused = talents = packOpen = false;
             treeItem = pinned = candidate = placing = null;
@@ -247,7 +267,7 @@ namespace RuneTD
         {
             Show(Page.Field);
             ClearHistory();
-            run = booked ?? new MineDefense(builder, roster.For(builder),practice,mission);
+            run = booked ?? new MineDefense(builder, Progress,practice,mission);
             run.Impact += (e,d,damage,hateful) =>
             {
                 strikes.Add(new Strike { From=e.Position, To=d.Position, Damage=-damage, Direct=hateful });
@@ -362,7 +382,7 @@ namespace RuneTD
         {
             if (run.Paid && !saved && !SaveSurvey()) return;
             if (run.Paid && run.Closed) OpenSurveys();
-            else if (run.Finished) Show(run.Drill ? Page.Builders : PendingStory(run.Mastery,Page.Builders));
+            else if (run.Finished) Show(run.Drill ? Page.Campaign : PendingStory(run.Mastery,Page.Campaign));
             else { run.Prepare(); ResetField(); }
         }
 
@@ -373,13 +393,11 @@ namespace RuneTD
             if (transfer != null) return;
             switch (page)
             {
-                case Page.Title: Show(HasCompany ? Page.Builders : Page.Arrival); break;
-                case Page.Arrival: Show(Page.Builders); break;
-                case Page.Builders:
-                    var m=roster.For(builder);
-                    if (previewStory) Show(Page.Story);
-                    else if (!talents) Show(PendingStory(m,m.rescued ? Page.Contracts : Page.Story));
-                    break;
+                case Page.Title: Show(Page.List); break;
+                case Page.List: if (pendingDelete==null) PlayCharacter(); break;
+                case Page.League: Show(Page.Arrival); break;
+                case Page.Arrival: Show(Page.Creation); break;
+                case Page.Creation: CreateCharacter(); break;
                 case Page.Ending: FinishStory(); break;
                 case Page.Homecoming:
                     if (line==3) CloseRescue(); else line++;
@@ -399,7 +417,7 @@ namespace RuneTD
         void Back()
         {
             if (held.HasValue) { CancelCurrency(); return; }
-            if (page==Page.Town) { Show(Page.Contracts); return; }
+            if (page==Page.Town) { Show(Page.Campaign); return; }
             if (segmentMenu) segmentMenu=false;
             else if (meterOpen) meterOpen=false;
             else if (inspecting) CloseDetails();
@@ -409,9 +427,11 @@ namespace RuneTD
             else if (transfer != null) transfer = null;
             else if (talents) talents = false;
             else if (paused) paused = false;
-            else if (page == Page.Builders || page==Page.Arrival) Show(Page.Title);
-            else if (page==Page.Surveys) Show(Page.Contracts);
-            else if (page==Page.Story || page==Page.Homecoming || page==Page.Contracts || page==Page.Ledger || page==Page.Ending) Show(Page.Builders);
+            else if (pendingDelete!=null) pendingDelete=null;
+            else if (page==Page.List) Show(Page.Title);
+            else if (page==Page.Creation || page==Page.Arrival || page==Page.League) Show(Page.List);
+            else if (page==Page.Surveys) Show(Page.Campaign);
+            else if (page==Page.Story || page==Page.Homecoming || page==Page.Campaign || page==Page.Ledger || page==Page.Ending) Show(Page.List);
             else if (page == Page.Field)
             {
                 if (placing != null) placing = null;
@@ -425,6 +445,7 @@ namespace RuneTD
         void Update()
         {
             if (replaying) return;
+            BindKeyboard(Keyboard.current);
             HandleInput();
             Step(Time.deltaTime);
         }
@@ -440,7 +461,7 @@ namespace RuneTD
                 if (page==Page.Arrival)
                 {
                     if (previous<DoorTime && sceneTime>=DoorTime) speaker.PlayOneShot(thump);
-                    if (sceneTime>=ArrivalEnd) Show(Page.Builders);
+                    if (sceneTime>=ArrivalEnd) Show(Page.Creation);
                 }
             }
             if (page != Page.Field) return;
@@ -490,7 +511,11 @@ namespace RuneTD
             if (kb == null) return;
             if (kb.escapeKey.wasPressedThisFrame) { Back(); return; }
             if (held.HasValue) return;
-            if (kb.iKey.wasPressedThisFrame && page==Page.Contracts) { Visit(); return; }
+            if (talents && focus<0 && kb.enterKey.wasPressedThisFrame) return;
+            if (page==Page.Creation && kb.backspaceKey.wasPressedThisFrame && draftName.Length>0)
+                draftName=draftName.Substring(0,draftName.Length-1);
+            if (page==Page.Creation && kb.spaceKey.wasPressedThisFrame) return;
+            if (kb.iKey.wasPressedThisFrame && !talents && page==Page.Campaign) { Visit(); return; }
             if (kb.iKey.wasPressedThisFrame && page==Page.Town) { Back(); return; }
             if (placing!=null && !paused)
             {
@@ -520,14 +545,14 @@ namespace RuneTD
                 return;
             }
             if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) { Primary(); return; }
-            if (page == Page.Builders && !talents)
+            if (page == Page.Creation)
             {
                 int index=Array.IndexOf(Guild.Order,builder);
                 int direction=kb.leftArrowKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame ? -1 :
                     kb.rightArrowKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame ? 1 : 0;
                 if (direction!=0)
                 {
-                    builder=Guild.Order[(index+direction+6)%6];
+                    SelectClass((index+direction+6)%6);
                     focus=-1;
                     pointer=Seal(Array.IndexOf(Guild.Order,builder));
                 }

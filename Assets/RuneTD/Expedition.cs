@@ -55,12 +55,17 @@ namespace RuneTD
             foreach (var who in Guild.Order)
             {
                 var m=For(who);
-                if (m==null || m.xp<0 || m.xp>int.MaxValue-50 || m.clears<0 || (m.rescued && m.clears==0) ||
-                    m.paidThrough<0 || m.paidThrough>=MineDefense.LastWave || m.force<0 || m.insight<0 ||
-                    (long)m.force+m.insight+m.Spent>m.Earned || !Grid.Connected(who,m.passives) || !m.ValidContracts() || !m.ValidStock() || !m.ValidQuests(who) || !m.ValidSurveys() ||
-                    m.pack==null || !m.pack.IsValid() || !m.ValidStorage() || m.ticket==null || !m.ticket.Valid(m)) return false;
+                if (!ValidMastery(who,m)) return false;
             }
             return true;
+        }
+
+        public static bool ValidMastery(Builder who,Mastery m)
+        {
+            return !(m==null || m.xp<0 || m.xp>int.MaxValue-50 || m.clears<0 || (m.rescued && m.clears==0) ||
+                    m.paidThrough<0 || m.paidThrough>=MineDefense.LastWave || m.force<0 || m.insight<0 ||
+                    (long)m.force+m.insight+m.Spent>m.Earned || !Grid.Connected(who,m.passives) || !m.ValidContracts() || !m.ValidStock() || !m.ValidQuests(who) || !m.ValidSurveys() ||
+                    m.pack==null || !m.pack.IsValid() || !m.ValidStorage() || m.ticket==null || !m.ticket.Valid(m));
         }
     }
 
