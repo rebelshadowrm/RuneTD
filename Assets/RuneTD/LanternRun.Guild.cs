@@ -28,8 +28,8 @@ namespace RuneTD
 
         void CenterAtlas()
         {
-            atlasCenter=new Vector2(521,380);
-            zoom=1.12f;
+            atlasCenter=new Vector2(408,380);
+            zoom=1.04f;
         }
 
         Vector2 NodePosition(int id)
@@ -75,6 +75,14 @@ namespace RuneTD
             GUI.color=Color.white;
         }
 
+        static Color Affinity(Focus stat) => stat switch
+        {
+            Focus.Fire=>RGB(0xff7243), Focus.Cold=>RGB(0x62dfff), Focus.Lightning=>RGB(0xb4a0ff),
+            Focus.Mystic=>RGB(0xe388fa), Focus.Periodic=>RGB(0x96de69), Focus.Healing=>Mint,
+            Focus.Armor=>RGB(0xd8c7a2), Focus.Life=>RGB(0xf58276), Focus.Range=>RGB(0x65d8ac),
+            _=>Gold
+        };
+
         void DrawAtlas()
         {
             var m=Progress;
@@ -89,7 +97,10 @@ namespace RuneTD
                 {
                     if (j>=i) continue;
                     bool active=m.Knows(i) && m.Knows(j);
-                    Beam(p,positions[j],active ? 4 : 2,active ? Gold : RGB(0x49404a));
+                    bool themed=node.Stat==Atlas.Nodes[j].Stat;
+                    Color ink=themed ? Color.Lerp(Ink,Affinity(node.Stat),.52f) : RGB(0x625546);
+                    if (themed && zoom>.45f) Beam(p,positions[j],9,Fade(ink,.16f));
+                    Beam(p,positions[j],active ? 4 : themed && zoom>.45f ? 3 : 2,active ? Gold : ink);
                 }
                 if (i/4==Guild.Region(builder) && i%4<2)
                     Beam(atlasCenter,p,4,m.Knows(i) ? Gold : Banner(node.Region));
@@ -110,7 +121,13 @@ namespace RuneTD
                 bool major=node.Notable;
                 float radius=Mathf.Clamp(zoom*(major ? 25 : 15),major ? 5 : 3,major ? 36 : 24);
                 bool known=m.Knows(i), available=m.Available(builder,i);
-                Color tint=Banner(node.Region);
+                Color tint=Affinity(node.Stat);
+                if (major && zoom>.32f)
+                {
+                    Disc(p,radius*2,Fade(tint,.05f));
+                    Disc(p,radius*1.6f,Fade(tint,.08f));
+                    Ring(p,radius+6,Fade(tint,.65f));
+                }
                 int id=i;
                 bool over=!classOpen && Hot(Square(p,2*radius+4),()=>{inspected=id;});
                 if (over) tip=i;
@@ -133,7 +150,7 @@ namespace RuneTD
             Frame(R(x,y,450,124),Copper,Ink);
             Text(R(x+10,y+9,430,40),hover.Name,24,Gold,true);
             Text(R(x+10,y+46,430,37),hover.Effect,18,Cream);
-            Text(R(x+10,y+81,430,33),Guild.Regions[hover.Region]+(hover.Notable ? "   ·   Notable" : ""),17,Banner(hover.Region));
+            Text(R(x+10,y+81,430,33),(hover.Notable ? "Notable   ·   " : "")+(m.Knows(tip) ? "Allocated" : m.Available(builder,tip) ? "1 point to reach" : m.Steps(builder,tip)+" points to reach"),17,Banner(hover.Region));
         }
 
         void ClassPanel()
@@ -162,7 +179,7 @@ namespace RuneTD
             DrawAtlas();
             Frame(R(13,9,1574,105),Copper,Ink);
             Text(R(42,16,616,48),CharacterName+"    ·    "+Guild.Classes[(int)builder],27,Cream,true,-1);
-            Text(R(43,63,571,38),$"Level {m.Level}    /    {Guild.Regions[Guild.Region(builder)]}    /    {m.Points} passive points",19,Gold,false,-1);
+            Text(R(43,63,571,38),$"Level {m.Level}    /    {Guild.Regions[Guild.Region(builder)]}    /    {m.Points} passive point{(m.Points==1 ? "" : "s")}",19,Gold,false,-1);
             Button(R(655,35,261,54),classOpen ? "Class   ▴" : "Class   ▾",()=>{classOpen=!classOpen;panning=false;});
             Button(R(939,35,74,54),"−",()=>ZoomAtlas(zoom/1.35f,mapWindow.center));
             Button(R(1023,35,74,54),"+",()=>ZoomAtlas(zoom*1.35f,mapWindow.center));
@@ -175,7 +192,7 @@ namespace RuneTD
             Text(R(63,663,850,50),n.Name+"    /    "+Guild.Regions[n.Region],26,Gold,true,-1);
             Text(R(63,712,850,46),n.Effect,23,Cream,false,-1);
             bool known=m.Knows(inspected), open=m.Available(builder,inspected);
-            Text(R(63,766,850,40),known ? "Allocated" : !open ? "Follow a connected path to reach this node." :
+            Text(R(63,766,850,40),known ? "Allocated" : !open ? $"Follow the connected paths   ·   {m.Steps(builder,inspected)} points to reach" :
                 m.Points>0 ? "Costs 1 passive point. This choice is permanent." : "Gain a level to earn another point.",18,Muted,false,-1);
             Button(R(950,680,284,70),known ? "Allocated" : "Allocate",
                 open && m.Points>0 && !classOpen ? ()=>m.Learn(builder,inspected,SaveTrade) : null,true,22);
@@ -221,7 +238,7 @@ namespace RuneTD
                 "This survey stamp was on the King's shell. Fresh cuts, too.\nSomeone laid a trail of glowstone all the way to the hoist." :
                 line==1 ? Guild.Replies[(int)builder] :
                 line==2 ? "Back in town, we can crack this stone safely. See the\nseed inside? Whole, the stone powers a tower. Give\nthe seam a tap to free what grew inside." :
-                "On the campaign map, press I for your town stash.\nRight-click Seedstone, then click a glowing item to make\nit magic. Twinshard adds a second modifier.";
+                "In town, open the chest or press I for inventory.\nRight-click Seedstone, then click a glowing item to make\nit magic. Twinshard adds a second modifier.";
             Text(R(371,642,799,111),words,24,Cream,false,-1);
             Text(R(371,772,811,48),line==3 ? "+1 Seedstone     +1 Twinshard     +1 builder level     +1 passive point" :
                 "Rescue reward    /    Glowstone and one builder level",21,Ice,false,-1,true);
