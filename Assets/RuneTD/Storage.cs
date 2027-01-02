@@ -40,6 +40,7 @@ namespace RuneTD
             if (ticket.Active || !pack.towers.Contains(item) || slot<1 || slot>Slots || !CanUse(role,item)) return false;
             int prior=item.kitSlot;
             var other=InSlot(slot);
+            if (other==item && !pack.RoomFor(item)) return false;
             item.kitSlot=other==item ? -1 : slot;
             if (other!=null && other!=item) other.kitSlot=prior>0 ? prior : -1;
             bool saved=false;
@@ -84,6 +85,7 @@ namespace RuneTD
             if (ticket.Active) return "Finish the expedition before moving equipment.";
             var src=OwnerOf(item);
             if (src==null) return "Item is no longer available.";
+            if (src!=pack && !pack.RoomFor(item)) return "Bag full. Store something first.";
             var dest=src!=pack ? pack : useGeneral ? general : sorted;
             var tower=item as TowerItem;
             var rune=item as RuneItem;

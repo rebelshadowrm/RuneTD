@@ -40,6 +40,17 @@ namespace RuneTD
     [Serializable]
     public sealed class Inventory
     {
+        public const int Columns=12,Rows=6,TowerWidth=2,TowerHeight=3;
+        public const int Capacity=Columns*Rows;
+        // Uniform upright frames pack into bands before single-cell runes.
+        public static bool Fits(int towers,int runes,int width=Columns,int height=Rows,
+            int towerWidth=TowerWidth,int towerHeight=TowerHeight) =>
+            towers<=width/towerWidth*(height/towerHeight) && towers*towerWidth*towerHeight+runes<=width*height;
+        public int LooseTowers => towers.FindAll(t=>t.kitSlot<=0).Count;
+        public int LooseRunes => runes.FindAll(r=>string.IsNullOrEmpty(r.towerId)).Count;
+        public int FreeCells => Capacity-LooseTowers*TowerWidth*TowerHeight-LooseRunes;
+        public bool RoomFor(Gear item) => Fits(LooseTowers+(item is TowerItem ? 1 : 0),LooseRunes+(item is RuneItem ? 1 : 0));
+
         public List<TowerItem> towers = new List<TowerItem>();
         public List<RuneItem> runes = new List<RuneItem>();
 
@@ -104,6 +115,8 @@ namespace RuneTD
                 if (used || Rune.towerId != From || !pack.runes.Contains(Rune) ||
                     (To != "" && pack.FindTower(To) == null) || pack.Equipped(To, Rune.Slot) != Displaced)
                     return false;
+                bool releases=string.IsNullOrEmpty(To) || Displaced!=null;
+                if (releases && !string.IsNullOrEmpty(From) && !pack.RoomFor(Rune)) return false;
                 used = true;
                 if (Displaced != null) Displaced.towerId = "";
                 Rune.towerId = To;

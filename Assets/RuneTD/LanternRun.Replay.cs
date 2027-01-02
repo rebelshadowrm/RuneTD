@@ -84,7 +84,7 @@ namespace RuneTD
         IEnumerator ExpeditionRoute(TowerBase[] team,string id,int initial)
         {
             int[] x={450,976,560,710,356},y={473,510,245,584,469};
-            int towers=Fixture(roster,Builder.Oren).pack.towers.Count;
+            int towers=Progress.pack.towers.Count+Progress.sorted.towers.Count;
             int stock=initial-1, xp=350;
             for(int trip=0;trip<3;trip++)
             {
@@ -196,10 +196,9 @@ namespace RuneTD
                     roster=LoadRoster();
                     var m=Fixture(roster,Builder.Oren);
                     Check(m.ticket.state==(trip==0 ? Outcome.Defeat : Outcome.Victory) &&
-                        m.highestTier==trip && m.xp==xp && m.Scrap==stock && m.pack.towers.Count==towers &&
+                        m.highestTier==trip && m.xp==xp && m.Scrap==stock && m.pack.towers.Count+m.sorted.towers.Count==towers &&
                         m.clears==1 && m.Progress(Contract.Hoist).runs==1 && speaker.mute,"Durable result "+trip);
-                    if (trip>0) Check(m.pack.towers.Last().Rarity==Quality.Rare &&
-                        m.pack.towers.Last().itemLevel==5+2*trip,"Rare payout");
+                    if (trip>0) Check(m.pack.towers.Concat(m.sorted.towers).Any(t=>t.Rarity==Quality.Rare && t.itemLevel==5+2*trip),"Rare payout");
                     Tap(1000,666); yield return null;
                     Check(page==Page.Surveys && !m.ticket.Active && Fixture(LoadRoster(),Builder.Oren).Scrap==stock,"Return once");
                 }
@@ -243,6 +242,10 @@ namespace RuneTD
             Tap(1410,801); yield return null;
             Until(3);
             Tap(1400,740); yield return null;
+            Tap(592,244); yield return null;
+            Check(bagVisible && m.pack.FreeCells==65,"One frame and one rune occupy seven cells");
+            Tap(500,324); yield return null;
+            Check(candidate==spare,"Select the loose tower from its grid footprint");
             Check(run.Phase==Phase.Fight && !run.Editable(original) && !run.Editable(m.InSlot(8)) &&
                 run.PreviewCraft(m.InSlot(8),SupplyKind.Ink)==null && !run.Swap(original,spare),"All equipped slots locked");
             ApplyFilter(Filter.All);
@@ -579,7 +582,7 @@ namespace RuneTD
             Back(); yield return null;
             Tap(201,482); yield return null;
             Check(page==Page.Town && run.InTown,"Enter town");
-            Tap(997,715); yield return null;
+            Tap(1440,563); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).vault[0]==1 && run.Mastery.stock[0]==0,"Store currency");
             Tap(1002,263); yield return null;
             Check(centerpiece.id==arrow.id,"Place in crafting slot");
@@ -595,7 +598,7 @@ namespace RuneTD
             var loose=Loose(run.Pack).ToList();
             int free=loose.FindIndex(i=>i is RuneItem);
             Check(free>=0 && free<18,"Loose rune");
-            var freeCell=Cells(Loose(run.Pack),24,6,BagX,BagY,24).ElementAt(free).rect.center;
+            var freeCell=Cells(Loose(run.Pack),Inventory.Columns,Inventory.Rows,BagX,BagY,BagUnit).ElementAt(free).rect.center;
             Tap((int)freeCell.x,(int)freeCell.y); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).sorted.runes.Single().id==loose[free].id,"Rune stored");
             Tap(200,711); yield return null;
@@ -684,13 +687,13 @@ namespace RuneTD
             Tap(222,823); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).crystals==0 && run.Mastery.stock[0]==2,"Crack in town");
             var looseRune=Loose(run.Pack).ToList().FindIndex(i=>i is RuneItem);
-            var looseRuneCell=Cells(Loose(run.Pack),24,6,BagX,BagY,24).ElementAt(looseRune).rect.center;
+            var looseRuneCell=Cells(Loose(run.Pack),Inventory.Columns,Inventory.Rows,BagX,BagY,BagUnit).ElementAt(looseRune).rect.center;
             Tap((int)looseRuneCell.x,(int)looseRuneCell.y); yield return null;
             var recipient=centerpiece as RuneItem;
             Check(recipient!=null,"Select rune for crafting");
             for(int i=0;i<2;i++)
             {
-                Check(RightAt(new Vector2(997+i*69,715)),"Arm carried currency"); yield return null;
+                Check(RightAt(new Vector2(1440+i*67,563)),"Arm carried currency"); yield return null;
                 Tap(285,522); yield return null;
                 Check(Fixture(LoadRoster(),Builder.Oren).pack.runes.Single(r=>r.id==recipient.id).rolls.Length==i+1,"Craft at center");
             }
@@ -782,6 +785,9 @@ namespace RuneTD
                 Fixture(roster,Builder.Oren).xp==170 && Fixture(roster,Builder.Oren).pack.Equipped(arrow.id,Socket.Modification)?.family==RuneBase.Payload,
                 "Sluice reload");
             Check(Progress.CanEnter(Contract.Foundry) && Progress.hunt==Mastery.Job.Ready,"Foundry and bounty");
+            foreach(var spareGear in Loose(Progress.pack).ToArray())
+                if (Progress.pack.FreeCells<40)
+                    Check(Progress.Store(builder,spareGear,false,SaveTrade)==null,"Make room for Foundry drops");
             Tap(561,447); yield return null;
             int beforeClaim=Progress.crystals;
             Tap(1130,342); yield return null;
@@ -970,7 +976,7 @@ namespace RuneTD
             Tap(1092,709); yield return null;
             var traveler=Fixture(LoadRoster(),Builder.Oren);
             Check(traveler.Attribute(Builder.Oren,Aptitude.Command)==15 && traveler.Points==points &&
-                traveler.CanUse(Builder.Oren,traveler.pack.towers.First(t=>t.Name=="Cinder")),"Travel unlocks Cinder");
+                traveler.CanUse(Builder.Oren,traveler.pack.towers.Concat(traveler.sorted.towers).First(t=>t.Name=="Cinder")),"Travel unlocks Cinder");
             Tap(1339,714); yield return null;
             Tap(1390,571); yield return null;
             int scrap=Fixture(roster,Builder.Oren).Scrap;

@@ -156,6 +156,33 @@ namespace RuneTD
             ResetFocus();
         }
 
+        bool bagVisible;
+        int groundIndex;
+        void FieldBag()
+        {
+            int count=run.Drops.Ground.Count;
+            if (run.Mastery.Workshop && !run.Drill)
+                Button(R(451,223,482,42),$"Bag    ·    {Space(run.Pack)}    ·    {count} on ground",()=>bagVisible=!bagVisible,bagVisible,17);
+            if (!bagVisible) return;
+            var area=R(451,271,482,count>0 ? 399 : 259);
+            Hot(area,()=>{});
+            Frame(area,Copper,Panel);
+            int first=0;
+            GridItems(Loose(run.Pack),run.Pack,Inventory.Columns,Inventory.Rows,476,291,BagUnit,ref first);
+            if (count==0) return;
+            groundIndex=Mathf.Clamp(groundIndex,0,count-1);
+            var item=run.Drops.Ground[groundIndex];
+            Text(R(461,520,460,39),"Ground loot expires when you leave this map.",17,Gold);
+            Pager(467,562,groundIndex,count,i=>groundIndex=i);
+            var take=R(657,560,260,44);
+            Hover(take,item,run.Pack);
+            Button(take,"Take "+ItemName(item),run.Pack.RoomFor(item) ? ()=>{
+                if (run.Drops.Take(run.Pack,item,SaveTrade)) ChooseGear(item);
+            } : null,false,16);
+            Text(R(461,610,460,44),run.Pack.RoomFor(item) ? "Hold Alt over the item to inspect rolls." :
+                "Make space by equipping towers or socketing runes.",16,Muted);
+        }
+
         void PackPanel()
         {
             var pack=run.Pack;
@@ -324,7 +351,7 @@ namespace RuneTD
                 : run.Drill ? "Practice gear stays here." : "This change stays with your gear between runs.",21,Muted);
             Button(R(510,534,280,65),"Cancel",Back);
             Button(R(800,534,290,65),"Confirm",()=>{
-                if (!run.SocketChange(transfer,()=>run.Drill || SaveTrade())) tradeNote="Socket change canceled.";
+                if (!run.SocketChange(transfer,()=>run.Drill || SaveTrade())) tradeNote="Socket change canceled. Check free bag space.";
                 socketHost=null;
                 transfer=null;
             },true);

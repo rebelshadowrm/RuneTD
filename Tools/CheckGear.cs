@@ -56,9 +56,38 @@ static class CheckGear
         Check(m.Crack(roster.IsValid) && !m.Crack(roster.IsValid) && m.stock[0]==1 && m.stock[1]==2,"one crack");
     }
 
+    static void Bag()
+    {
+        Check(Inventory.Fits(7,28,14,5) && !Inventory.Fits(8,0,14,5) && Inventory.Fits(12,0) &&
+            !Inventory.Fits(13,0) && !Inventory.Fits(12,1),"upright tower bands");
+        Check(Inventory.Fits(24,0,12,6,1,3) && !Inventory.Fits(25,0,12,6,1,3) &&
+            Inventory.Fits(8,0,12,6,3,3) && !Inventory.Fits(9,0,12,6,3,3),"narrow vs bulky");
+        var m=new Mastery();
+        var host=m.pack.Add(TowerBase.Arrow);
+        var rune=m.pack.Add(RuneBase.Ignite);
+        Check(m.Equip(Builder.Mara,host,1,()=>true) && m.pack.Preview(rune.id,host.id).Confirm(),"bundle");
+        for(int i=0;i<3;i++) m.pack.Add(TowerBase.Cannon);
+        Check(m.pack.FreeCells==54,"three packed backups");
+        for(int i=0;i<9;i++) m.pack.Add(TowerBase.Cannon);
+        var stored=m.sorted.Add(TowerBase.Arrow);
+        Check(m.pack.FreeCells==0 && !m.Equip(Builder.Mara,host,1,()=>true) && m.InSlot(1)==host &&
+            m.Store(Builder.Mara,stored,false,()=>true)!=null && !m.pack.Preview(rune.id,"").Confirm() &&
+            m.pack.Equipped(host.id,Socket.Type)==rune,"full bag prevents stow, withdraw and unlink");
+        var drops=new Loot(host.id,0,Contract.Hoist,m);
+        drops.Pending.Add(Find.Cannon);
+        drops.Bank(m.pack,1);
+        Check(drops.SentToStash==1 && drops.Ground.Count==1 && m.sorted.towers.Count==2,"protect guaranteed tower");
+        var loot=drops.Ground[0];
+        Check(!drops.Take(m.pack,loot,()=>true) && m.Equip(Builder.Mara,m.pack.towers[1],2,()=>true) &&
+            !drops.Take(m.pack,loot,()=>false) && drops.Ground.Count==1 && m.pack.FreeCells==6 &&
+            drops.Take(m.pack,loot,()=>true) && m.pack.FreeCells==0 && !drops.Take(m.pack,loot,()=>true),
+            "ground pickup once after making space");
+    }
+
     public static void Run()
     {
         Storage();
+        Bag();
         int basic=0,impact=0,speed=0,longbows=0,repeaters=0,rare=0,high=0;
         for (int i=0;i<1800;i++)
         {

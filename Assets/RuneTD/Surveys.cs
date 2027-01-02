@@ -89,9 +89,10 @@ namespace RuneTD
             Mastery.stock[(int)SupplyKind.Scrap]+=Route.Prize;
             Mastery.xp+=Route.Experience;
             Mastery.highestTier=Math.Max(Mastery.highestTier,Route.Tier);
-            var item=Pack.Add(TowerBase.Arrow,Route.ItemLevel);
+            bool full=!Inventory.Fits(Pack.LooseTowers+1,Pack.LooseRunes);
+            var item=(full ? Mastery.sorted : Pack).Add(TowerBase.Arrow,Route.ItemLevel);
             Forge.RollDrop(item,3);
-            Reward=$"Tier {Route.Tier} clear    ·    +{Route.Experience} XP    ·    +{Route.Prize} Grit    ·    Rare {item.Name}\n"+
+            Reward=$"Tier {Route.Tier} clear    ·    +{Route.Experience} XP    ·    +{Route.Prize} Grit    ·    Rare {item.Name}{(full ? " to stash" : "")}\n"+
                 (Route.Tier<Survey.MaxTier ? $"Tier {Route.Tier+1} available at every site." : "Highest tier cleared. Every site is open.");
         }
 
