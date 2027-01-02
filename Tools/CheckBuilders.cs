@@ -98,6 +98,11 @@ static class CheckBuilders
         cinder.kitSlot=0;
         Expect(road.Refund(Builder.Hag,start+1,()=>true)==null && road.roads.Single()==Aptitude.Precision,"Road refund retains choices");
         Expect(new Mastery{xp=4950,returnedCargo=true}.Earned==120 && new Mastery{xp=3650,returnedCargo=true}.Earned==88,"Progression budget");
+        var pair=new[]{8,start};
+        Expect(road.RefundSelection(Builder.Hag,pair,()=>false)!=null && road.Spent==2 && road.Coins==17 &&
+            road.roads.Single()==Aptitude.Precision,"Failed multi-refund restores path");
+        Expect(road.RefundSelection(Builder.Hag,pair,()=>true)==null && road.Spent==0 && road.Coins==11 &&
+            road.roads.Length==0,"Apply a whole path once");
         var local=new StatPool();
         local.Add(Axis.Hit,10,"Base");
         local.Local(Axis.Hit,50);

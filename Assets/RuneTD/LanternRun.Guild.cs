@@ -5,7 +5,10 @@ namespace RuneTD
 {
     public sealed partial class LanternRun
     {
-        int inspected;
+        const int NoNode=int.MinValue;
+        int inspected=NoNode;
+        readonly System.Collections.Generic.HashSet<int> refunds=new();
+        Rect passiveCard;
         static Color Banner(int region) => region==0 ? Gold : region==1 ? Ice : RGB(0xdda0ff);
 
         Vector2 atlasCenter,panStart,panOrigin;
@@ -15,21 +18,18 @@ namespace RuneTD
         string atlasNote;
         Texture2D disc;
         readonly Vector2[] positions=new Vector2[Atlas.Nodes.Count];
-        static readonly Rect mapWindow=R(0,82,1600,568);
+        static readonly Rect mapWindow=R(0,82,1600,738);
 
         void OpenTraining()
         {
             talents=true;
             panning=false;
-            atlasNote=null;
-            inspected=Guild.Region(builder)*4;
-            travelChoice=null;
+            ClearSelection();
             CenterAtlas();
             if (Progress.ExpeditionsUnlocked)
             {
-                zoom=.82f;
+                zoom=1.05f;
                 atlasCenter=mapWindow.center;
-                Mark(Progress.AscKnown(7) ? -8 : -1);
             }
             ResetFocus();
         }
@@ -37,7 +37,7 @@ namespace RuneTD
         void CenterAtlas()
         {
             var direction=AxisVector(Guild.Region(builder));
-            zoom=Mathf.Abs(direction.y)>.9f ? .48f : .63f;
+            zoom=Mathf.Abs(direction.y)>.9f ? .60f : .75f;
             atlasCenter=mapWindow.center-direction*255*zoom;
         }
 
@@ -55,10 +55,11 @@ namespace RuneTD
 
         void ZoomAtlas(float next,Vector2 pivot)
         {
-            next=Mathf.Clamp(next,.088f,2.1f);
+            if (inspected!=NoNode) ClearSelection();
+            next=Mathf.Clamp(next,.114f,2.1f);
             atlasCenter=pivot+(atlasCenter-pivot)*(next/zoom);
             zoom=next;
-            if (next<=.088f) atlasCenter=mapWindow.center;
+            if (next<=.114f) atlasCenter=mapWindow.center;
             ResetFocus();
         }
 
@@ -196,11 +197,34 @@ namespace RuneTD
             return atlasCenter+pos*zoom;
         }
 
-        void Mark(int id)
+        void ClearSelection()
         {
-            inspected=id;
+            inspected=NoNode;
+            refunds.Clear();
             travelChoice=null;
             atlasNote=null;
+            ResetFocus();
+        }
+
+        void Mark(int id)
+        {
+            var m=Progress;
+            int index=id<0 ? -1-id : id;
+            bool known=id<0 ? m.AscKnown(index) : m.Knows(index);
+            if (known && !m.ticket.Active)
+            {
+                inspected=NoNode;
+                travelChoice=null;
+                atlasNote=null;
+                if (!refunds.Add(id)) refunds.Remove(id);
+                ResetFocus();
+                return;
+            }
+            if (refunds.Count>0) return;
+            bool open=id<0 ? m.AscOpen(index) && m.AscentPoints>0 : m.Available(builder,id) && m.Points>0;
+            bool choose=id!=inspected && open && !m.ticket.Active;
+            ClearSelection();
+            if (choose) inspected=id;
         }
 
         string NodeName(int id)
@@ -270,6 +294,7 @@ namespace RuneTD
                 bool over=Hot(Square(p,2*r+4),()=>Mark(id));
                 if (over) tip=id;
                 Disc(p,r*1.2f,Ink);
+                if (refunds.Contains(id)) Disc(p,r+7,Red);
                 Jewel(p,r,Mastery.AscStat(Quests.Path(builder,i/7),i%7),major,m.AscKnown(i),over || inspected==id,m.AscOpen(i));
             }
         }
@@ -277,7 +302,9 @@ namespace RuneTD
         void DrawAtlas()
         {
             var m=Progress;
-            Hot(mapWindow,()=>{panStart=pointer; panOrigin=atlasCenter; panning=true;});
+            Hot(mapWindow,()=>{
+                if (inspected!=NoNode) ClearSelection();
+                panStart=pointer; panOrigin=atlasCenter; panning=true;});
             for(int i=0;i<positions.Length;i++) positions[i]=NodePosition(i);
             for(int i=0;i<positions.Length;i++)
             {
@@ -306,16 +333,64 @@ namespace RuneTD
                 float r=Mathf.Clamp(zoom*(n.Notable ? 26 : 16),n.Notable ? 2.8f : 1.6f,n.Notable ? 40 : 27);
                 bool over=Hot(Square(p,2*r+Mathf.Min(6,r*.5f)),()=>Mark(id));
                 if (over) tip=id;
+                if (refunds.Contains(id)) Disc(p,r+7,Red);
                 Jewel(p,r,n.Stat,n.Notable,m.Knows(i),over || inspected==i,m.Available(builder,i),n.Extra>0 ? n.Secondary : null);
             }
-            if (tip==int.MinValue || panning) return;
-            Vector2 pos=tip<0 ? AscentPosition(-1-tip) : positions[tip];
-            float x=pos.x>880 ? pos.x-698 : pos.x+48,y=Mathf.Clamp(pos.y-66,87,524);
-            Frame(R(x,y,650,124),Copper,Ink);
-            Text(R(x+10,y+9,630,40),NodeName(tip),24,Gold,true);
-            Text(R(x+10,y+46,630,37),NodeDetail(tip),18,Cream);
-            Text(R(x+10,y+81,630,33),tip<0 ? "Ascendancy" : m.Knows(tip) ? "Allocated" :
-                (Atlas.Nodes[tip].Notable ? "Notable    ·    " : "")+(m.Available(builder,tip) ? "1 point to reach" : m.Steps(builder,tip)+" points to reach"),17,Gold);
+            if (inspected!=NoNode) NodeCard(inspected,true);
+            else if (tip!=NoNode && !panning && mapWindow.Contains(pointer)) NodeCard(tip,false);
+        }
+
+        void NodeCard(int key,bool choosing)
+        {
+            var m=Progress;
+            bool asc=key<0;
+            int id=asc ? -1-key : key;
+            bool travel=!asc && Atlas.Nodes[id].Stat==Focus.Travel;
+            bool known=asc ? m.AscKnown(id) : m.Knows(id);
+            bool open=asc ? m.AscOpen(id) : m.Available(builder,id);
+            Vector2 pos=asc ? AscentPosition(id) : positions[id];
+            float height=choosing ? (travel ? 245 : 162) : 117;
+            float x=pos.x>800 ? pos.x-697 : pos.x+47;
+            float y=Mathf.Clamp(pos.y-59,mapWindow.y+5,mapWindow.yMax-height-5);
+            var card=R(x,y,650,height);
+            Frame(card,Copper,Ink);
+            Text(R(x+10,y+6,630,38),NodeName(key),24,Gold,true);
+            Text(R(x+10,y+43,630,37),NodeDetail(key),18,Cream);
+            if (!choosing)
+            {
+                string state=refunds.Contains(key) ? "Pending refund" : m.ticket.Active ? "Contract in progress" :
+                    known ? "Allocated" : !open ? "Unconnected" : asc ? "Ascendancy" : Atlas.Nodes[id].Notable ? "Notable" : "";
+                if (state.Length>0) Text(R(x+10,y+79,630,30),state,16,Muted);
+                return;
+            }
+
+            passiveCard=card;
+            Hot(card,()=>{});
+            if (travel)
+            {
+                for(int i=0;i<3;i++)
+                {
+                    var stat=(Aptitude)i;
+                    int total=m.Attribute(builder,stat);
+                    Button(R(x+13+i*210,y+86,204,44),$"{stat}  {total} → {total+5}",()=>travelChoice=stat,travelChoice==stat,16);
+                }
+                string benefit=travelChoice switch
+                {
+                    Aptitude.Command=>"Every 5 Command increases tower health by 1%.",
+                    Aptitude.Precision=>"Every 10 Precision increases tower range by 1%.",
+                    Aptitude.Attunement=>"Every 10 Attunement grants towers +1% elemental resistance.",
+                    _=>""
+                };
+                Text(R(x+10,y+131,630,32),benefit,16,Mint);
+            }
+            void Spend()
+            {
+                atlasNote=asc ? m.Ascend(builder,id,SaveTrade) :
+                    m.Learn(builder,id,SaveTrade,travelChoice ?? Aptitude.Command) ? null : "Could not allocate";
+                if (atlasNote==null) ClearSelection();
+            }
+            Button(R(x+13,card.yMax-70,303,55),"Cancel",ClearSelection);
+            Button(R(x+334,card.yMax-70,303,55),"Allocate",!travel || travelChoice.HasValue ? Spend : null,true);
         }
 
         void Training()
@@ -326,43 +401,28 @@ namespace RuneTD
             Frame(R(0,0,1600,82),Copper,Ink);
             Text(R(36,5,386,42),CharacterName+"    ·    "+Guild.Classes[(int)builder],24,Cream,true,-1);
             Text(R(37,43,390,32),$"Level {m.Level}    ·    {m.Coins} gold",19,Gold,false,-1);
-            Text(R(435,4,726,73),Passives[Array.IndexOf(Guild.Order,builder)],20,Cream);
-            Text(R(1175,6,380,68),$"{m.Points} passive point{(m.Points==1 ? "" : "s")}"+
-                (m.ExpeditionsUnlocked ? $"\n{m.AscentPoints} Ascendancy point{(m.AscentPoints==1 ? "" : "s")}" : ""),22,Gold,false,1);
-            Fill(R(0,650,1600,250),Ink);
-            bool asc=inspected<0;
-            int id=asc ? -1-inspected : inspected;
-            bool known=asc ? m.AscKnown(id) : m.Knows(id);
-            bool open=asc ? m.AscOpen(id) : m.Available(builder,id);
-            int points=asc ? m.AscentPoints : m.Points;
-            bool travel=!asc && Atlas.Nodes[id].Stat==Focus.Travel;
-            Frame(R(25,656,1550,167),Edge,Panel);
-            Text(R(63,663,850,50),NodeName(inspected),26,Gold,true,-1);
-            Text(R(63,712,850,46),NodeDetail(inspected),21,Cream,false,-1);
-            string status=known ? "Allocated" : asc ? open ? "Ascendancy" :
-                m.discipline!=Discipline.None && !m.Has(Quests.Path(builder,id/7)) ? "Requires a different vow" : "Requires the preceding node" :
-                open ? Guild.Regions[Atlas.Nodes[id].Region] : $"{m.Steps(builder,id)} points to reach";
-            Text(R(63,766,850,40),atlasNote ?? status,18,Muted,false,-1);
-            for(int i=0;i<3;i++)
+            if (refunds.Count>0)
             {
-                var stat=(Aptitude)i;
-                var box=R(918+204*i,765,201,44);
-                int total=m.Attribute(builder,stat);
-                if (travel && open && m.Points>0)
-                    Button(box,stat+"  "+total+" +5",()=>travelChoice=stat,travelChoice==stat,16);
-                else Text(box,stat+"  "+total,17,Gold);
+                int cost=refunds.Count*Mastery.RefundPrice;
+                Text(R(408,6,615,68),$"Refund {refunds.Count} point{(refunds.Count==1 ? "" : "s")}    ·    {cost} gold",
+                    23,cost>m.Coins ? Red : Gold);
+                Button(R(1040,13,238,55),"Cancel",ClearSelection);
+                Button(R(1294,13,270,55),"Apply",cost>m.Coins ? null : ()=>{
+                    atlasNote=m.RefundSelection(builder,refunds,SaveTrade);
+                    if (atlasNote==null) ClearSelection();
+                },true);
             }
-            bool ready=!travel || travelChoice.HasValue;
-            void Spend()
+            else
             {
-                if (asc) atlasNote=m.Ascend(builder,id,SaveTrade);
-                else if (known) atlasNote=m.Refund(builder,id,SaveTrade);
-                else atlasNote=m.Learn(builder,id,SaveTrade,travelChoice ?? Aptitude.Command) ? null : "Could not allocate";
-                travelChoice=null;
+                Text(R(435,4,726,73),Passives[Array.IndexOf(Guild.Order,builder)],20,Cream);
+                Text(R(1175,6,380,68),$"{m.Points} passive point{(m.Points==1 ? "" : "s")}"+
+                    (m.ExpeditionsUnlocked ? $"\n{m.AscentPoints} Ascendancy point{(m.AscentPoints==1 ? "" : "s")}" : ""),22,Gold,false,1);
             }
-            Button(R(950,680,284,70),known ? $"Refund   ·   {Mastery.RefundPrice} gold" : !ready && open ? "Choose a stat" : "Allocate",
-                !m.ticket.Active && (known || open && ready && points>0) ? Spend : null,true,22);
-            Button(R(1249,680,218,70),"Done",Back);
+            if (atlasNote!=null)
+            {
+                Frame(R(470,88,660,45),Copper,Ink);
+                Text(R(475,90,650,41),atlasNote,18,Cream);
+            }
         }
 
         void CloseRescue()

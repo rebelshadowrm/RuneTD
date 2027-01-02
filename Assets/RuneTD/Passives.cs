@@ -317,35 +317,48 @@ namespace RuneTD
         }
 
         public const int RefundPrice=3;
-        public string Refund(Builder who,int id,Func<bool> save)
+        public string Refund(Builder who,int id,Func<bool> save) =>
+            id<0 ? "Unavailable" : RefundSelection(who,new[]{id},save);
+
+        // Nonnegative keys are builder nodes. Ascendancy key -1 is its first node.
+        // Validate the remaining graph once so a whole branch can be removed in any order.
+        public string RefundSelection(Builder who,IEnumerable<int> selection,Func<bool> save)
         {
-            if (ticket.Active || (uint)id>=Atlas.Nodes.Count || !Knows(id)) return "Unavailable";
-            if (Coins<RefundPrice) return "Not enough gold";
-            int old=passives;
+            if (ticket.Active || save==null) return "Unavailable";
+            var remove=new HashSet<int>(selection);
+            if (remove.Count==0) return "No passives selected";
+            foreach(int id in remove)
+                if (id<0 ? !AscKnown(-1-id) : id>=Atlas.Nodes.Count || !Knows(id)) return "Unavailable";
+            int cost=RefundPrice*remove.Count;
+            if (Coins<cost) return "Not enough gold";
+            int old=passives, vows=ascent;
+            var prior=discipline;
             var path=learned;
             var choices=roads;
             bool saved=false;
-            tradeBalance-=RefundPrice;
+            tradeBalance-=cost;
             try
             {
-                if (id<12) passives&=~(1<<id);
-                else
+                foreach(int id in remove)
                 {
-                    if (Atlas.Nodes[id].Stat==Focus.Travel)
+                    if (id<0)
                     {
-                        int index=0;
-                        foreach(int node in learned)
-                        {
-                            if (node==id) break;
-                            if (Atlas.Nodes[node].Stat==Focus.Travel) index++;
-                        }
-                        var keep=new List<Aptitude>(roads);
-                        keep.RemoveAt(index);
-                        roads=keep.ToArray();
+                        ascent&=~(1<<(-1-id));
+                        if ((-1-id)%7==0) discipline=Discipline.None;
                     }
-                    learned=Array.FindAll(path,n=>n!=id);
+                    else if (id<12) passives&=~(1<<id);
                 }
-                if (!ValidPath(who)) return "Other passives depend on this path";
+                var keep=new List<Aptitude>();
+                int index=0;
+                foreach(int node in path)
+                    if (Atlas.Nodes[node].Stat==Focus.Travel)
+                    {
+                        if (!remove.Contains(node)) keep.Add(choices[index]);
+                        index++;
+                    }
+                learned=Array.FindAll(path,n=>!remove.Contains(n));
+                roads=keep.ToArray();
+                if (!ValidPath(who) || !ValidQuests(who)) return "Other passives depend on this path";
                 var blocked=pack.towers.Find(t=>t.kitSlot>0 && !CanUse(who,t));
                 if (blocked!=null) return blocked.Name+" needs this attribute";
                 saved=save();
@@ -353,7 +366,15 @@ namespace RuneTD
             }
             finally
             {
-                if (!saved) { passives=old; learned=path; roads=choices; tradeBalance+=RefundPrice; }
+                if (!saved)
+                {
+                    passives=old;
+                    learned=path;
+                    roads=choices;
+                    ascent=vows;
+                    discipline=prior;
+                    tradeBalance+=cost;
+                }
             }
         }
 
