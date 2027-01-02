@@ -76,19 +76,53 @@ namespace RuneTD
             }
             Frame(R(578,24,444,74),Copper,Fade(Ink,.9f));
             Text(R(578,24,444,74),"Lantern Square",35,Cream,true);
-            Landmark(220,589,263,198,m.ticket.Active ? "Stash locked" : m.crystals>0 ? $"Stash  ·  {m.crystals} glowstone" : "Guild stash",
+            Landmark(220,589,263,198,m.ticket.Active ? "Stash locked" : "Stash",
                 m.ticket.Active ? null : ()=>Visit(),m.crystals>0);
             bool ready=m.hunt==Job.Ready || m.salvage==Job.Ready;
             Landmark(561,548,237,263,ready ? "Turn in quest" : "Quest board",()=>hub=Hub.Jobs,ready);
             Landmark(1058,649,264,247,"World map   [ M ]",OpenMap,true);
             if (m.ExpeditionsUnlocked) Landmark(1390,548,257,347,m.ticket.Active ? "Resume contract" : "Contracts",OpenSurveys,true);
-            Fill(R(0,786,1600,114),Fade(Ink,.93f));
-            Fill(R(0,785,1600,2),Copper);
-            Button(R(52,811,275,61),"Inventory   [ I ]",m.ticket.Active ? null : ()=>Visit(View.Bag),false,20);
-            Button(R(344,811,275,61),"Character   [ C ]",m.ticket.Active ? null : ()=>Visit(View.Sheet),false,20);
-            Button(R(636,811,328,61),m.Points>0 ? $"Passives   [ P ]   +{m.Points}" : "Passives   [ P ]",OpenTraining,m.Points>0,20);
-            Button(R(981,811,275,61),"Quests   [ Q ]",()=>hub=Hub.Jobs,false,20);
-            Button(R(1273,811,275,61),"Settings   [ Esc ]",Back,false,20);
+            if (m.crystals>0 && !m.ticket.Active)
+                Landmark(236,710,268,40,"Crack glowstone   ×"+m.crystals,()=>Progress.Crack(SaveTrade),true);
+        }
+
+        enum Desk { Stash, Inventory, Character, Passives, Journal, Map, Settings }
+        Desk? CurrentDesk => talents ? Desk.Passives : page==Page.Town ?
+            view==View.Stash ? Desk.Stash : view==View.Sheet ? Desk.Character : Desk.Inventory :
+            hub==Hub.Map ? Desk.Map : hub==Hub.Jobs ? Desk.Journal : hub==Hub.Options ? Desk.Settings : (Desk?)null;
+
+        void Navigate(Desk next)
+        {
+            bool close=CurrentDesk==next;
+            Show(Page.Campaign);
+            if (close) return;
+            switch(next)
+            {
+                case Desk.Stash: Visit(); break;
+                case Desk.Inventory: Visit(View.Bag); break;
+                case Desk.Character: Visit(View.Sheet); break;
+                case Desk.Passives: OpenTraining(); break;
+                case Desk.Journal: hub=Hub.Jobs; break;
+                case Desk.Map: OpenMap(); break;
+                case Desk.Settings: hub=Hub.Options; break;
+            }
+        }
+
+        void Dock()
+        {
+            if (page!=Page.Town && page!=Page.Campaign || hub==Hub.Console) return;
+            Fill(R(0,820,1600,80),Fade(Ink,.96f));
+            Fill(R(0,820,1600,2),Copper);
+            for(int i=0;i<7;i++)
+            {
+                var desk=(Desk)i;
+                bool on=CurrentDesk==desk;
+                bool locked=Progress.ticket.Active && i<3;
+                string label=desk==Desk.Passives && Progress.Points>0 ? "Passives   +"+Progress.Points : desk.ToString();
+                var rect=R(23+223*i,832,217,56);
+                Button(rect,label,locked ? null : ()=>Navigate(desk),on,19);
+                if (on) Fill(R(rect.x+10,rect.yMax-5,rect.width-20,2),Gold);
+            }
         }
 
         void Notices()
@@ -156,7 +190,6 @@ namespace RuneTD
                 Frame(R(x,p.y+19,198,42),c,destination==id ? RGB(0x733818) : Ink);
                 Text(R(x,p.y+19,198,42),Survey.Names[i],18,c,true);
             }
-            Text(R(33,819,1040,47),"Hover to scout    ·    Select a landmark to plan a visit    ·    Green marks cleared areas",18,Cream);
             var pool=Habitat.For(preview);
             bool locked=!m.CanEnter(preview) || m.ticket.Active;
             Frame(R(1090,103,476,700),Copper,Ink);
@@ -190,7 +223,7 @@ namespace RuneTD
 
         bool TownKeys(Keyboard kb)
         {
-            if (page!=Page.Campaign || talents) return false;
+            if (page!=Page.Campaign && page!=Page.Town) return false;
             if (hub==Hub.Console)
             {
                 if (kb.enterKey.wasPressedThisFrame) ExecuteCommand();
@@ -198,13 +231,12 @@ namespace RuneTD
                 else if (kb.backquoteKey.wasPressedThisFrame) Back();
                 return true;
             }
-            if (hub==Hub.Options) return false;
-            if (kb.iKey.wasPressedThisFrame) Visit(View.Bag);
-            else if (kb.cKey.wasPressedThisFrame) Visit(View.Sheet);
-            else if (kb.mKey.wasPressedThisFrame) { if(hub==Hub.Map) Back(); else OpenMap(); }
-            else if (kb.pKey.wasPressedThisFrame) OpenTraining();
-            else if (kb.qKey.wasPressedThisFrame) hub=hub==Hub.Jobs ? Hub.Square : Hub.Jobs;
-            else if (kb.backquoteKey.wasPressedThisFrame) { hub=Hub.Console; command=""; }
+            if (kb.iKey.wasPressedThisFrame) Navigate(Desk.Inventory);
+            else if (kb.cKey.wasPressedThisFrame) Navigate(Desk.Character);
+            else if (kb.mKey.wasPressedThisFrame) Navigate(Desk.Map);
+            else if (kb.pKey.wasPressedThisFrame) Navigate(Desk.Passives);
+            else if (kb.qKey.wasPressedThisFrame) Navigate(Desk.Journal);
+            else if (kb.backquoteKey.wasPressedThisFrame) { Show(Page.Campaign); hub=Hub.Console; command=""; }
             else return false;
             ResetFocus();
             return true;

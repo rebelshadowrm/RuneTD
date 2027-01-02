@@ -19,6 +19,19 @@ namespace RuneTD
 
         static string ItemName(Gear item) => item is TowerItem t ? t.Name : ((RuneItem)item).family.ToString();
 
+        static string Flavor(Gear item)
+        {
+            if (item is RuneItem rune) return rune.Rule.Describe(TowerBase.Arrow);
+            switch (((TowerItem)item).family)
+            {
+                case TowerBase.Cannon: return "A heavy shell bursts over clustered enemies.";
+                case TowerBase.Vanguard: return "Draws nearby attackers to the front line.";
+                case TowerBase.Bounce: return "A single shot ricochets through the pack.";
+                case TowerBase.Chime: return "The bell restores wounded allies.";
+                default: return "Picks off one target at a time.";
+            }
+        }
+
         void ItemTip()
         {
             var item=hovered;
@@ -27,7 +40,7 @@ namespace RuneTD
             bool alt=Advanced;
             Color trim=GradeColor(item);
             int extra=alt ? 26 : 0;
-            int h=215+extra+item.rolls.Length*(32+extra);
+            int h=(tower!=null ? 245 : 215)+extra+item.rolls.Length*(32+extra);
             float x=pointer.x<1050 ? pointer.x+29 : pointer.x-523;
             float y=Mathf.Clamp(pointer.y-h*.42f,9,891-h);
             var card=R(x,y,494,h);
@@ -46,6 +59,8 @@ namespace RuneTD
             if (tower!=null)
             {
                 var w=new Weapon(tower,null,1,false);
+                Text(R(x+8,row,478,28),Flavor(item),17,Gold);
+                row+=30;
                 Text(R(x+8,row,478,30),ShotLine(w),19,Cream);
                 Text(R(x+8,row+31,478,26),$"{w.Health} HP    ·    {w.Armor} armor    ·    {w.Evasion} evasion",17,Muted);
                 string SlotLine(Socket slot) => hoverOwner.Equipped(tower.id,slot)?.family.ToString() ?? "—";
@@ -66,7 +81,7 @@ namespace RuneTD
                 Text(R(x+8,row+1,478,31),roll.Description,19,RGB(0xa9c8ff),false,0,true);
                 row+=32;
             }
-            Text(R(x+8,row+7,478,30),alt ? "Higher tiers give stronger rolls" : "Hold Alt for item level and roll details",16,Gold);
+            Text(R(x+8,row+7,478,30),alt ? "" : "Alt   ·   Item level and rolls",14,Muted);
         }
     }
 }

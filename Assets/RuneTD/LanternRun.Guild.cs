@@ -222,7 +222,6 @@ namespace RuneTD
                 open && ready && m.Points>0 && !classOpen ?
                     ()=>m.Learn(builder,inspected,SaveTrade,travelChoice ?? Aptitude.Command) : null,true,22);
             Button(R(1249,680,218,70),"Done",Back);
-            Text(R(0,835,1600,44),"Drag to pan     ·     Scroll to zoom     ·     Select a node to inspect it     ·     Gold paths are learned",19,Muted);
         }
 
         void CloseRescue()

@@ -246,6 +246,7 @@ namespace RuneTD
         void Show(Page next)
         {
             page = next;
+            grab=Grab.None; dragging=false;
             bagVisible=false;
             groundIndex=0;
             pendingDelete=null;
@@ -514,7 +515,19 @@ namespace RuneTD
                 float wheel=mouse.scroll.ReadValue().y;
                 if (talents) MapInput(mouse,wheel);
                 if (packOpen && !meterOpen && !inspecting && !swapping && treeItem==null && !paused && transfer==null && wheel!=0) ScrollPack(wheel>0 ? -1 : 1);
-                if (mouse.leftButton.wasPressedThisFrame) { ClickAt(pointer); return; }
+                if (grab!=Grab.None)
+                {
+                    if (mouse.rightButton.wasPressedThisFrame || kb!=null && kb.escapeKey.wasPressedThisFrame)
+                    { grab=Grab.None; dragging=false; }
+                    else MoveGrab(pointer,!mouse.leftButton.isPressed);
+                    return;
+                }
+                if (mouse.leftButton.wasPressedThisFrame)
+                {
+                    if (page==Page.Town && !held.HasValue && BeginGrab(pointer)) return;
+                    ClickAt(pointer);
+                    return;
+                }
                 if (mouse.rightButton.wasPressedThisFrame) { if (!RightAt(pointer) && page!=Page.Town) Back(); return; }
             }
             if (kb == null) return;
@@ -525,12 +538,6 @@ namespace RuneTD
                 draftName=draftName.Substring(0,draftName.Length-1);
             if (page==Page.Creation && kb.spaceKey.wasPressedThisFrame) return;
             if (TownKeys(kb)) return;
-            if (page==Page.Town && (kb.iKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame))
-            {
-                var requested=kb.iKey.wasPressedThisFrame ? View.Bag : View.Sheet;
-                if (held.HasValue || view==requested) Back(); else SwitchView(requested);
-                return;
-            }
             if (placing!=null && !paused)
             {
                 var delta=new Vector2((kb.rightArrowKey.isPressed ? 1 : 0)-(kb.leftArrowKey.isPressed ? 1 : 0),

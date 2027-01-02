@@ -77,6 +77,8 @@ namespace RuneTD
                 else Text(R(box.x+4,box.y+3,box.width-9,22),r.Slot==Socket.Type ? "T" : r.Slot==Socket.Augment ? "A" : "M",14,light,false,-1,true);
             }
             if (!small) Text(R(box.x+2,box.yMax-27,box.width-4,23),ItemName(item),15,grade,false,0,true);
+            if (page==Page.Town && owner==run.Pack && !modal)
+                rightActions.Add((box,()=>{SwitchView(View.Bag); centerpiece=item; leftFront=true;}));
             Hover(box,item,owner);
             if (owner==run.Pack) CraftTarget(box,item);
         }
@@ -110,9 +112,7 @@ namespace RuneTD
             }
         }
 
-        const int BagX=969,BagY=533,BagUnit=36;
-        static string Space(Inventory pack) => pack.FreeCells<0 ? $"Over capacity by {-pack.FreeCells}" :
-            $"{pack.FreeCells} / {Inventory.Capacity} free";
+        const int BagX=969,BagY=462,BagUnit=48;
         void GridItems(IEnumerable<Gear> items,Inventory owner,int cols,int rows,int x,int y,int unit,ref int page)
         {
             var cells=Cells(items,cols,rows,x,y,unit).ToList();
@@ -149,7 +149,7 @@ namespace RuneTD
             for(int i=0;i<Mastery.Slots;i++)
             {
                 int slot=i+1;
-                var box=R(976+i%2*82+i/4*404,213+i%4/2*116,76,110);
+                var box=SlotBox(i);
                 var t=Progress.InSlot(slot);
                 Action click=()=>{
                     if (view==View.Bag && centerpiece is TowerItem chosen) Assign(chosen,slot);
@@ -158,15 +158,12 @@ namespace RuneTD
                 if (t!=null)
                 {
                     Tile(t,run.Pack,box,click);
-                    rightActions.Add((box,()=>Assign(t,slot)));
+
                 }
                 else Frame(box,Hot(box,click) ? Gold : Edge,Ink);
                 Text(R(box.x+4,box.y+2,19,22),slot.ToString(),15,Gold,false,0,true);
             }
-            Text(R(969,450,576,32),"Tower Loadout    ·    1–8 on the battlefield",17,Muted);
-            Text(R(969,484,397,39),"Inventory    ·    "+Space(run.Pack),19,Gold,true,-1);
-            GridItems(Loose(run.Pack),run.Pack,Inventory.Columns,Inventory.Rows,BagX,BagY,BagUnit,ref bagPage);
-            for(int i=0;i<SupplyCount;i++) StockCell(i,R(1414+i%2*67,533+i/2*69,64,66),false,true);
+            BagGrid(BagX,BagY,BagUnit,true);
         }
 
         string Group(Gear item) => groupBy==0 ? "Item level "+item.itemLevel :
@@ -189,7 +186,6 @@ namespace RuneTD
             else
             {
                 if (!general) entries=entries.Where(i=>i is TowerItem);
-                Text(R(57,194,456,38),general ? "Click carried gear to file it here." : "Socketed runes travel with their tower.",17,Muted);
             }
             var ordered=entries.OrderByDescending(i=>groupBy==0 ? i.itemLevel : groupBy==2 ? (int)i.Rarity : 0).ThenBy(Group);
             GridItems(ordered,bag,12,12,57,239,38,ref stashPage);
@@ -198,7 +194,6 @@ namespace RuneTD
 
         void InclusionsTab()
         {
-            Text(R(56,211,456,40),"Currency    ·    5,000 per stack",19,Muted);
             for(int i=0;i<SupplyCount;i++) StockCell(i,R(284-48*SupplyCount+96*i,257,94,112),true);
             Flourish(284,404,380);
             Text(R(56,421,456,43),"Crafting slot",23,Gold,true);
@@ -211,7 +206,6 @@ namespace RuneTD
                 Text(target,"+",32,Gold);
             }
             else Tile(centerpiece,run.Pack,target,()=>centerpiece=null);
-            Text(R(56,639,456,84),"Click carried gear to set it here.\nRight-click currency, then click a glowing item.",17,Cream);
         }
 
         void MapShelf()
@@ -247,7 +241,8 @@ namespace RuneTD
         {
             var gearItem=centerpiece;
             Text(R(56,140,456,55),ItemName(gearItem),31,GradeColor(gearItem),true);
-            Tile(gearItem,run.Pack,R(199,212,170,170),()=>{});
+            Tile(gearItem,run.Pack,R(199,205,170,142),()=>{});
+            Text(R(52,350,464,38),Flavor(gearItem),16,Gold);
             if (gearItem is TowerItem tower)
             {
                 Text(R(56,392,456,45),ShotLine(run.Stats(tower)),17,Cream);
@@ -262,13 +257,14 @@ namespace RuneTD
                     if (runeItem!=null) Tile(runeItem,run.Pack,rect,()=>{});
                     else { Frame(rect,Edge,Ink); Text(rect,"Empty",18,Muted); }
                 }
-                Text(R(56,698,456,39),"Change sockets between waves.",18,Muted);
+                if (tower.kitSlot>0) Button(R(145,690,278,52),"Unequip",()=>Assign(tower,tower.kitSlot));
+                else if (Progress.EmptySlot()>0) Button(R(145,690,278,52),"Equip",()=>Assign(tower,Progress.EmptySlot()),true);
+                else Text(R(56,689,456,52),"All eight slots occupied",19,Gold);
             }
             else
             {
                 var r=(RuneItem)gearItem;
                 Text(R(56,399,456,65),r.Slot+" rune    ·    Item level "+r.itemLevel,23,Gold);
-                Text(R(56,481,456,84),"Hover for effects. Hold Alt for roll details.",19,Cream);
             }
         }
 
@@ -285,25 +281,17 @@ namespace RuneTD
             Flourish(284,425,397);
             Text(R(56,439,456,45),$"{m.Spent} passive{(m.Spent==1 ? "" : "s")} learned    ·    {m.Points} available",20,Gold);
             var learned=Enumerable.Range(0,Atlas.Nodes.Count).Where(m.Knows).ToList();
-            if (learned.Count==0) Text(R(56,485,456,60),"Choose a path in Passives to strengthen your towers.",17,Muted);
             for(int j=0;j<6 && sheetPage*6+j<learned.Count;j++)
                 Text(R(58,488+33*j,450,32),m.TravelEffect(learned[sheetPage*6+j]),17,Mint,false,-1);
             if (learned.Count>6) Pager(198,697,sheetPage,(learned.Count+5)/6,n=>sheetPage=n);
         }
 
         int sheetPage;
-        void Town()
+        void LeftContent()
         {
-            if (!squareArt) squareArt=Resources.Load<Texture2D>("Square");
-            GUI.DrawTexture(Full,squareArt);
-            Fill(Full,Fade(Ink,.44f));
-            if (view!=View.Bag || centerpiece!=null) Frame(R(36,102,497,659),Copper,Panel);
-            Frame(R(949,102,616,659),Copper,Panel);
-            Button(R(949,45,204,49),"Stash",()=>SwitchView(View.Stash),view==View.Stash,19);
-            Button(R(1155,45,204,49),"Inventory",()=>SwitchView(View.Bag),view==View.Bag,19);
-            Button(R(1361,45,204,49),"Character",()=>SwitchView(View.Sheet),view==View.Sheet,19);
+            Text(R(49,58,470,46),view==View.Sheet ? "Character" : view==View.Bag ? "Item" : "Stash",24,Gold,true);
             if (view==View.Sheet) BuilderSheet();
-            else if (view==View.Bag) { if (centerpiece!=null) Loadout(); }
+            else if (view==View.Bag) Loadout();
             else
             {
                 int tabs=run.Mastery.ExpeditionsUnlocked ? 5 : 4;
@@ -316,16 +304,6 @@ namespace RuneTD
                 else if (tab==Shelf.Maps) MapShelf();
                 else Shelves();
             }
-            Carry();
-            int crystals=run.Mastery.crystals;
-            Button(R(36,789,275,54),$"Crack glowstone   ×{crystals}",crystals==0 ? null : ()=>{
-                tradeNote=run.Mastery.Crack(SaveTrade) ? "+1 Seedstone    ·    +1 Twinshard" : "Could not crack glowstone.";
-            },crystals>0,18);
-            Frame(R(318,789,983,54),Edge,Ink);
-            Text(R(322,790,975,52),Instruction ?? (view==View.Stash ? "Ctrl-click to transfer    ·    Hold Alt for rolls" :
-                centerpiece is TowerItem ? "Click a slot to equip or swap    ·    Click the same slot to stow" :
-                "Select a tower to equip    ·    Right-click a slot to stow    ·    Hold Alt for rolls"),18,Ice);
-            Button(R(1310,789,255,54),"Town   ›",Back,false,20);
         }
     }
 }

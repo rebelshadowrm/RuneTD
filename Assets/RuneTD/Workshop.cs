@@ -17,17 +17,23 @@ namespace RuneTD
         public bool ValidStock() => stock!=null && stock.Length==5 && Array.TrueForAll(stock,n=>n>=0 && n<1000000000);
         public bool Workshop => rescued || Progress(Contract.Foundry)?.paid>0 || Progress(Contract.Foundry)?.runs>0;
 
+        public void GrantSupply(int i,int quantity)
+        {
+            if (stock[i]==0 && pack.FreeCells<1 && vault[i]<=VaultLimit-quantity) vault[i]+=quantity;
+            else stock[i]+=quantity;
+        }
+
         public string Supply(int wave)
         {
             if (wave==1)
             {
-                for(int i=0;i<4;i++) stock[i]++;
-                stock[4]+=2;
+                for(int i=0;i<4;i++) GrantSupply(i,1);
+                GrantSupply(4,2);
                 return "Four inclusions   ·   +2 Grit";
             }
             int index=(wave-2)%5;
             int quantity=index==4 ? 2 : 1;
-            stock[index]+=quantity;
+            GrantSupply(index,quantity);
             return "+"+quantity+" "+((SupplyKind)index).Name();
         }
     }
@@ -66,6 +72,8 @@ namespace RuneTD
                 return "Choose an owned item.";
             // Rarity is derived from affix count. Repairs cannot undo promotion
             // or restore a pristine base by peeling off one roll at a time.
+            if (mat==SupplyKind.Scrap && Mastery.stock[3]==0 && Pack.FreeCells<1 && (stored || Mastery.stock[4]!=2))
+                return "Make room for a Starshard.";
             if (mat==SupplyKind.Scrap && item.rolls.Length!=Forge.Slots)
                 return "Repair only removes the fourth affix of a rare item.";
             if (mat!=SupplyKind.Scrap && NextStep(item)!=mat) return "Use the next material for this item.";

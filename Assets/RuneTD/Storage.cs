@@ -18,8 +18,18 @@ namespace RuneTD
             return 0;
         }
 
+        public Mastery() { BindBag(); }
+
+        void BindBag()
+        {
+            if (pack==null) return;
+            pack.supplies=stock;
+            if (pack.supplyCells==null || pack.supplyCells.Length!=5) pack.supplyCells=new int[5];
+        }
+
         public void PrepareKit(Builder role)
         {
+            BindBag();
             foreach (var t in pack.towers)
             {
                 if (!CanUse(role,t)) { t.kitSlot=-1; continue; }
@@ -57,6 +67,7 @@ namespace RuneTD
 
         public bool ValidStorage()
         {
+            BindBag();
             if (general==null || sorted==null || !general.IsValid() || !sorted.IsValid() ||
                 vault==null || vault.Length!=5 || crystals<0 ||
                 Array.Exists(vault,n=>n<0 || n>=1000000000)) return false;
@@ -120,6 +131,7 @@ namespace RuneTD
             var to=deposit ? vault : stock;
             int i=(int)kind, n=from[i];
             if (deposit) n=Math.Min(n,VaultLimit-to[i]);
+            else if (to[i]==0 && pack.FreeCells<1) return false;
             if (n<=0 || n+to[i]>=1000000000) return false;
             from[i]-=n;
             to[i]+=n;
@@ -130,7 +142,7 @@ namespace RuneTD
 
         public bool Crack(Func<bool> persist)
         {
-            if (ticket.Active || crystals<=0) return false;
+            if (ticket.Active || crystals<=0 || pack.FreeCells<(stock[0]==0 ? 1 : 0)+(stock[1]==0 ? 1 : 0)) return false;
             crystals--;
             stock[0]++;
             stock[1]++;

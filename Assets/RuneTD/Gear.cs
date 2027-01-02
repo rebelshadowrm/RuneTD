@@ -39,6 +39,7 @@ namespace RuneTD
         public string id;
         public int itemLevel=1;
         public int refits;
+        public int bagCell; // One-based, zero for automatic placement.
         internal Gear Copy() => (Gear)MemberwiseClone();
         public Affix[] rolls=Array.Empty<Affix>();
         public abstract Tags Tags {get;}

@@ -75,7 +75,7 @@ namespace RuneTD
             bool over=box.Contains(pointer) && !modal;
             Frame(box,active ? Mint : over ? Cream : count==0 ? Edge : Copper,active ? RGB(0x224042) : Ink);
             GUI.color=count>0 ? Color.white : Fade(Color.white,.32f);
-            Inclusion(i+1,Square(box.center+Vector2.up*(compact ? 0 : 8),compact ? 48 : 54));
+            Inclusion(i+1,Square(box.center+Vector2.up*(compact ? 0 : 8),compact ? Mathf.Min(box.width-5,45) : 54));
             GUI.color=Color.white;
             Text(R(box.x+5,box.y+2,box.width-12,26),count.ToString(),18,count>0 ? Cream : Muted,false,1,true);
             if (!compact) Text(R(box.x,box.yMax-29,box.width,26),kind.Name(),16,Gold,false,0,true);
@@ -116,7 +116,7 @@ namespace RuneTD
         }
 
         string Instruction => currencyHint ?? tradeNote ?? (held.HasValue ?
-            held.Value.Name()+"   ·   Click a glowing item    /    Esc cancels" : null);
+            held.Value.Name() : null);
 
         void FieldCurrency()
         {
@@ -126,7 +126,7 @@ namespace RuneTD
             Frame(area,Edge,Panel);
             int count=SupplyCount;
             for(int i=0;i<count;i++) StockCell(i,R(462+465/count*i,92,465/count-3,70),false,true);
-            Text(R(457,164,470,46),Instruction ?? "Right-click currency, then click an item.",15, Cream);
+            Text(R(457,164,470,46),Instruction ?? "",15, Cream);
         }
     }
 }
