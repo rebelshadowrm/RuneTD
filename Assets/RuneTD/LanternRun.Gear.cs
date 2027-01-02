@@ -54,7 +54,7 @@ namespace RuneTD
             else
             {
                 Text(R(x+32,389,566,32),RuneText(j),19,Cream,false,-1);
-                Text(R(x+32,424,566,33),pinned!=null ? "On "+Label(pinned)+"    "+ShotLine(run.Project(pinned,run.Chosen(pinned),j)) :
+                Text(R(x+32,424,566,33),SocketHost!=null ? "On "+Label(SocketHost)+"    "+ShotLine(run.Project(SocketHost,run.Chosen(SocketHost),j)) :
                     "Choose a tower to preview.",18,Ice,false,-1);
                 Text(R(x+32,462,566,30),"Owner    "+Owner(j.towerId),18,Muted,false,-1);
             }
@@ -78,7 +78,7 @@ namespace RuneTD
         void DetailsDialog()
         {
             Gear selected=rune!=null ? (Gear)rune : candidate;
-            Gear other=rune==null ? (Gear)pinned : run.Pack.Equipped(pinned?.id,rune.Slot);
+            Gear other=rune==null ? (Gear)pinned : run.Pack.Equipped(SocketHost?.id,rune.Slot);
             if (other==selected) other=null;
             Frame(R(109,77,1382,745),Copper,Ink);
             if (showStats) { StatReport(); return; }

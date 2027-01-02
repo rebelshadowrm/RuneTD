@@ -8,6 +8,8 @@ namespace RuneTD
     public sealed partial class LanternRun
     {
         const int PageSize=5;
+        TowerItem socketHost;
+        TowerItem SocketHost => socketHost ?? pinned;
         string Owner(string id)
         {
             var item=run.Pack.FindTower(id);
@@ -202,11 +204,11 @@ namespace RuneTD
                 if (tower) Art(t,r.center+Vector2.left*160,44);
                 else Cell(gear,3,R(44,y+2,42,42));
                 Text(R(93,y,185,46),tower ? Label(t) : jewel.family.ToString(),18,GradeColor(entry),false,-1,true);
-                Text(R(251,y,154,46),tower ? (Slot(t)==0 ? "Reserve" : $"Field  {Slot(t)}") :
+                Text(R(251,y,154,46),tower ? (Slot(t)==0 ? t.kitSlot>0 ? "Reserve "+t.kitSlot : "In bag" : $"Field  {Slot(t)}") :
                      Owner(jewel.towerId),17,tower && Slot(t)>0 ? Ice : Muted,false,1);
             }
             Flourish(226,431,360);
-            Button(R(329,598,89,65),"Details",run.Phase==Phase.Plan && placing==null ? ()=>inspecting=true : null,false,17);
+            Button(R(329,598,89,65),"Details",placing==null ? ()=>inspecting=true : null,false,17);
             bool edit=run.Phase==Phase.Plan && placing==null;
             if (rune==null)
             {
@@ -227,10 +229,17 @@ namespace RuneTD
                         $"vs {Label(pinned)}    {w.Hit-basis.Hit:+0;-0;0} hit    {(w.Interval-basis.Interval)/10f:+0.0;-0.0;0} s    {(w.Radius-basis.Radius)/50f:+0.00;-0.00;0} m";
                 }
                 if (!run.Mastery.CanUse(builder,candidate)) comparison="Requires "+candidate.Requirements;
-                Text(R(38,547,375,36),comparison,17,Gold,false,-1);
+                Text(R(38,540,375,29),comparison,16,Gold,false,-1);
                 bool active=Slot(candidate)>0;
-                bool full=!active && run.Count>=5;
+                bool full=!active && run.Count>=Expedition.Capacity;
                 bool locked=!run.Mastery.CanUse(builder,candidate);
+                if (candidate.kitSlot<=0)
+                {
+                    Button(R(34,569,382,27),edit ? "Socket here    ·    Right-click a reserve to equip" : "Socket a rune into this tower",()=>{
+                        socketHost=candidate;
+                        ApplyFilter(Filter.Type);
+                    },false,14);
+                }
                 Button(R(231,598,96,65),TreeLabel(candidate),edit ? ()=>OpenTree(candidate) : null,false,16);
                 Button(R(34,598,195,65),!edit ? "Locked" : locked ? "Requirements unmet" : full ? (pinned==null ? "Select a field tower" : "Swap with slot "+Slot(pinned)) :
                     active ? "Reposition" : "Place "+candidate.Name,
@@ -240,14 +249,16 @@ namespace RuneTD
             {
                 Text(R(38,445,375,33),$"{rune.family}   ·   {rune.Rarity}   ·   {rune.Slot}",18,GradeColor(rune),true,-1);
                 Text(R(38,481,375,29),RuneText(rune),18,Ice,false,-1);
-                bool remove=pinned!=null && pinned.id==rune.towerId;
+                var host=SocketHost;
+                bool remove=host!=null && host.id==rune.towerId;
                 int fire=rune.Bonus(Stat.FireWard);
                 string defense=fire>0 ? $"    ·    +{fire}% fire resistance" : "";
                 Text(R(38,512,375,29),Owner(rune.towerId)+defense,17,fire>0 ? Mint : Muted,false,-1);
-                Text(R(38,547,375,36),pinned==null ? "Select a placed tower to socket this rune." :
-                    $"On {Label(pinned)}    •    {SocketName(pinned,rune.Slot)}",17,Gold,false,-1);
-                Button(R(34,598,292,65),!edit ? "Locked during combat" : remove ? "Unsocket" : "Preview socket",
-                    edit && pinned!=null ? ()=>transfer=pack.Preview(rune.id,remove ? "" : pinned.id) : null,true);
+                Text(R(38,547,375,36),host==null ? "Choose a tower or select Socket here." :
+                    $"On {Label(host)}    •    {SocketName(host,rune.Slot)}",17,Gold,false,-1);
+                bool can=host!=null && run.Editable(host) && run.Editable(pack.FindTower(rune.towerId));
+                Button(R(34,598,292,65),!can ? host==null ? "Choose tower" : "Equipped gear locked" : remove ? "Unsocket" : "Preview socket",
+                    can ? ()=>transfer=pack.Preview(rune.id,remove ? "" : host.id) : null,true);
             }
         }
 
@@ -272,6 +283,7 @@ namespace RuneTD
             Button(R(804,596,297,70),"Swap",()=>{
                 if (run.Swap(pinned,candidate))
                 {
+                    if (!run.Drill && !run.Paid) Save();
                     var old=pinned;
                     Pin(candidate);
                     candidate=old;
@@ -312,11 +324,8 @@ namespace RuneTD
                 : run.Drill ? "Practice gear stays here." : "This change stays with your gear between runs.",21,Muted);
             Button(R(510,534,280,65),"Cancel",Back);
             Button(R(800,534,290,65),"Confirm",()=>{
-                if (run.Phase==Phase.Plan && transfer.Confirm())
-                {
-                    run.RefreshHealth();
-                    if (!run.Drill) Save();
-                }
+                if (!run.SocketChange(transfer,()=>run.Drill || SaveTrade())) tradeNote="Socket change canceled.";
+                socketHost=null;
                 transfer=null;
             },true);
         }

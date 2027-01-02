@@ -12,12 +12,23 @@ namespace RuneTD
         public const int Slots=8, VaultLimit=5000;
         public TowerItem InSlot(int slot) => pack.towers.Find(t=>t.kitSlot==slot);
 
+        public int EmptySlot()
+        {
+            for(int i=1;i<=Slots;i++) if (InSlot(i)==null) return i;
+            return 0;
+        }
+
         public void PrepareKit(Builder role)
         {
             foreach (var t in pack.towers)
             {
                 if (!CanUse(role,t)) { t.kitSlot=-1; continue; }
                 if (t.kitSlot!=0) continue;
+                if (pack.towers.Exists(other=>other.kitSlot>0 && other.family==t.family))
+                {
+                    t.kitSlot=-1;
+                    continue;
+                }
                 for(int i=1;i<=Slots;i++)
                     if (InSlot(i)==null) { t.kitSlot=i; break; }
                 if (t.kitSlot==0) t.kitSlot=-1;

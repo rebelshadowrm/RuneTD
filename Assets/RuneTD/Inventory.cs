@@ -99,7 +99,7 @@ namespace RuneTD
                 Displaced = pack.Equipped(To, rune.Slot);
             }
 
-            public bool Confirm()
+            public bool Confirm(Func<bool> persist=null)
             {
                 if (used || Rune.towerId != From || !pack.runes.Contains(Rune) ||
                     (To != "" && pack.FindTower(To) == null) || pack.Equipped(To, Rune.Slot) != Displaced)
@@ -107,7 +107,16 @@ namespace RuneTD
                 used = true;
                 if (Displaced != null) Displaced.towerId = "";
                 Rune.towerId = To;
-                return true;
+                bool ok=false;
+                try { return ok=persist==null || persist(); }
+                finally
+                {
+                    if (!ok)
+                    {
+                        Rune.towerId=From;
+                        if (Displaced!=null) Displaced.towerId=To;
+                    }
+                }
             }
         }
 

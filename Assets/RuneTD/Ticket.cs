@@ -87,6 +87,18 @@ namespace RuneTD
                 var unit=new Defender(item){Damage=row.damage,Kills=row.kills,Aid=row.aid,Taken=row.taken};
                 game.records[row.id]=unit;
                 if (row.slot<0) continue;
+                if (item.kitSlot<=0)
+                {
+                    // Older tickets predate the loadout. Restore deployed items first.
+                    int slot=m.EmptySlot();
+                    if (slot==0)
+                    {
+                        var spare=m.pack.towers.Find(x=>x.kitSlot>0 && !t.marks.Exists(mark=>mark.slot>=0 && mark.id==x.id));
+                        slot=spare.kitSlot;
+                        spare.kitSlot=-1;
+                    }
+                    item.kitSlot=slot;
+                }
                 game.Line.Deploy(row.id,row.slot);
                 game.Count++;
                 game.Map.Check(row.Position,out var surface,game.Reversed);
