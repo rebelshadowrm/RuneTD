@@ -106,7 +106,7 @@ namespace RuneTD
         public int Fourth => force+Bonus(Gift.Volley,2);
         public bool Learn(Builder who,int node,Func<bool> save=null,Aptitude choice=Aptitude.Command)
         {
-            if (Points<=0 || !Available(who,node)) return false;
+            if (ticket.Active || Points<=0 || !Available(who,node)) return false;
             bool road=Atlas.Nodes[node].Stat==Focus.Travel;
             if (road && (uint)choice>2) return false;
             int previous=passives;

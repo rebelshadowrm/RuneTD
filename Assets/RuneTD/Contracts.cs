@@ -72,6 +72,13 @@ namespace RuneTD
 
         // Resuming starts with an empty field. Clear rewards remain tied to the
         // individual contract and cycle even if the player visits another map.
+        public int WaveGold { get; private set; }
+        void BankGold()
+        {
+            WaveGold=(Kills+4)/5;
+            Mastery.tradeBalance+=WaveGold;
+        }
+
         void SettleWave()
         {
             if (Drill) return;
@@ -85,6 +92,7 @@ namespace RuneTD
                 Reward="Already collected on an earlier visit";
                 return;
             }
+            BankGold();
             Mastery.CreditBounties(Mission,ratKills,Wave==LastWave);
             Reward=Drops.Bank(Pack,Wave);
             if (Mission==Contract.Foundry)

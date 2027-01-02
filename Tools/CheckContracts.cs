@@ -26,6 +26,8 @@ static class CheckContracts
         Check(!m.CanEnter(Contract.Sluice),"Sluice gate");
         Check(!m.CanEnter(Contract.Foundry) && m.TakeJob(true,()=>true) && m.TakeJob(false,()=>true),"parallel jobs");
         var arrow=m.pack.Add(TowerBase.Arrow);
+        // Loot uses the first tower ID. Keep bag occupancy stable for the Foundry crafting fixture.
+        arrow.id="0012abc"+arrow.id.Substring(7);
         m.pack.Add(TowerBase.Cannon);
         var bounce=m.pack.Add(TowerBase.Bounce);
         var chain=m.pack.Add(RuneBase.Chain);
@@ -39,6 +41,8 @@ static class CheckContracts
         Check(g.Enemies.Single().Reverse && g.Enemies.Single().Position.X>1100,"Right entry");
         for(int i=0;i<450;i++) g.Tick();
         Check(g.Cargo>0 && m.xp==55 && m.Progress(Contract.Hoist).paid==1 && m.paidThrough==0,"First reward");
+        int gold=m.Coins;
+        Check(g.WaveGold>0 && gold==20+g.WaveGold,"Kill gold");
         int rats=m.rats;
         Check(rats>0 && rats<Mastery.RatGoal,"partial bounty");
         int count=m.pack.towers.Count;
@@ -46,6 +50,7 @@ static class CheckContracts
         Formation(replay);
         replay.Start();
         for(int i=0;i<450;i++) replay.Tick();
+        Check(m.Coins==gold && replay.WaveGold==0,"No duplicate kill gold");
         Check(rats==m.rats && m.xp==55 && replay.BuilderXP==0 && m.pack.towers.Count==count,"Restart cannot pay twice");
         replay.Prepare();
         var tank=m.pack.towers.First(t=>t.family==TowerBase.Vanguard);
@@ -112,6 +117,8 @@ static class CheckContracts
         m.Learn(who,Guild.Region(who)*4);
         m.Learn(who,Guild.Region(who)*4+1);
         var arrow=m.pack.Add(TowerBase.Arrow);
+        // Loot uses the first tower ID. Keep bag occupancy stable for the Foundry crafting fixture.
+        arrow.id="0012abc"+arrow.id.Substring(7);
         m.pack.Add(TowerBase.Cannon);
         var bounce=m.pack.Add(TowerBase.Bounce);
         var tank=m.pack.Add(TowerBase.Vanguard);

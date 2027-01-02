@@ -83,10 +83,81 @@ namespace RuneTD
         }
 
         public Discipline discipline;
-        public bool returnedCargo;
+        public bool returnedCargo, readLedger;
+        public int ascent;
+        public int AscentPoints
+        {
+            get
+            {
+                int free=ExpeditionsUnlocked ? 2 : 0;
+                for(int bits=ascent;bits!=0;bits&=bits-1) free--;
+                return free;
+            }
+        }
+
+        // Two class vows. Each vow opens a pair of trails.
+        public static readonly int[] Parent={-1,0,0,1,2,3,4};
+        static readonly Focus[] vows={Focus.Life,Focus.Area,Focus.Range,Focus.Volley,Focus.Armor,Focus.Guard,
+            Focus.Speed,Focus.Arrows,Focus.Periodic,Focus.Healing,Focus.Healing,Focus.Chime};
+        public static Focus AscStat(Discipline path,int rank)
+        {
+            if (rank==2 || rank==4) return path==Discipline.Stonework ? Focus.Armor : Focus.Life;
+            if (rank==6) return Focus.Evasion;
+            if (rank==5) return Focus.Damage;
+            return vows[(int)path-1];
+        }
+
+        public static int AscAmount(Focus stat,int rank)
+        {
+            if (stat==Focus.Volley) return 4;
+            if (stat==Focus.Range) return 10;
+            return rank>2 ? 30 : 18;
+        }
+
+        public bool AscKnown(int id) => (uint)id<14 && (ascent & 1<<id)!=0;
+        public bool AscOpen(int id)
+        {
+            if ((uint)id>=14 || AscKnown(id) || !ExpeditionsUnlocked) return false;
+            int parent=Parent[id%7];
+            return parent<0 ? discipline==Discipline.None : AscKnown(id/7*7+parent);
+        }
+
+        public void MigrateVows(Builder role)
+        {
+            if (discipline==Discipline.None) return;
+            if (discipline!=Quests.Path(role,0) && discipline!=Quests.Path(role,1)) return;
+            readLedger=true;
+            if (!returnedCargo) discipline=Discipline.None;
+            else ascent=discipline==Quests.Path(role,0) ? 1 : 128;
+        }
+
+        public string Ascend(Builder who,int id,Func<bool> save)
+        {
+            if ((uint)who>=Guild.Classes.Length || ticket.Active || (uint)id>=14 || !ExpeditionsUnlocked) return "Unavailable";
+            bool refund=AscKnown(id);
+            if (refund && Coins<RefundPrice) return "Not enough gold";
+            if (!refund && (!AscOpen(id) || AscentPoints<1)) return "Unavailable";
+            var old=discipline;
+            int before=ascent, balance=tradeBalance;
+            if (refund) tradeBalance-=RefundPrice;
+            ascent^=1<<id;
+            if (id%7==0) discipline=refund ? Discipline.None : Quests.Path(who,id/7);
+            bool saved=false;
+            try
+            {
+                if (!ValidQuests(who)) return "Other passives depend on this path";
+                saved=save();
+                return saved ? null : "Could not save";
+            }
+            finally
+            {
+                if (!saved) { discipline=old; ascent=before; tradeBalance=balance; }
+            }
+        }
+
         public bool HasLedger => Progress(Contract.Spillway)?.runs>0;
         public bool DefeatedCollector => Progress(Contract.Vault)?.runs>0;
-        public bool NeedsTraining => HasLedger && discipline==Discipline.None;
+        public bool NeedsTraining => HasLedger && !readLedger && !DefeatedCollector;
         public bool NeedsEnding => DefeatedCollector && !returnedCargo;
         public bool ExpeditionsUnlocked => returnedCargo && DefeatedCollector;
         public bool Has(Discipline path) => discipline==path;
@@ -97,17 +168,16 @@ namespace RuneTD
                 !rescued && (hunt!=0 || salvage!=0) || (uint)rats>RatGoal ||
                 hunt==0 && rats!=0 || (hunt>=Job.Ready)!=(rats==RatGoal) ||
                 salvage>=Job.Ready && !Cleared(Contract.Foundry)) return false;
-            if (discipline!=Discipline.None && (!HasLedger ||
-                discipline!=Quests.Path(who,0) && discipline!=Quests.Path(who,1))) return false;
-            return !returnedCargo || DefeatedCollector && !NeedsTraining;
-        }
-
-        public bool Specialize(Builder who,int side)
-        {
-            if (!NeedsTraining || (uint)side>=2 || !Enum.IsDefined(typeof(Builder),who)) return false;
-            discipline=Quests.Path(who,side);
+            if (returnedCargo && !DefeatedCollector || readLedger && !HasLedger ||
+                (uint)ascent>=16384 || AscentPoints<0) return false;
+            if (ascent==0) return discipline==Discipline.None;
+            if (!HasLedger || AscKnown(0)==AscKnown(7) || discipline!=Quests.Path(who,AscKnown(0) ? 0 : 1)) return false;
+            for(int i=0;i<14;i++)
+                if (i%7!=0 && AscKnown(i) && !AscKnown(i/7*7+Parent[i%7])) return false;
             return true;
         }
+
+        public bool Specialize(Builder who,int side) => (uint)side<2 && discipline==Discipline.None && Ascend(who,side*7,()=>true)==null;
 
         public bool ReturnCargo()
         {

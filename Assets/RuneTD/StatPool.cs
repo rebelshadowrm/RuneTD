@@ -194,6 +194,22 @@ namespace RuneTD
             Increase(Axis.Hit,m.Increase(Focus.Damage),"Builder");
             Increase(Axis.Range,m.Increase(Focus.Range),"Builder");
             Increase(Axis.Area,m.Increase(Focus.Area),"Builder");
+            Increase(Axis.Evasion,m.Increase(Focus.Evasion),"Builder");
+            Increase(Axis.ProjectileSpeed,m.Increase(Focus.Speed),"Builder");
+            Add(Axis.Fourth,m.Increase(Focus.Volley),"Builder");
+            switch(item.family)
+            {
+                case TowerBase.Arrow: Increase(Axis.Hit,m.Increase(Focus.Arrows),"Builder"); break;
+                case TowerBase.Cannon: Increase(Axis.Hit,m.Increase(Focus.Siege),"Builder"); break;
+                case TowerBase.Bounce: Increase(Axis.Hit,m.Increase(Focus.Bounce),"Builder"); break;
+                case TowerBase.Vanguard: Increase(Axis.Health,m.Increase(Focus.Guard),"Builder"); break;
+                case TowerBase.Chime: Increase(Axis.Health,m.Increase(Focus.Chime),"Builder"); break;
+            }
+            if (type?.family==RuneBase.Fireburst) Increase(Axis.Hit,m.Increase(Focus.Fireburst),"Builder");
+            if (type?.family==RuneBase.Chain) Increase(Axis.Hit,m.Increase(Focus.Chain),"Builder");
+            if (mod?.family==RuneBase.Payload) Increase(Axis.Hit,m.Increase(Focus.Payload),"Builder");
+            if (aug?.family==RuneBase.Haste) Increase(Axis.Range,m.Increase(Focus.Haste),"Builder");
+            if (aug?.family==RuneBase.Cadence) Increase(Axis.Range,m.Increase(Focus.Cadence),"Builder");
             Add(Axis.Fire,m.Increase(Focus.Fire),"Builder");
             Add(Axis.Ice,m.Increase(Focus.Cold),"Builder");
             Add(Axis.Lightning,m.Increase(Focus.Lightning),"Builder");

@@ -532,14 +532,11 @@ namespace RuneTD
             Check(page==Page.Campaign && !talents && hub==Hub.Square,"Free return to town");
             Tap(790,841); yield return null;
             Check(page==Page.Campaign && talents && Fixture(roster,Builder.Oren).Level==2 && Fixture(roster,Builder.Oren).Points==1,"First point");
-            Tap(780,63); yield return null;
-            Check(classOpen,"Expand class");
             Capture("classPath");
-            Tap(780,63); yield return null;
-            Tap(1200,63); yield return null;
-            Check(!classOpen && zoom<.2f,"Whole atlas");
+            ZoomAtlas(0,mapWindow.center); yield return null;
+            Check(zoom<.1f,"Whole atlas");
             Capture("atlas");
-            Tap(1420,63); yield return null;
+            CenterAtlas(); yield return null;
             int tipId=Atlas.Nodes.FindIndex(n=>n.Name=="True North");
             var bowTip=NodePosition(tipId);
             Tap((int)bowTip.x,(int)bowTip.y); yield return null;
@@ -553,6 +550,11 @@ namespace RuneTD
             var trained=Fixture(LoadRoster(),Builder.Oren);
             Check(trained.Has(Gift.Volley) && trained.Points==0 && trained.xp==50 &&
                   !trained.ClaimRescue() && trained.pack.FindTower(arrow.id)!=null,"Persistent passive");
+            int wallet=trained.Coins;
+            Tap(1092,709); yield return null;
+            var undone=Fixture(LoadRoster(),Builder.Oren);
+            Check(!undone.Has(Gift.Volley) && undone.Points==1 && undone.Coins==wallet-Mastery.RefundPrice,"Refund saved");
+            Tap(1092,709); yield return null;
             Tap(1339,714); yield return null;
             string before=File.ReadAllText(profile);
             hub=Hub.Console;
@@ -982,7 +984,9 @@ namespace RuneTD
                     if (wave==5)
                     {
                         Until(run.CalmTicks+8); yield return null;
-                        Check(run.HazardActive && Math.Abs(range-run.Stats(pinned).Radius-(flood ? 0 : 50.5))<=.5,"Hazard");
+                        int percent=Progress.Attribute(builder,Aptitude.Precision)/10+Progress.Increase(Focus.Range);
+                        double penalty=flood ? 0 : 50+percent*.5;
+                        Check(run.HazardActive && Math.Abs(range-run.Stats(pinned).Radius-penalty)<=.5,"Hazard");
                         Capture(flood ? "surge" : "eclipse");
                     }
                     Until(); yield return null;
@@ -1001,8 +1005,8 @@ namespace RuneTD
                     Check(page==Page.Ledger && Fixture(roster,Builder.Oren).NeedsTraining,"Resume ledger");
                     Tap(475,620); yield return null;
                     roster=LoadRoster();
-                    Check(page==Page.Campaign && Fixture(roster,Builder.Oren).Has(Discipline.Watch) &&
-                        !Fixture(roster,Builder.Oren).Specialize(builder,1),"Pledge once");
+                    Check(page==Page.Campaign && !Fixture(roster,Builder.Oren).NeedsTraining &&
+                        !Fixture(roster,Builder.Oren).Specialize(builder,1),"Ledger grants no vow");
                 }
             }
             int points=Fixture(roster,Builder.Oren).Points;
@@ -1020,11 +1024,27 @@ namespace RuneTD
             Tap(790,841); yield return null;
             Check(page==Page.Campaign && talents && Fixture(roster,Builder.Oren).Points==points+1 &&
                 Fixture(roster,Builder.Oren).ExpeditionsUnlocked && !Fixture(roster,Builder.Oren).ReturnCargo() && speaker.mute,"Final quest reward");
+            for(int i=0;i<2;i++)
+            {
+                var vow=AscentPosition(i);
+                Tap((int)vow.x,(int)vow.y); yield return null;
+                Check(inspected==-i-1,"Select Ascendancy");
+                Tap(1092,709); yield return null;
+            }
+            var specialist=Fixture(LoadRoster(),Builder.Oren);
+            Check(specialist.Has(Discipline.Watch) && specialist.AscentPoints==0 && specialist.Points==points+1,"Spend two Ascendancy points");
+            Capture("specialist");
+            Tap(1092,709); yield return null;
+            var vowRefund=Fixture(LoadRoster(),Builder.Oren);
+            Check(vowRefund.AscentPoints==1 && vowRefund.Points==points+1 && vowRefund.Coins==specialist.Coins-Mastery.RefundPrice,
+                "Ascendancy refund");
+            Tap(1092,709); yield return null;
+            CenterAtlas(); yield return null;
             var travel=NodePosition(Atlas.FirstRoad+8);
             Tap((int)travel.x,(int)travel.y); yield return null;
             Check(inspected==Atlas.FirstRoad+8 && !travelChoice.HasValue,"Choose a road stat");
             Tap(1011,789); yield return null;
-            Capture("specialist");
+
             Tap(1092,709); yield return null;
             var traveler=Fixture(LoadRoster(),Builder.Oren);
             Check(traveler.Attribute(Builder.Oren,Aptitude.Command)==15 && traveler.Points==points &&

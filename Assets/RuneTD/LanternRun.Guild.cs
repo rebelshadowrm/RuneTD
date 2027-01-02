@@ -11,26 +11,34 @@ namespace RuneTD
         Vector2 atlasCenter,panStart,panOrigin;
         float zoom;
         Aptitude? travelChoice;
-        bool classOpen,panning;
+        bool panning;
+        string atlasNote;
         Texture2D disc;
         readonly Vector2[] positions=new Vector2[Atlas.Nodes.Count];
-        static readonly Rect mapWindow=R(22,116,1556,534);
-        static readonly string[] glyphs={"+","A","◆","R","◎","∿","+","F","C","L","M","✦","C","P","A"};
+        static readonly Rect mapWindow=R(0,82,1600,568);
 
         void OpenTraining()
         {
             talents=true;
-            classOpen=panning=false;
+            panning=false;
+            atlasNote=null;
             inspected=Guild.Region(builder)*4;
             travelChoice=null;
             CenterAtlas();
+            if (Progress.ExpeditionsUnlocked)
+            {
+                zoom=.82f;
+                atlasCenter=mapWindow.center;
+                Mark(Progress.AscKnown(7) ? -8 : -1);
+            }
             ResetFocus();
         }
 
         void CenterAtlas()
         {
-            zoom=.84f;
-            atlasCenter=mapWindow.center-AxisVector(Guild.Region(builder))*536*zoom;
+            var direction=AxisVector(Guild.Region(builder));
+            zoom=Mathf.Abs(direction.y)>.9f ? .48f : .63f;
+            atlasCenter=mapWindow.center-direction*255*zoom;
         }
 
         static Vector2 AxisVector(int region)
@@ -47,16 +55,16 @@ namespace RuneTD
 
         void ZoomAtlas(float next,Vector2 pivot)
         {
-            next=Mathf.Clamp(next,.128f,2.1f);
+            next=Mathf.Clamp(next,.088f,2.1f);
             atlasCenter=pivot+(atlasCenter-pivot)*(next/zoom);
             zoom=next;
+            if (next<=.088f) atlasCenter=mapWindow.center;
             ResetFocus();
         }
 
         void MapInput(UnityEngine.InputSystem.Mouse mouse,float wheel)
         {
             if (mouse.leftButton.wasReleasedThisFrame) panning=false;
-            if (classOpen) return;
             if (panning && mouse.leftButton.isPressed)
             {
                 atlasCenter=panOrigin+pointer-panStart;
@@ -83,12 +91,152 @@ namespace RuneTD
 
         static Color Affinity(Focus stat) => stat switch
         {
-            Focus.Travel=>RGB(0xc5d6ee), Focus.Precision=>Mint, Focus.Attunement=>RGB(0xd8a4ff),
-            Focus.Fire=>RGB(0xff7243), Focus.Cold=>RGB(0x62dfff), Focus.Lightning=>RGB(0xb4a0ff),
-            Focus.Mystic=>RGB(0xe388fa), Focus.Periodic=>RGB(0x96de69), Focus.Healing=>Mint,
-            Focus.Armor=>RGB(0xd8c7a2), Focus.Life=>RGB(0xf58276), Focus.Range=>RGB(0x65d8ac),
-            _=>Gold
+            Focus.Travel=>RGB(0xbcaa87),
+            Focus.Cold=>RGB(0x72ecff),
+            Focus.Fire or Focus.FirePierce or Focus.Flame or Focus.FireHit or Focus.Ignite or
+                Focus.BurnTime or Focus.Fireburst or Focus.Area=>RGB(0xff8438),
+            Focus.Attunement or Focus.Lightning or Focus.StormHit or Focus.StormPierce or
+                Focus.Shock or Focus.Chain=>RGB(0x618fff),
+            Focus.Mystic or Focus.Periodic or Focus.Cadence=>RGB(0xc584ff),
+            Focus.Chime or Focus.Healing=>RGB(0x75ffdf),
+            Focus.Life or Focus.Guard or Focus.Armor or Focus.Command=>RGB(0xff515d),
+            Focus.Range or Focus.Speed or Focus.Arrows or Focus.Evasion or Focus.Haste or
+                Focus.Precision or Focus.Bounce=>RGB(0x7ce35e),
+            _=>RGB(0xffba57)
         };
+
+        void Jewel(Vector2 p,float r,Focus f,bool major,bool lit,bool selected,bool open,Focus? accent=null)
+        {
+            var tint=Affinity(f);
+            if (r<5 && !selected)
+            {
+                Disc(p,r,lit ? Gold : Color.Lerp(Ink,tint,major ? .87f : .58f));
+                return;
+            }
+            if (major || open || selected)
+            {
+                Disc(p,r*1.84f,Fade(tint,.055f));
+                Disc(p,r*1.45f,Fade(tint,.12f));
+            }
+            if (major) Gem(p,r*1.76f,lit ? Gold : Copper);
+            if (selected) Disc(p,r+4,Cream);
+            Disc(p,r+1,lit ? Gold : open ? Cream : major ? RGB(0xcb9556) : RGB(0x85745e));
+            Disc(p,r*.89f,Ink);
+            Disc(p,r*.74f,Color.Lerp(Ink,tint,lit ? .92f : .42f));
+            Disc(p,r*.56f,Color.Lerp(Ink,tint,.18f));
+            if (r<10) Disc(p,r*.34f,tint);
+            else
+            {
+                float a=r*.38f,thick=Mathf.Max(2,r*.13f);
+                var u=Vector2.up*a;
+                var v=Vector2.right*a;
+                Color c=lit ? Cream : tint;
+                switch(f)
+                {
+                    case Focus.Life: case Focus.Healing: case Focus.Guard:
+                        Beam(p-u,p+u,thick,c); Beam(p-v,p+v,thick,c); break;
+                    case Focus.Range: case Focus.Evasion: case Focus.Speed: case Focus.Arrows:
+                        Beam(p-u-v,p+u+v,thick,c); Beam(p+v,p+u+v,thick,c); Beam(p+u,p+u+v,thick,c); break;
+                    case Focus.StormHit: case Focus.Lightning: case Focus.Chain: case Focus.Shock:
+                        Beam(p-u*1.3f,p+v*.55f,thick,c); Beam(p+v*.55f,p-v*.55f,thick,c);
+                        Beam(p-v*.55f,p+u*1.3f,thick,c); break;
+                    case Focus.Armor:
+                        Beam(p-u-v,p+u*.72f-v,thick,c); Beam(p-u+v,p+u*.72f+v,thick,c);
+                        Beam(p-v+.72f*u,p+u*1.3f,thick,c); Beam(p+v+.72f*u,p+u*1.3f,thick,c); break;
+                    case Focus.Travel: case Focus.Command: case Focus.Precision: case Focus.Attunement:
+                        Gem(p,a*1.65f,c); break;
+                    case Focus.Mystic: case Focus.Periodic: case Focus.Cadence:
+                        Disc(p,a,c); Disc(p+.45f*v-.24f*u,a*.78f,Ink); break;
+                    default:
+                        Disc(p,a*.87f,c); Disc(p-.34f*u+.24f*v,a*.42f,Cream); break;
+                }
+                if (accent.HasValue) Disc(p+u*1.86f,r*.17f,Affinity(accent.Value));
+            }
+        }
+
+        // Coordinates are local to the builder portrait. Vows spend their own points.
+        static readonly Vector2[] trail={new(84,52),new(165,4),new(89,131),new(205,-66),new(155,158),new(153,-151),new(65,217)};
+        Vector2 AscentPosition(int id)
+        {
+            var pos=trail[id%7];
+            if (id<7) pos.x=-pos.x;
+            return atlasCenter+pos*zoom;
+        }
+
+        void Mark(int id)
+        {
+            inspected=id;
+            travelChoice=null;
+            atlasNote=null;
+        }
+
+        string NodeName(int id)
+        {
+            if (id>=0) return Atlas.Nodes[id].Name;
+            var path=Quests.Path(builder,(-1-id)/7);
+            int rank=(-1-id)%7;
+            return rank==0 ? Quests.Title(path) : Quests.Title(path)+"   ·   "+Atlas.Label(Mastery.AscStat(path,rank));
+        }
+
+        string NodeDetail(int id)
+        {
+            if (id>=0) return Progress.TravelEffect(id);
+            var path=Quests.Path(builder,(-1-id)/7);
+            int rank=(-1-id)%7;
+            if (rank==0) return Quests.Lesson(path);
+            var f=Mastery.AscStat(path,rank);
+            return Atlas.Describe(f,Mastery.AscAmount(f,rank));
+        }
+
+        void Medallion(ref int tip)
+        {
+            var m=Progress;
+            float radius=300*zoom;
+            var c=atlasCenter;
+            if (!In(mapWindow,-radius*1.4f).Contains(c)) return;
+            PrepareCompany();
+            Disc(c,radius*1.06f,Fade(Copper,.1f));
+            Disc(c,radius,Copper);
+            Disc(c,radius*.984f,Ink);
+            Disc(c,radius*.94f,Gold);
+            GUI.color=m.ExpeditionsUnlocked ? RGB(0x726681) : RGB(0xc6b5a9);
+            GUI.DrawTexture(Square(c,radius*1.87f),portraits[Array.IndexOf(Guild.Order,builder)]);
+            GUI.color=Color.white;
+            if (zoom>.2f)
+            {
+                Ring(c,radius,Copper);
+                Ring(c,radius*.936f,Gold);
+                for(int i=0;i<36;i++)
+                {
+                    float a=i*Mathf.PI/18;
+                    Gem(c+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*radius*.965f,radius*(i%3==0 ? .044f : .025f),i%3==0 ? Gold : Copper);
+                }
+            }
+            var start=c+AxisVector(Guild.Region(builder))*radius;
+            Disc(start,40*zoom,Gold);
+            Disc(start,36*zoom,Ink);
+            Gem(start,44*zoom,Gold);
+            Gem(start,27*zoom,Ink);
+            Disc(start,9*zoom,Ice);
+            if (!m.ExpeditionsUnlocked) return;
+            for(int i=0;i<14;i++)
+            {
+                var p=AscentPosition(i);
+                int parent=Mastery.Parent[i%7];
+                if (parent>=0) Beam(p,AscentPosition(i/7*7+parent),Mathf.Max(1,4*zoom),m.AscKnown(i) ? Gold : Copper);
+            }
+            for(int i=0;i<14;i++)
+            {
+                var p=AscentPosition(i);
+                if (!mapWindow.Contains(p)) continue;
+                int id=-i-1;
+                bool major=i%7==0 || i%7>=5;
+                float r=(major ? 29 : 18)*zoom;
+                bool over=Hot(Square(p,2*r+4),()=>Mark(id));
+                if (over) tip=id;
+                Jewel(p,r,Mastery.AscStat(Quests.Path(builder,i/7),i%7),major,m.AscKnown(i),over || inspected==id,m.AscOpen(i));
+            }
+        }
 
         void DrawAtlas()
         {
@@ -99,90 +247,39 @@ namespace RuneTD
             {
                 var node=Atlas.Nodes[i];
                 var p=positions[i];
-                if (!In(mapWindow,-500*zoom).Contains(p)) continue;
+                if (!In(mapWindow,-510*zoom).Contains(p)) continue;
                 foreach(int j in node.Links)
                 {
                     if (j>=i) continue;
                     bool active=m.Knows(i) && m.Knows(j);
-                    bool themed=node.Stat==Atlas.Nodes[j].Stat;
-                    Color ink=themed ? Color.Lerp(Ink,Affinity(node.Stat),.52f) : RGB(0x625546);
-                    if (themed && zoom>.45f) Beam(p,positions[j],9,Fade(ink,.16f));
-                    Beam(p,positions[j],active ? 4 : themed && zoom>.45f ? 3 : 2,active ? Gold : ink);
+                    Color ink=node.Stat==Atlas.Nodes[j].Stat && node.Stat!=Focus.Travel
+                        ? Color.Lerp(RGB(0x493b32),Affinity(node.Stat),.26f) : RGB(0x61533e);
+                    Beam(p,positions[j],active ? 3 : Mathf.Clamp(zoom*3,.9f,2.6f),active ? Gold : ink);
                 }
-                if (i<24 && i%4<2)
-                    Beam(atlasCenter+AxisVector(node.Region)*300*zoom,p,3,m.Knows(i) ? Gold :
-                        node.Region==Guild.Region(builder) ? Banner(node.Region) : Edge);
+                if (i<24 && i%4<2 && node.Region==Guild.Region(builder))
+                    Beam(atlasCenter+AxisVector(node.Region)*300*zoom,p,3,m.Knows(i) ? Gold : Copper);
             }
-            float crest=Mathf.Clamp(61*zoom,10,88);
-            for(int r=0;r<6;r++)
-            {
-                var origin=atlasCenter+AxisVector(r)*300*zoom;
-                if (!mapWindow.Contains(origin)) continue;
-                bool active=Guild.Origins[r]==builder;
-                Disc(origin,crest+7,active ? Gold : Edge);
-                Disc(origin,crest+4,Ink);
-                Emblem(Guild.Origins[r],Square(origin,crest*2));
-                if (zoom>.55f)
-                    Text(R(origin.x-89,origin.y+crest+6,178,27),Guild.Classes[(int)Guild.Origins[r]],16,active ? Gold : Muted);
-            }
-            int tip=-1;
+            int tip=int.MinValue;
+            Medallion(ref tip);
             for(int i=0;i<positions.Length;i++)
             {
                 var p=positions[i];
                 if (!mapWindow.Contains(p)) continue;
-                var node=Atlas.Nodes[i];
-                bool major=node.Notable;
-                float radius=Mathf.Clamp(zoom*(major ? 25 : 15),major ? 5 : 3,major ? 36 : 24);
-                bool known=m.Knows(i), available=m.Available(builder,i);
-                Color tint=Affinity(node.Stat);
-                if (major && zoom>.32f)
-                {
-                    Disc(p,radius*2,Fade(tint,.05f));
-                    Disc(p,radius*1.6f,Fade(tint,.08f));
-                    Ring(p,radius+6,Fade(tint,.65f));
-                }
                 int id=i;
-                bool over=!classOpen && Hot(Square(p,2*radius+4),()=>{inspected=id; travelChoice=null;});
-                if (over) tip=i;
-                if (known || over || i==inspected || available)
-                    Disc(p,radius+Mathf.Min(9,radius*.45f),Fade(known ? Gold : tint,.18f));
-                if (major) Gem(p,radius*1.72f,known ? Gold : Copper);
-                Disc(p,radius,over ? Cream : known ? Gold : available ? tint : Color.Lerp(Edge,tint,.32f));
-                if (radius<6) continue;
-                Disc(p,radius-2,known ? RGB(0x774020) : RGB(0x101420));
-                if (radius>=12)
-                    Text(Square(p,2*radius),known ? "✓" : glyphs[(int)node.Stat],(int)radius,
-                        known ? Cream : available ? tint : Fade(tint,.7f),false,0,true);
-                else Disc(p,radius*.42f,known ? Gold : tint);
-                if (i==inspected || over) Ring(p,radius+4,over ? Cream : Ice);
+                var n=Atlas.Nodes[i];
+                float r=Mathf.Clamp(zoom*(n.Notable ? 26 : 16),n.Notable ? 2.8f : 1.6f,n.Notable ? 40 : 27);
+                bool over=Hot(Square(p,2*r+Mathf.Min(6,r*.5f)),()=>Mark(id));
+                if (over) tip=id;
+                Jewel(p,r,n.Stat,n.Notable,m.Knows(i),over || inspected==i,m.Available(builder,i),n.Extra>0 ? n.Secondary : null);
             }
-            if (tip<0 || panning) return;
-            var hover=Atlas.Nodes[tip];
-            Vector2 pos=positions[tip];
-            float x=pos.x>1100 ? pos.x-491 : pos.x+41,y=Mathf.Clamp(pos.y-66,119,522);
-            Frame(R(x,y,450,124),Copper,Ink);
-            Text(R(x+10,y+9,430,40),hover.Name,24,Gold,true);
-            Text(R(x+10,y+46,430,37),m.TravelEffect(tip),18,Cream);
-            Text(R(x+10,y+81,430,33),(hover.Notable ? "Notable   ·   " : "")+(m.Knows(tip) ? "Allocated" : m.Available(builder,tip) ? "1 point to reach" : m.Steps(builder,tip)+" points to reach"),17,Banner(hover.Region));
-        }
-
-        void ClassPanel()
-        {
-            Fill(mapWindow,Fade(Ink,.86f));
-            Frame(R(267,147,1066,466),Copper,Ink);
-            Emblem(builder,R(742,174,116,116));
-            Text(R(290,300,1020,39),Guild.Classes[(int)builder]+"    ·    "+Guild.Regions[Guild.Region(builder)],26,Gold,true);
-            Text(R(290,345,1020,69),Passives[Array.IndexOf(Guild.Order,builder)],21,Cream);
-            for(int i=0;i<2;i++)
-            {
-                var path=Quests.Path(builder,i);
-                int x=294+517*i;
-                var c=Progress.Has(path) ? Gold : Edge;
-                Frame(R(x,423,495,110),c,Panel);
-                Text(R(x+6,429,483,39),Quests.Title(path)+(Progress.Has(path) ? "   ·   Chosen" : ""),22,Gold,true);
-                Text(R(x+6,468,483,56),Quests.Lesson(path),17,Cream);
-            }
-            Text(R(292,548,1016,44),"Choose one specialization at the sunken ledger. It costs no passive points.",19,Muted);
+            if (tip==int.MinValue || panning) return;
+            Vector2 pos=tip<0 ? AscentPosition(-1-tip) : positions[tip];
+            float x=pos.x>880 ? pos.x-698 : pos.x+48,y=Mathf.Clamp(pos.y-66,87,524);
+            Frame(R(x,y,650,124),Copper,Ink);
+            Text(R(x+10,y+9,630,40),NodeName(tip),24,Gold,true);
+            Text(R(x+10,y+46,630,37),NodeDetail(tip),18,Cream);
+            Text(R(x+10,y+81,630,33),tip<0 ? "Ascendancy" : m.Knows(tip) ? "Allocated" :
+                (Atlas.Nodes[tip].Notable ? "Notable    ·    " : "")+(m.Available(builder,tip) ? "1 point to reach" : m.Steps(builder,tip)+" points to reach"),17,Gold);
         }
 
         void Training()
@@ -190,37 +287,45 @@ namespace RuneTD
             var m=Progress;
             Fill(Full,RGB(0x080d16));
             DrawAtlas();
-            Frame(R(13,9,1574,105),Copper,Ink);
-            Text(R(42,16,616,48),CharacterName+"    ·    "+Guild.Classes[(int)builder],27,Cream,true,-1);
-            Text(R(43,63,571,38),$"Level {m.Level}    /    {Guild.Regions[Guild.Region(builder)]}    /    {m.Points} passive point{(m.Points==1 ? "" : "s")}",19,Gold,false,-1);
-            Button(R(655,35,261,54),classOpen ? "Class   ▴" : "Class   ▾",()=>{classOpen=!classOpen;panning=false;});
-            Button(R(939,35,74,54),"−",()=>ZoomAtlas(zoom/1.35f,mapWindow.center));
-            Button(R(1023,35,74,54),"+",()=>ZoomAtlas(zoom*1.35f,mapWindow.center));
-            Button(R(1108,35,197,54),"Whole tree",()=>{zoom=.195f; atlasCenter=mapWindow.center; classOpen=false;});
-            Button(R(1318,35,224,54),"Starting area",()=>{CenterAtlas();classOpen=false;});
-            if (classOpen) ClassPanel();
+            Frame(R(0,0,1600,82),Copper,Ink);
+            Text(R(36,5,386,42),CharacterName+"    ·    "+Guild.Classes[(int)builder],24,Cream,true,-1);
+            Text(R(37,43,390,32),$"Level {m.Level}    ·    {m.Coins} gold",19,Gold,false,-1);
+            Text(R(435,4,726,73),Passives[Array.IndexOf(Guild.Order,builder)],20,Cream);
+            Text(R(1175,6,380,68),$"{m.Points} passive point{(m.Points==1 ? "" : "s")}"+
+                (m.ExpeditionsUnlocked ? $"\n{m.AscentPoints} Ascendancy point{(m.AscentPoints==1 ? "" : "s")}" : ""),22,Gold,false,1);
             Fill(R(0,650,1600,250),Ink);
-            var n=Atlas.Nodes[inspected];
+            bool asc=inspected<0;
+            int id=asc ? -1-inspected : inspected;
+            bool known=asc ? m.AscKnown(id) : m.Knows(id);
+            bool open=asc ? m.AscOpen(id) : m.Available(builder,id);
+            int points=asc ? m.AscentPoints : m.Points;
+            bool travel=!asc && Atlas.Nodes[id].Stat==Focus.Travel;
             Frame(R(25,656,1550,167),Edge,Panel);
-            Text(R(63,663,850,50),n.Name+"    /    "+Guild.Regions[n.Region],26,Gold,true,-1);
-            Text(R(63,712,850,46),m.TravelEffect(inspected),23,Cream,false,-1);
-            bool known=m.Knows(inspected), open=m.Available(builder,inspected);
-            Text(R(63,766,850,40),known ? "Allocated" : !open ? $"Follow the connected paths   ·   {m.Steps(builder,inspected)} points to reach" :
-                m.Points>0 ? "Costs 1 passive point. This choice is permanent." : "Gain a level to earn another point.",18,Muted,false,-1);
-            bool travel=n.Stat==Focus.Travel;
+            Text(R(63,663,850,50),NodeName(inspected),26,Gold,true,-1);
+            Text(R(63,712,850,46),NodeDetail(inspected),21,Cream,false,-1);
+            string status=known ? "Allocated" : asc ? open ? "Ascendancy" :
+                m.discipline!=Discipline.None && !m.Has(Quests.Path(builder,id/7)) ? "Requires a different vow" : "Requires the preceding node" :
+                open ? Guild.Regions[Atlas.Nodes[id].Region] : $"{m.Steps(builder,id)} points to reach";
+            Text(R(63,766,850,40),atlasNote ?? status,18,Muted,false,-1);
             for(int i=0;i<3;i++)
             {
                 var stat=(Aptitude)i;
                 var box=R(918+204*i,765,201,44);
                 int total=m.Attribute(builder,stat);
-                if (travel && open && m.Points>0 && !classOpen)
+                if (travel && open && m.Points>0)
                     Button(box,stat+"  "+total+" +5",()=>travelChoice=stat,travelChoice==stat,16);
                 else Text(box,stat+"  "+total,17,Gold);
             }
             bool ready=!travel || travelChoice.HasValue;
-            Button(R(950,680,284,70),known ? "Allocated" : !ready && open ? "Choose a stat" : "Allocate",
-                open && ready && m.Points>0 && !classOpen ?
-                    ()=>m.Learn(builder,inspected,SaveTrade,travelChoice ?? Aptitude.Command) : null,true,22);
+            void Spend()
+            {
+                if (asc) atlasNote=m.Ascend(builder,id,SaveTrade);
+                else if (known) atlasNote=m.Refund(builder,id,SaveTrade);
+                else atlasNote=m.Learn(builder,id,SaveTrade,travelChoice ?? Aptitude.Command) ? null : "Could not allocate";
+                travelChoice=null;
+            }
+            Button(R(950,680,284,70),known ? $"Refund   ·   {Mastery.RefundPrice} gold" : !ready && open ? "Choose a stat" : "Allocate",
+                !m.ticket.Active && (known || open && ready && points>0) ? Spend : null,true,22);
             Button(R(1249,680,218,70),"Done",Back);
         }
 

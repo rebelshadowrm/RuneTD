@@ -5,7 +5,7 @@ namespace RuneTD
 {
     // The first twelve ids are the original save bits.
     // Positions are in world units independent of the viewport.
-    public enum Focus { Life, Armor, Damage, Range, Area, Periodic, Healing, Fire, Cold, Lightning, Mystic, Travel, Command, Precision, Attunement }
+    public enum Focus { Life, Armor, Damage, Range, Area, Periodic, Healing, Fire, Cold, Lightning, Mystic, Travel, Command, Precision, Attunement, Evasion, Speed, Arrows, Siege, Bounce, Guard, Chime, Flame, FireHit, Ignite, StormHit, Shock, BurnTime, FirePierce, StormPierce, Volley, Fireburst, Chain, Payload, Haste, Cadence }
     public enum Aptitude { Command, Precision, Attunement }
 
     public sealed class Passive
@@ -14,34 +14,58 @@ namespace RuneTD
         public readonly double X,Y;
         public readonly Focus Stat;
         public readonly int Amount, Region;
+        public readonly Focus Secondary;
+        public readonly int Extra;
         public readonly bool Notable;
         public readonly List<int> Links=new List<int>();
 
         public Passive(int region,double angle,double radius,double offset,Focus stat,int amount,bool major,
-            string name=null,string effect=null)
+            string name=null,string effect=null,Focus secondary=Focus.Life,int extra=0)
         {
             double a=angle*Math.PI/180;
             X=radius*Math.Cos(a)-offset*Math.Sin(a);
             Y=radius*Math.Sin(a)+offset*Math.Cos(a);
             Stat=stat;
             Amount=amount;
+            Secondary=secondary;
+            Extra=extra;
             Notable=major;
             Region=region;
-            Name=name ?? Atlas.Labels[(int)stat];
-            Effect=effect ?? Atlas.Describe(stat,amount);
+            Name=name ?? Atlas.Label(stat);
+            Effect=(effect ?? Atlas.Describe(stat,amount))+(extra==0 ? "" : "  ·  "+Atlas.Describe(secondary,extra));
         }
     }
 
-    public static class Atlas
+    public static partial class Atlas
     {
         public static readonly string[] Labels={"Foundation","Plating","Impact","Sight","Blast","Afterglow",
             "Renewal","Embers","Rime","Storm","Veil"};
         static readonly string[] stats={"tower health","armor","hit damage","range","area radius","damage over time",
             "healing","fire resistance","cold resistance","lightning resistance","mystic resistance"};
+        // Starts pair a direct benefit with a second line. Give low-base attacks
+        // a reach bonus when rounding absorbs the first damage increase.
+        static readonly int[] opening={18,12,30,37,12,12,10,20,18,12,37,37};
         static readonly int[] small={8,15,12,4,8,15,15,3,3,3,2};
         public static readonly List<Passive> Nodes=new List<Passive>();
-        public static string Describe(Focus f,int amount) =>
-            (int)f>=(int)Focus.Fire ? $"+{amount}% {stats[(int)f]}" : $"{amount}% increased {stats[(int)f]}";
+        static readonly string[] subjects={"evasion","projectile speed","Arrow hit damage","Cannon hit damage",
+            "Bounce hit damage","Vanguard health","Chime health","fire damage","fire hit damage","burn damage",
+            "lightning hits","Shock effect","burn duration","fire penetration on hit","lightning penetration on hit",
+            "fourth-shot damage","Fireburst hits","Chain hits","Payload hits","Haste host range","Cadence host range"};
+        public static string Label(Focus f)
+        {
+            if ((int)f<Labels.Length) return Labels[(int)f];
+            if (f<Focus.Evasion) return f.ToString();
+            string name=subjects[f-Focus.Evasion];
+            return char.ToUpperInvariant(name[0])+name.Substring(1);
+        }
+        public static string Describe(Focus f,int amount)
+        {
+            if (f>=Focus.Command && f<=Focus.Attunement) return "+"+amount+" "+f;
+            string target=f>=Focus.Evasion ? subjects[f-Focus.Evasion] : stats[(int)f];
+            if (f==Focus.Volley) return "+"+amount+" "+target;
+            bool flat=f>=Focus.Fire && f<=Focus.Mystic || f==Focus.FirePierce || f==Focus.StormPierce;
+            return flat ? $"+{amount}% {target}" : $"{amount}% increased {target}";
+        }
         static void Connect(int i,int j)
         {
             Nodes[i].Links.Add(j);
@@ -77,9 +101,9 @@ namespace RuneTD
                 Focus.Life,Focus.Healing,Focus.Armor,Focus.Life,
                 Focus.Range,Focus.Damage,Focus.Damage,Focus.Damage,
                 Focus.Periodic,Focus.Healing,Focus.Mystic,Focus.Damage,
-                Focus.Life,Focus.Armor,Focus.Armor,Focus.Life,
-                Focus.Damage,Focus.Range,Focus.Range,Focus.Damage,
-                Focus.Healing,Focus.Life,Focus.Life,Focus.Healing
+                Focus.Damage,Focus.Life,Focus.Damage,Focus.Armor,
+                Focus.Damage,Focus.Life,Focus.Range,Focus.Life,
+                Focus.Damage,Focus.Life,Focus.Healing,Focus.Armor
             };
             string[] titles={"Iron Oath","Hold the Line","Eagle Eye","Broadheads","Sanctuary","Dawn Chorus"};
             for(int i=0;i<24;i++)
@@ -87,8 +111,9 @@ namespace RuneTD
                 int r=i/4,k=i%4;
                 bool major=k>=2;
                 Nodes.Add(new Passive(r,Guild.Angles[r],major ? 479 : 403,(k%2==0 ? -1 : 1)*(major ? 94 : 49),
-                    gifts[i],i<12 ? 0 : small[(int)gifts[i]]*(major ? 2 : 1),major,
-                    i<12 ? Grid.Names[i] : major ? titles[(r-3)*2+k-2] : null,i<12 ? Grid.Effects[i] : null));
+                    gifts[i],i<12 ? 0 : opening[i-12],major,
+                    i<12 ? Grid.Names[i] : major ? titles[(r-3)*2+k-2] : null,i<12 ? Grid.Effects[i] : null,
+                    StartBonus[i],StartAmount[i]));
                 if (major) Connect(i-2,i);
             }
 
@@ -156,6 +181,7 @@ namespace RuneTD
                     int turn=Road(r,850,side==0 ? -170 : 170);
                     Connect(hub,turn);
                     Connect(turn,end);
+                    Connect(turn,end-1);
                     var type=(Aptitude)new[]{0,1,2,0,1,2}[r];
                     Connect(turn,Add(r,984,side==0 ? -242 : 242,Focus.Command+(int)type,type+" mastery",20,"+20 "+type));
                 }
@@ -178,8 +204,18 @@ namespace RuneTD
                     default: Figure(r,f,name,new[]{(960,0),(1023,-104),(1023,104),(1161,-104),(1161,104),(1230,0),(1092,0)},
                         new[]{0,6,5},new[]{1,6,4},new[]{2,6,3},new[]{1,3},new[]{2,4}); break;
                 }
+                if (r==5)
+                {
+                    // Retain the old junction and its links in allocated saves.
+                    int tip=first+5;
+                    var star=new Passive(r,Guild.Angles[r],1230,0,Focus.Cold,6,true,"Frost crown",null,Focus.Life,8);
+                    star.Links.AddRange(Nodes[tip].Links);
+                    Nodes[tip]=star;
+                }
                 Connect(hub,first);
+                gateways[r]=hub;
             }
+            Outlands();
         }
     }
 
@@ -280,14 +316,61 @@ namespace RuneTD
             return seen.Count==Spent;
         }
 
+        public const int RefundPrice=3;
+        public string Refund(Builder who,int id,Func<bool> save)
+        {
+            if (ticket.Active || (uint)id>=Atlas.Nodes.Count || !Knows(id)) return "Unavailable";
+            if (Coins<RefundPrice) return "Not enough gold";
+            int old=passives;
+            var path=learned;
+            var choices=roads;
+            bool saved=false;
+            tradeBalance-=RefundPrice;
+            try
+            {
+                if (id<12) passives&=~(1<<id);
+                else
+                {
+                    if (Atlas.Nodes[id].Stat==Focus.Travel)
+                    {
+                        int index=0;
+                        foreach(int node in learned)
+                        {
+                            if (node==id) break;
+                            if (Atlas.Nodes[node].Stat==Focus.Travel) index++;
+                        }
+                        var keep=new List<Aptitude>(roads);
+                        keep.RemoveAt(index);
+                        roads=keep.ToArray();
+                    }
+                    learned=Array.FindAll(path,n=>n!=id);
+                }
+                if (!ValidPath(who)) return "Other passives depend on this path";
+                var blocked=pack.towers.Find(t=>t.kitSlot>0 && !CanUse(who,t));
+                if (blocked!=null) return blocked.Name+" needs this attribute";
+                saved=save();
+                return saved ? null : "Could not save";
+            }
+            finally
+            {
+                if (!saved) { passives=old; learned=path; roads=choices; tradeBalance+=RefundPrice; }
+            }
+        }
+
         public int Increase(Focus f)
         {
             int value=f==Focus.Periodic ? Bonus(Gift.Kindle,25) : f==Focus.Healing ? Bonus(Gift.Rhythm,25) : 0;
+            if (ascent!=0)
+                for(int i=0;i<14;i++)
+                    if (i%7!=0 && AscKnown(i) && AscStat(discipline,i%7)==f) value+=AscAmount(f,i%7);
+            for(int i=0;i<12;i++)
+                if (Has((Gift)i) && Atlas.Nodes[i].Secondary==f) value+=Atlas.Nodes[i].Extra;
             if (learned!=null)
                 foreach(int id in learned)
                 {
                     var node=Atlas.Nodes[id];
                     if (node.Stat==f) value+=node.Amount;
+                    if (node.Secondary==f) value+=node.Extra;
                 }
             return value;
         }

@@ -538,7 +538,7 @@ namespace RuneTD
             Button(R(1280,198,260,54),"Combat details",OpenMeter);
             Frame(R(350,166,900,568),Copper,Ink);
             Text(R(370,199,860,70),!won ? "Cart overrun" : run.Drill ? "Line held" : run.Finished ? (run.Returning ? run.Location+" secured" : "Glowstone recovered") : $"Wave {run.Wave} cleared",42,won ? Cream : Red,true);
-            Text(R(386,276,828,45),$"{run.Kills} enemies slain    ·    {run.Cargo} crystals safe    ·    {run.Clock*.1f:0.0} seconds",22,Muted);
+            Text(R(386,276,828,45),$"{run.Kills} slain    ·    +{run.WaveGold} gold    ·    {run.Cargo} crystals safe    ·    {run.Clock*.1f:0.0} seconds",22,Muted);
             Flourish(800,341,735);
             if (run.Trace.Count==0 && run.RuneEvents.Count==0) Cell(won ? gear : sheet,3,R(732,365,136,136));
             else

@@ -17,8 +17,8 @@ static class CheckSurveys
         m.ClaimRescue();
         foreach(var id in new[]{Contract.Hoist,Contract.Sluice,Contract.Foundry,Contract.Spillway,Contract.Vault})
             m.contracts.Add(new ContractRecord{contract=id,runs=1});
-        m.Specialize(Builder.Oren,0);
         m.ReturnCargo();
+        m.Specialize(Builder.Oren,0);
         m.Supply(1);
         m.pack.Add(TowerBase.Arrow);
         Check(r.IsValid(),"ready roster");

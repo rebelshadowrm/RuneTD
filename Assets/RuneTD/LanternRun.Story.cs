@@ -11,15 +11,6 @@ namespace RuneTD
             m.NeedsTraining ? "Read the ledger" : m.NeedsEnding ? "Return the cargo" :
             m.rescued ? "Lantern Square" : "Answer Pell";
 
-        void ChoosePath(int side)
-        {
-            var m=Progress;
-            if (!m.Specialize(builder,side)) return;
-            Save();
-            if (!saved) { m.discipline=Discipline.None; return; }
-            Show(PendingStory(m,Page.Campaign));
-        }
-
         void Ledger()
         {
             Frame(R(165,69,1270,766),Copper,Ink);
@@ -27,19 +18,15 @@ namespace RuneTD
             Text(R(409,104,969,65),"The sunken ledger",41,Gold,true,-1);
             Text(R(411,177,960,90),"Pell found your survey stamp beside every missing cart. The Collector\nforged the orders and hid the glowstone beneath the old counting house.",24,Cream,false,-1);
             Flourish(800,292,1115);
-            Text(R(194,309,1212,57),CharacterName+"    /    Choose a specialization",29,Ice,true);
-            for (int i=0;i<2;i++)
-            {
-                int x=220+594*i, side=i;
-                var path=Quests.Path(builder,i);
-                Frame(R(x,391,565,299),Edge,Panel);
-                Gem(new Vector2(x+53,448),21,i==0 ? Ice : Gold);
-                Text(R(x+78,416,457,60),Quests.Title(path),30,Cream,true,-1);
-                Text(R(x+36,489,494,78),Quests.Lesson(path),18,Muted);
-                Button(R(x+59,588,447,71),"Choose "+Quests.Title(path),()=>ChoosePath(side),true,22);
-            }
-            Text(R(231,729,879,61),"This choice is permanent for this builder. It costs no passive points.",20,Muted,false,-1);
-            Button(R(1114,727,266,63),"Decide later",Back);
+            Text(R(224,342,1128,75),"The counting house",32,Ice,true);
+            Text(R(236,430,1100,68),"Return the cargo to awaken your Ascendancy.",24,Cream);
+            Button(R(279,588,447,71),"To Lantern Square",()=>{
+                Progress.readLedger=true;
+                Save();
+                if (!saved) { Progress.readLedger=false; return; }
+                Show(Page.Campaign);
+            },true,22);
+            Button(R(1114,727,266,63),"Back",Back);
         }
 
         void StoryCue(float x,float y,string prompt)
@@ -67,7 +54,7 @@ namespace RuneTD
             Text(R(358,629,859,113),line==0 ?
                 "Every last cart, right here in his vault. He fed the beetles\nglowstone dust to keep us off the roads. We can light the\nlamps again tonight." :
                 "The crew is home. Trails of dust still draw swarms to the old\ncrossings. Pell has marked the worst stretches on your map.\nGo back when you're ready.",24,Cream,false,-1);
-            Text(R(358,767,810,55),"Campaign reward    ·    One passive point and contract access",20,Ice,false,-1,true);
+            Text(R(358,767,810,55),"Act I    ·    +1 passive point    ·    +2 Ascendancy points    ·    Contracts",20,Ice,false,-1,true);
             StoryCue(1200,779,line==0 ? "Click to continue" : "Click to claim reward");
             Text(R(1225,796,236,38),"Esc to leave",17,Muted,false,-1);
         }

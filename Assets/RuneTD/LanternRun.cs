@@ -98,6 +98,8 @@ namespace RuneTD
                         var book=JsonUtility.FromJson<Characters>(data);
                         if (loaded.version<17)
                             foreach(var c in book.entries) c.progress.MigrateTree(c.role);
+                        if (loaded.version<18)
+                            foreach(var c in book.entries) c.progress.MigrateVows(c.role);
                         book.version=Characters.Version;
                         if (!book.IsValid()) continue;
                         recoveredBackup=path!=source;
@@ -212,7 +214,7 @@ namespace RuneTD
                         }
                         loaded.version=Roster.Version;
                     }
-                    foreach(var role in Guild.Order) loaded.For(role)?.MigrateTree(role);
+                    foreach(var role in Guild.Order) { loaded.For(role)?.MigrateTree(role); loaded.For(role)?.MigrateVows(role); }
                     if (!loaded.IsValid()) continue;
                     recoveredBackup = !migrate && path != source;
                     old=loaded;
@@ -436,7 +438,6 @@ namespace RuneTD
             else if (treeItem!=null) treeItem=null;
             else if (reviewing) reviewing=false;
             else if (transfer != null) transfer = null;
-            else if (talents && classOpen) classOpen=false;
             else if (talents) talents = false;
             else if (paused) paused = false;
             else if (pendingDelete!=null) pendingDelete=null;

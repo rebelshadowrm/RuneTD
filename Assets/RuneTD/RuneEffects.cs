@@ -45,7 +45,7 @@ namespace RuneTD
         {
             if (w.Effect==Operation.Expose)
             {
-                enemy.Shock=w.Rule.Amount;
+                enemy.Shock=Defenses.Round(w.Rule.Amount*(100+Mastery.Increase(Focus.Shock))/100.0);
                 enemy.ShockUntil=Clock+w.Rule.Duration;
                 enemy.ShockSource=d;
                 RecordRune(d,w.RuneId,enemy,"Shock",enemy.Shock);
@@ -125,6 +125,8 @@ namespace RuneTD
                 strength=rule.Aura;
                 source=d;
             }
+            if (op==Operation.ShockAura && source!=null)
+                strength=Defenses.Round(strength*(100+Mastery.Increase(Focus.Shock))/100.0);
             return source;
         }
 
