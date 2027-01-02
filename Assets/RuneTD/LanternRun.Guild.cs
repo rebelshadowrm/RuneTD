@@ -299,6 +299,55 @@ namespace RuneTD
             }
         }
 
+        // Follow the local line through small passives. Stop at each junction
+        // so a fork never bends toward an unrelated branch.
+        Vector2 PathControl(int id,int other)
+        {
+            var p=positions[id];
+            var links=Atlas.Nodes[id].Links;
+            if (links.Count!=2 || Atlas.Nodes[id].Notable)
+                return Vector2.Lerp(p,positions[other],1f/3);
+            int neighbor=links[0]==other ? links[1] : links[0];
+            return p+(positions[other]-positions[neighbor])/6;
+        }
+
+        void DrawLink(int i,int j,bool active)
+        {
+            var p=positions[i];
+            var q=positions[j];
+            var a=Atlas.Nodes[i].Stat;
+            var b=Atlas.Nodes[j].Stat;
+            bool belt=Atlas.OnHighway(i) && Atlas.OnHighway(j);
+            bool approach=i>=Atlas.FirstRoad && i<Atlas.FirstRoad+48 ||
+                j>=Atlas.FirstRoad && j<Atlas.FirstRoad+48;
+            Color ink=active ? Gold : belt ? RGB(0xa58a5a) : approach ? RGB(0x887451) :
+                a==b && a!=Focus.Travel ? Color.Lerp(RGB(0x493b32),Affinity(a),.33f) : RGB(0x61533e);
+            float width=active ? 3 : Mathf.Clamp(zoom*(belt ? 4.5f : 3),belt ? 1.6f : .95f,2.6f);
+            if (zoom<.18f || (!belt && !approach && i<Atlas.FirstLane))
+            {
+                Beam(p,q,width,ink);
+                return;
+            }
+            Vector2 c=PathControl(i,j),d=PathControl(j,i);
+            if (belt)
+            {
+                // Ease along the ring even at the radial entrances.
+                Vector2 mid=(p+q)*.5f-atlasCenter;
+                Vector2 bow=mid.normalized*(q-p).sqrMagnitude/(6*mid.magnitude);
+                c=Vector2.Lerp(p,q,1f/3)+bow;
+                d=Vector2.Lerp(q,p,1f/3)+bow;
+            }
+            Vector2 previous=p;
+            int segments=zoom>.9f ? 12 : 6;
+            for(int k=1;k<=segments;k++)
+            {
+                float t=(float)k/segments,u=1-t;
+                Vector2 next=u*u*u*p+3*u*u*t*c+3*u*t*t*d+t*t*t*q;
+                Beam(previous,next,width,ink);
+                previous=next;
+            }
+        }
+
         void DrawAtlas()
         {
             var m=Progress;
@@ -314,10 +363,7 @@ namespace RuneTD
                 foreach(int j in node.Links)
                 {
                     if (j>=i) continue;
-                    bool active=m.Knows(i) && m.Knows(j);
-                    Color ink=node.Stat==Atlas.Nodes[j].Stat && node.Stat!=Focus.Travel
-                        ? Color.Lerp(RGB(0x493b32),Affinity(node.Stat),.26f) : RGB(0x61533e);
-                    Beam(p,positions[j],active ? 3 : Mathf.Clamp(zoom*3,.9f,2.6f),active ? Gold : ink);
+                    DrawLink(i,j,m.Knows(i) && m.Knows(j));
                 }
                 if (i<24 && i%4<2 && node.Region==Guild.Region(builder))
                     Beam(atlasCenter+AxisVector(node.Region)*300*zoom,p,3,m.Knows(i) ? Gold : Copper);
@@ -331,6 +377,7 @@ namespace RuneTD
                 int id=i;
                 var n=Atlas.Nodes[i];
                 float r=Mathf.Clamp(zoom*(n.Notable ? 26 : 16),n.Notable ? 2.8f : 1.6f,n.Notable ? 40 : 27);
+                if (Atlas.OnHighway(i)) r*=1.22f;
                 bool over=Hot(Square(p,2*r+Mathf.Min(6,r*.5f)),()=>Mark(id));
                 if (over) tip=id;
                 if (refunds.Contains(id)) Disc(p,r+7,Red);

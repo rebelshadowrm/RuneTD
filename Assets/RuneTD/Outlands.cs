@@ -5,7 +5,7 @@ namespace RuneTD
 {
     public static partial class Atlas
     {
-        static readonly int[] gateways=new int[6];
+        static readonly int[] gateways=new int[6],forks=new int[6];
         // Secondary lines keep the original save bits and their combat effects.
         static readonly F[] StartBonus={
             F.Armor,F.Siege,F.Life,F.Area, F.Evasion,F.Speed,F.Range,F.Arrows, F.Flame,F.Life,F.Flame,F.Life,
@@ -109,12 +109,11 @@ namespace RuneTD
                     }
                     if (ring==0 && k==2)
                     {
-                        int last=FirstRoad+r*8+7;
                         var a=new[]{F.Area,F.Chain,F.Flame,F.Armor,F.Speed,F.Healing}[r];
                         var b=new[]{F.Siege,F.Shock,F.Ignite,F.Life,F.Arrows,F.Guard}[r];
                         string title=new[]{"Black powder","Arc flash","Wild embers","Firm ground","Flying start","Matins bell"}[r];
-                        int fork=Place(r,angle,994,0,F.Travel,5);
-                        Chain(last,fork,Place(r,angle,1204,0,F.Travel,5),at);
+                        int fork=forks[r]=Place(r,angle,994,0,F.Travel,5);
+                        Chain(fork,Place(r,angle,1204,0,F.Travel,5),at);
                         Chain(fork,Place(r,angle,1035,-133,a,BaseValue(a)),Place(r,angle,1144,-203,a,BaseValue(a)),
                             Place(r,angle,1274,-187,a,BaseValue(a)*2,title,b,BaseValue(b)),at);
                         Chain(fork,Place(r,angle,1035,133,b,BaseValue(b)),Place(r,angle,1144,203,b,BaseValue(b)),

@@ -105,20 +105,50 @@ namespace RuneTD
         static int Road(int region,int radius,int side)
             => Add(region,radius,side,Focus.Travel,"Crossroads",5,"Choose +5 Command, Precision or Attunement");
 
-        // Preserve the old ids by appending the new lanes after the outer districts.
         const int Expansion=405;
+        static readonly HashSet<int> highway=new HashSet<int>();
+        public static bool OnHighway(int id) => highway.Contains(id);
+        public static readonly int FirstLane;
+
+        // Local radial distance and half-width trace each vocation around its motif.
+        static readonly (int,int)[][] outlines={
+            new[]{(476,198),(617,224),(792,231),(1026,338)}, // hammer
+            new[]{(476,190),(640,244),(795,344),(1025,261)}, // compass
+            new[]{(475,193),(625,273),(797,298),(1028,255)}, // crescent
+            new[]{(482,195),(626,282),(790,336),(1029,341)}, // shield
+            new[]{(475,192),(623,238),(790,331),(1027,298)}, // bow
+            new[]{(474,193),(617,279),(782,256),(1020,286)}  // bell
+        };
+
         static void Opening(int r,int side,Focus inner,Focus outer,int entrance)
         {
             int start=4*r+side,sign=2*side-1,goal=start+2;
-            int highway=FirstRoad+8*r+4*side;
-            // Four points by road. Five for a focused route or a mixed investment.
-            Connect(highway+1,goal);
-            Chain(start,Add(r,516,sign*43,inner,null,BaseValue(inner)),
-                Add(r,607,sign*47,inner,null,BaseValue(inner)),
-                Add(r,705,sign*69,inner,null,BaseValue(inner)),goal);
-            Chain(highway,Add(r,592,sign*149,outer,null,BaseValue(outer)),
-                Add(r,691,sign*178,outer,null,BaseValue(outer)),goal);
-            Chain(goal,Road(r,875,sign*134),entrance);
+            Chain(start,Add(r,475,sign*36,inner,null,BaseValue(inner)),
+                Add(r,575,sign*40,inner,null,BaseValue(inner)),
+                Add(r,677,sign*65,inner,null,BaseValue(inner)),goal);
+            // Keep the two original outer nodes and connector at their v19 ids.
+            int second=Add(r,553,sign*151,outer,null,BaseValue(outer));
+            int third=Add(r,657,sign*163,outer,null,BaseValue(outer));
+            Chain(goal,Road(r,854,sign*122),entrance);
+            outerLanes.Add((start,second,third,goal));
+        }
+
+        static readonly List<(int start,int second,int third,int goal)> outerLanes=
+            new List<(int,int,int,int)>();
+
+        // Each sector spans six edges. The midpoint feeds the existing outer fork.
+        static void Highway(int[] order,int[,] turns)
+        {
+            for(int i=0;i<order.Length;i++)
+            {
+                int r=order[i],next=order[(i+1)%order.Length];
+                int left=Road(r,1174,422);
+                int middle=Place(r,Guild.Angles[r]+30,1250-Expansion,0,Focus.Travel,5);
+                int right=Road(next,1174,-422);
+                Chain(turns[r,1],left,middle,right,turns[next,0]);
+                Connect(middle,forks[r]);
+                highway.UnionWith(new[]{gateways[r],turns[r,0],turns[r,1],left,middle,right});
+            }
         }
 
         static Atlas()
@@ -136,22 +166,24 @@ namespace RuneTD
             {
                 int r=i/4,k=i%4;
                 bool major=k>=2;
-                Nodes.Add(new Passive(r,Guild.Angles[r],major ? 794 : 430,(k%2==0 ? -1 : 1)*(major ? 134 : 62),
+                Nodes.Add(new Passive(r,Guild.Angles[r],major ? 760 : 385,(k%2==0 ? -1 : 1)*(major ? 122 : 54),
                     gifts[i],i<12 ? 0 : opening[i-12],major,
                     i<12 ? Grid.Names[i] : major ? titles[(r-3)*2+k-2] : null,i<12 ? Grid.Effects[i] : null,
                     StartBonus[i],StartAmount[i]));
             }
 
-            // Two routes from each start, with a low-cost detour to fix a requirement.
+            // The attribute lane leaves the starter directly and stays independent
+            // until the ring. Its first four ids retain their chosen attributes.
             for(int r=0;r<6;r++)
                 for(int side=0;side<2;side++)
                 {
-                    int sign=side*2-1;
-                    int road=Road(r,521,sign*216);
-                    Connect(road,r*4+side);
-                    Connect(road,Road(r,700,sign*300));
-                    Connect(road+1,Road(r,895,sign*363));
-                    Connect(road+2,Road(r,1090,sign*425));
+                    int previous=r*4+side;
+                    foreach(var point in outlines[r])
+                    {
+                        int road=Road(r,point.Item1,(side*2-1)*point.Item2);
+                        Connect(previous,road);
+                        previous=road;
+                    }
                 }
 
             // Hammer, compass rose, crescent, shield, drawn bow, chapel.
@@ -194,21 +226,21 @@ namespace RuneTD
             int[] clockwise={2,1,4,0,3,5};
             Focus[] specialties={Focus.Flame,Focus.StormHit,Focus.Ignite,Focus.Damage,Focus.Arrows,Focus.Elemental};
             string[] names={"Kiln Heart","Forked Sky","Smouldering Eye","Shield Bash","Bodkin","Prismatic Star"};
+            var turns=new int[6,2];
             for(int a=0;a<6;a++)
             {
-                int r=clockwise[a],next=clockwise[(a+1)%6];
+                int r=clockwise[a];
                 int hub=Road(r,Expansion+875,0);
                 Connect(tips[r],hub);
                 for(int side=0;side<2;side++)
                 {
                     int end=FirstRoad+r*8+side*4+3;
-                    int turn=Road(r,Expansion+850,side==0 ? -170 : 170);
+                    int turn=turns[r,side]=Road(r,Expansion+850,side==0 ? -210 : 210);
                     Connect(hub,turn);
                     Connect(turn,end);
                     var type=(Aptitude)new[]{0,1,2,0,1,2}[r];
                     Connect(turn,Add(r,Expansion+984,side==0 ? -242 : 242,Focus.Command+(int)type,type+" mastery",20,"+20 "+type));
                 }
-                Connect(FirstRoad+r*8+7,FirstRoad+next*8+3);
                 int first=Nodes.Count;
                 var f=specialties[r];
                 var name=names[r];
@@ -239,6 +271,7 @@ namespace RuneTD
                 gateways[r]=hub;
             }
             Outlands();
+            FirstLane=Nodes.Count;
             Opening(0,0,Focus.Armor,Focus.Life,entry[0]);
             Opening(0,1,Focus.Siege,Focus.Area,entry[0]+1);
             Opening(1,0,Focus.Range,Focus.Evasion,entry[1]);
@@ -251,6 +284,13 @@ namespace RuneTD
             Opening(4,1,Focus.Evasion,Focus.Life,entry[4]+1);
             Opening(5,0,Focus.Periodic,Focus.Elemental,entry[5]);
             Opening(5,1,Focus.Healing,Focus.Life,entry[5]+1);
+            foreach(var lane in outerLanes)
+            {
+                var n=Nodes[lane.second];
+                int sign=lane.start%2==0 ? -1 : 1;
+                Chain(lane.start,Add(n.Region,465,sign*110,n.Stat,null,n.Amount),lane.second,lane.third,lane.goal);
+            }
+            Highway(clockwise,turns);
         }
     }
 

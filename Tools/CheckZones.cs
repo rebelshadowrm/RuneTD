@@ -13,7 +13,7 @@ static class CheckZones
     {
         var m=roster.For(who);
         int root=Guild.Region(who)*4+(who==Builder.Mara || who==Builder.Oren ? 1 : 0);
-        int one=Atlas.Nodes[root].Links.Single(i=>Atlas.Nodes[i].Stat!=Focus.Travel);
+        int one=Atlas.Nodes[root].Links.First(i=>Atlas.Nodes[i].Stat!=Focus.Travel);
         int two=Atlas.Nodes[one].Links.Single(i=>i!=root);
         int three=Atlas.Nodes[two].Links.Single(i=>i!=one);
         Check(m.Learn(who,one) && m.Learn(who,two) && m.Learn(who,three),"local damage route");
