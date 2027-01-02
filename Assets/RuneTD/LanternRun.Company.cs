@@ -84,10 +84,20 @@ namespace RuneTD
         void FinishOpening() => Begin();
 
         const float DoorTime=1.45f, ArrivalEnd=3.05f, WalkEnd=1.95f;
-        static readonly Vector2[] Seats={
-            new Vector2(335,381),new Vector2(450,632),new Vector2(654,408),
-            new Vector2(1224,469),new Vector2(1215,643),new Vector2(1356,326)
+        // Coordinates in the 1600 x 900 room. Anchor seated torsos to the far
+        // lip of each table. The Mason stands on the customer side of the bar.
+        const float StageY=-58;
+        static readonly Vector2[] Places={
+            new Vector2(206,492),new Vector2(386,696),new Vector2(449,473),
+            new Vector2(1250,485),new Vector2(1261,714),new Vector2(1327,315)
         };
+        static readonly float[] Stature={149,174,143,143,179,140};
+        static float VisibleHeight(int i) => Stature[i]*(i==0 ? 1 : i==5 ? .75f : .68f);
+        static Rect GuestBounds(int i)
+        {
+            float h=VisibleHeight(i);
+            return R(Places[i].x-55,Places[i].y+StageY-h-27,110,h+27);
+        }
         static readonly Vector2 MinerSpot=new Vector2(816,574);
         // Tight frame bounds in the 1659 x 948 sheet. Align soles, not tile centres.
         static readonly int[] SpriteLeft={44,277,522,734,958,1190,1412};
@@ -101,7 +111,7 @@ namespace RuneTD
             return step==0 ? 2 : step==2 ? 3 : 1;
         }
 
-        void Actor(int index,Vector2 feet,int pose,float height,bool left,bool highlight=false)
+        void Actor(int index,Vector2 feet,int pose,float height,bool left,bool highlight=false,float edge=float.PositiveInfinity)
         {
             float x=SpriteLeft[index], y=SpriteTop[pose];
             float w=SpriteRight[index]-x, h=SpriteBottom[pose]-y;
@@ -109,14 +119,22 @@ namespace RuneTD
             float width=w*height/238;
             if (pose!=1) height*=.93f;
             var box=R(feet.x-width/2,feet.y-height,width,height);
-            if (pose!=0)
+            if (box.yMax>edge)
+            {
+                float fraction=(box.yMax-edge)/height;
+                box.yMax=edge;
+                uv.yMin+=uv.height*fraction;
+            }
+            else if (pose!=0)
                 for(int i=0;i<3;i++) Fill(R(feet.x-width*.32f+i*5,feet.y-8-i*2,width*.64f-i*10,10+i*4),Fade(Ink,.24f));
             if (highlight)
             {
                 // Alpha silhouette against the busy tables.
                 var old=GUI.color;
                 GUI.color=new Color(3,2,1,.72f);
-                GUI.DrawTextureWithTexCoords(In(box,-5),volunteers,uv);
+                var outline=In(box,-5);
+                outline.yMax=Mathf.Min(outline.yMax,edge);
+                GUI.DrawTextureWithTexCoords(outline,volunteers,uv);
                 GUI.color=old;
             }
             GUI.DrawTextureWithTexCoords(box,volunteers,uv);
@@ -134,58 +152,97 @@ namespace RuneTD
             }
         }
 
+        void Guest(int i,float offset,bool lit,bool choosing)
+        {
+            Vector2 place=Places[i]+Vector2.up*offset;
+            int pose=i==0 || i==5 ? 1 : 0;
+            float height=Stature[i];
+            float feet=place.y+height*(pose==0 ? .93f : 1)-VisibleHeight(i);
+            Actor(i,new Vector2(place.x,feet),pose,height,i>=3,lit,i==0 ? float.PositiveInfinity : place.y);
+            if (choosing)
+            {
+                var mark=new Vector2(place.x,place.y-VisibleHeight(i)-14);
+                Gem(mark,lit ? 24 : 16,lit ? Cream : Gold);
+                Gem(mark,lit ? 13 : 8,Banner(i/2));
+            }
+        }
+
+        void Tavern(float offset,int preview=-1,int leaving=-1,bool choosing=false)
+        {
+            GUI.DrawTexture(R(0,offset,1600,900),room);
+            Fill(Full,Fade(Ink,.16f));
+            for(int i=0;i<Places.Length;i++)
+            {
+                if (leaving==i) continue;
+                Guest(i,offset,i==preview,choosing);
+            }
+            // The flask neck projects above the tabletop in front of the Hag.
+            Foreground(R(1315,674,23,43),offset);
+        }
+
+        // Restore the foreground from the same painting. A guest leaving a
+        // table passes behind the near diner until they reach the aisle.
+        void Foreground(Rect patch,float offset)
+        {
+            var uv=R(patch.x/1600,1-patch.yMax/900,patch.width/1600,patch.height/900);
+            patch.y+=offset;
+            GUI.DrawTextureWithTexCoords(patch,room,uv);
+            Fill(patch,Fade(Ink,.16f));
+        }
+
+        void PassParty(int guest)
+        {
+            switch (guest)
+            {
+                case 0:
+                    Foreground(R(298,406,64,88),StageY);
+                    Foreground(R(268,448,30,46),StageY);
+                    Foreground(R(362,461,22,33),StageY);
+                    Foreground(R(406,394,86,90),StageY);
+                    Guest(2,StageY,false,false);
+                    PassParty(2);
+                    break;
+                case 1:
+                    Foreground(R(524,616,73,85),StageY);
+                    Foreground(R(594,660,26,41),StageY);
+                    break;
+                case 2:
+                    Foreground(R(534,404,69,76),StageY);
+                    Foreground(R(603,453,24,27),StageY);
+                    break;
+                case 3:
+                    Foreground(R(1079,398,70,95),StageY);
+                    Foreground(R(1149,447,19,46),StageY);
+                    Foreground(R(1037,407,42,86),StageY);
+                    break;
+                case 5:
+                    Foreground(R(1206,249,51,85),StageY);
+                    Foreground(R(1181,288,25,46),StageY);
+                    break;
+            }
+        }
+
         void DrawRoom(int active,bool answering)
         {
-            GUI.DrawTexture(R(0,-109,1600,900),room);
-            Fill(R(0,791,1600,109),Ink);
-            Fill(Full,Fade(Ink,.18f));
-            for(int i=0;i<6;i++)
-            {
-                // Leave the stool behind when its occupant stands.
-                if (i!=1 && i!=3 && i!=4)
-                {
-                    float x=Seats[i].x+(i<3 ? -17 : 17),y=Seats[i].y;
-                    for(int j=-1;j<=1;j++)
-                    {
-                        float leg=x+24*j;
-                        Fill(R(leg-6,y-54,13,55),Ink);
-                        Fill(R(leg-4,y-51,7,49),RGB(0x783928));
-                        Fill(R(leg-4,y-49,2,43),Copper);
-                    }
-                    Frame(R(x-39,y-56,78,19),Edge,RGB(0x893c25));
-                    Fill(R(x-35,y-53,70,3),Copper);
-                }
-                if (!answering || i!=active)
-                {
-                    bool lit=!answering && i==active;
-                    if (lit && chosenClass && Guild.Order[i]==builder)
-                    {
-                        float t=Mathf.SmoothStep(0,1,(Time.unscaledTime-pickedAt)*4);
-                        Actor(i,Seats[i]+new Vector2(i<3 ? 42 : -42,34)*t,1,134+45*t,i>=3,true);
-                    }
-                    else Actor(i,Seats[i],0,134,i>=3,lit);
-                    if (!answering)
-                    {
-                        var mark=Seats[i]+new Vector2(0,-141);
-                        Gem(mark,lit ? 24 : 16,lit ? Cream : Gold);
-                        Gem(mark,lit ? 13 : 8,Banner(i/2));
-                    }
-                }
-            }
+            Tavern(StageY,answering ? -1 : active,answering ? active : -1,!answering);
             bool fromRight=active>=3;
             if (answering)
             {
                 float progress=Mathf.Clamp01((sceneTime-.35f)/(WalkEnd-.35f));
                 Vector2 end=MinerSpot+new Vector2(fromRight ? 130 : -130,-8);
-                // Step away from tables into the aisle before turning toward Pell.
-                Vector2 start=Seats[active];
-                Vector2 aisle=new Vector2(fromRight ? 1060 : 569,active==0 ? 421 : end.y);
-                if (active==0) aisle=new Vector2(414,486);
-                if (active==5) aisle=new Vector2(1035,341);
-                Vector2 point=progress<.5f ? Vector2.Lerp(start,aisle,progress*2) :
-                    Vector2.Lerp(aisle,end,progress*2-1);
-                int pose=sceneTime<.12f ? 0 : progress<=0 || progress>=1 ? 1 : Stride(sceneTime-.35f);
-                Actor(active,point,pose,142,fromRight);
+                Vector2 start=Places[active]+Vector2.up*StageY;
+                // Rise behind the table, pass behind the party, then turn down the aisle.
+                float height=Stature[active];
+                float lift=Mathf.SmoothStep(0,1,sceneTime/.35f);
+                float rise=height-VisibleHeight(active);
+                Vector2 aisle=new Vector2(fromRight ? 980 : 720,start.y-(active==0 ? 117 : 12));
+                Vector2 point=progress<.6f ? Vector2.Lerp(start,aisle,progress/.6f) :
+                    Vector2.Lerp(aisle,end,(progress-.6f)/.4f);
+                point.y+=rise*(1-lift);
+                int pose=progress<=0 || progress>=1 ? 1 : Stride(sceneTime-.35f);
+                Actor(active,point,pose,Mathf.Lerp(height,146,progress),fromRight,false,
+                    active!=0 && progress<.6f ? start.y : float.PositiveInfinity);
+                if (progress<.6f) PassParty(active);
             }
             Actor(6,MinerSpot,1,145,!fromRight);
         }
@@ -198,7 +255,7 @@ namespace RuneTD
             {
                 int n=i;
                 Action pick=()=>SelectClass(n);
-                bool over=Hot(R(Seats[i].x-59,Seats[i].y-150,118,151),pick);
+                bool over=Hot(GuestBounds(i),pick);
                 if (Hot(Square(Seal(i),86),pick) || over) preview=i;
             }
             DrawRoom(preview,false);
@@ -206,20 +263,20 @@ namespace RuneTD
             {
                 var color=Banner(preview/2);
                 var who=Guild.Order[preview];
-                Frame(R(286,12,1028,157),Copper,Ink);
-                Portrait(preview,R(296,21,139,139));
-                Text(R(458,26,340,44),Guild.Classes[(int)who],30,color,true,-1);
-                Text(R(795,32,492,35),Guild.Regions[preview/2]+"    /    "+Themes[preview],18,Gold,false,1);
-                Fill(R(459,78,822,1),Edge);
-                Text(R(458,83,832,72),Passives[preview],21,Cream,false,-1);
+                Frame(R(248,12,1028,157),Copper,Ink);
+                Portrait(preview,R(258,21,139,139));
+                Text(R(420,26,340,44),Guild.Classes[(int)who],30,color,true,-1);
+                Text(R(757,32,492,35),Guild.Regions[preview/2]+"    /    "+Themes[preview],18,Gold,false,1);
+                Fill(R(421,78,822,1),Edge);
+                Text(R(420,83,832,72),Passives[preview],21,Cream,false,-1);
             }
             else
             {
                 Frame(R(484,39,632,83),Copper,Ink);
                 Text(R(484,39,632,83),"Choose a class",38,Cream,true);
             }
-            Frame(R(501,601,610,67),Edge,Ink);
-            Text(R(516,604,580,58),"“I need a builder! Who’ll come down the mine?”",22,Cream,true);
+            Frame(R(638,594,356,81),Edge,Ink);
+            Text(R(641,596,350,74),"“I need a builder!\nWho’ll come down the mine?”",22,Cream,true);
             Fill(R(0,692,1600,208),Fade(Ink,.91f));
             Fill(R(0,692,1600,2),Copper);
             NameBar();
