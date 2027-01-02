@@ -1179,9 +1179,54 @@ namespace RuneTD
                     Check(talents && vocation && illustrated==Builder.Hag && !Progress.ExpeditionsUnlocked,"Hag artwork");
                     Capture("hagPath");
                     var hagProgress=Progress;
+                    foreach(var role in Guild.Origins)
+                    {
+                        builder=role;
+                        int region=Guild.Region(role);
+                        var sample=new Mastery {xp=700};
+                        roster.Current.progress=sample;
+                        zoom=region==0 || region==2 ? .83f : .76f;
+                        atlasCenter=mapWindow.center-AxisVector(region)*793*zoom;
+                        for(int side=0;side<2;side++)
+                        {
+                            int root=4*region+side,goal=root+2;
+                            int one=Atlas.Nodes[root].Links.Where(i=>Atlas.Nodes[i].Stat!=Focus.Travel).ElementAt(side);
+                            int two=Atlas.Nodes[one].Links.Single(i=>i!=root);
+                            int three=Atlas.Nodes[two].Links.Single(i=>i!=one);
+                            foreach(int id in new[]{root,one,two,three,goal})
+                                Check(sample.Learn(role,id),"Reach first notable");
+                            var choices=Atlas.Nodes[goal].Links.Where(i=>i>=Atlas.FirstNearby).ToArray();
+                            Check(choices.Length==3 && choices.All(i=>sample.Available(role,i)),"Three forward choices");
+                            foreach(int choice in choices)
+                            {
+                                // Clicking clears the control list until the next repaint.
+                                yield return null;
+                                var location=NodePosition(choice);
+                                Tap((int)location.x,(int)location.y);
+                                Check(inspected==choice,"Select point six for "+role);
+                                ClearSelection();
+                            }
+                            // Show the shared route from one side and an independent one from the other.
+                            int step=choices[side];
+                            int target=Atlas.Nodes[step].Links.Single(i=>i!=goal);
+                            Check(sample.Learn(role,step),"Commit point six");
+                            yield return null;
+                            var destination=NodePosition(target);
+                            Tap((int)destination.x,(int)destination.y);
+                            Check(inspected==target,"Select the next notable for "+role);
+                            ClearSelection();
+                            Check(sample.Learn(role,target) && Atlas.Nodes[target].Notable,
+                                "Allocate the next notable in two picks");
+                        }
+                        Check(sample.ValidPath(role) && sample.Spent==14 && sample.roads.Length==0,"Both paths without travel");
+                        pointer=new Vector2(100,20);
+                        yield return null;
+                        Capture("pair"+role);
+                    }
+                    builder=Builder.Hag;
                     var example=new Mastery {xp=2500};
                     roster.Current.progress=example;
-                    zoom=.255f;
+                    zoom=.214f;
                     atlasCenter=mapWindow.center;
                     pointer=new Vector2(100,20);
                     yield return null;
@@ -1350,6 +1395,18 @@ namespace RuneTD
             var separated=Fixture(LoadRoster(),Builder.Oren);
             Check(separated.Spent==3 && !separated.Has(Gift.Draw) && separated.roads.SequenceEqual(oldBuilder.roads)
                 && separated.Coins==oldBuilder.Coins,"Retain v19 highway and return disconnected shortcut");
+            priorBook.version=20;
+            int lane=Atlas.FirstLane+12; // Oren's original inner lane and onward road
+            oldBuilder.passives=(1<<4)|(1<<6);
+            oldBuilder.learned=new[]{lane,lane+1,lane+2,lane+5,Atlas.FirstRoad+8};
+            oldBuilder.roads=new[]{Aptitude.Command,Aptitude.Precision};
+            oldBuilder.xp=350;
+            File.WriteAllText(profile,JsonUtility.ToJson(priorBook));
+            var shifted=Fixture(LoadRoster(),Builder.Oren);
+            Check(shifted.Spent==7 && shifted.Has(Gift.Draw) && !shifted.Knows(lane+5) &&
+                shifted.TravelEffect(Atlas.FirstRoad+8)=="+5 Precision" && shifted.TravelEffect(Atlas.FirstRoad+9)=="+5 Command" &&
+                shifted.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id && shifted.Coins==oldBuilder.Coins,
+                "Preserve v20 attributes, chosen road, gold and sockets");
             const string future = "{\"version\":999}";
             File.WriteAllText(profile,future);
             roster = LoadRoster();

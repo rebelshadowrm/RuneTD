@@ -100,8 +100,8 @@ namespace RuneTD
                             foreach(var c in book.entries) c.progress.MigrateTree(c.role);
                         if (loaded.version<18)
                             foreach(var c in book.entries) c.progress.MigrateVows(c.role);
-                        if (loaded.version<20)
-                            foreach(var c in book.entries) c.progress.MigrateOpenings(c.role);
+                        if (loaded.version<21)
+                            foreach(var c in book.entries) c.progress.MigrateOpenings(c.role,loaded.version==20);
                         book.version=Characters.Version;
                         if (!book.IsValid()) continue;
                         recoveredBackup=path!=source;

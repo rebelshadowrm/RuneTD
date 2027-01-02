@@ -30,6 +30,74 @@ namespace RuneTD
             public readonly F Main,Bonus;
             public Theme(string name,F main,F bonus) { Name=name; Main=main; Bonus=bonus; }
         }
+        // Each row pairs a shared specialty with two independent choices per side.
+        // The first choice on each side continues to the vocation constellation.
+        static readonly Theme[][] nearby={
+            new[]{new Theme("Battering ram",F.Armor,F.Siege),
+                new Theme("Tempered steel",F.Armor,F.Guard),new Theme("Load bearing",F.Life,F.Armor),
+                new Theme("Bombardment",F.Siege,F.Area),new Theme("Blast furnace",F.Area,F.FireHit)},
+            new[]{new Theme("Dead reckoning",F.Range,F.Arrows),
+                new Theme("Far horizon",F.Range,F.Speed),new Theme("Moving target",F.Evasion,F.Range),
+                new Theme("Rangefinder",F.Damage,F.Range),new Theme("Flight path",F.Arrows,F.Speed)},
+            new[]{new Theme("Blood pact",F.Periodic,F.Healing),
+                new Theme("Witchfire",F.Flame,F.Ignite),new Theme("Smolder",F.Periodic,F.BurnTime),
+                new Theme("Soul stitch",F.Healing,F.Range),new Theme("Borrowed years",F.Life,F.Evasion)},
+            new[]{new Theme("Armored assault",F.Damage,F.Armor),
+                new Theme("Shield charge",F.Damage,F.Area),new Theme("Drillmaster",F.Volley,F.Damage),
+                new Theme("Wall of iron",F.Armor,F.Guard),new Theme("Last sentry",F.Life,F.Healing)},
+            new[]{new Theme("Skirmisher",F.Arrows,F.Evasion),
+                new Theme("Wind shear",F.Arrows,F.Speed),new Theme("High ground",F.Range,F.Damage),
+                new Theme("Sidestep",F.Evasion,F.Range),new Theme("Trail rations",F.Life,F.Healing)},
+            new[]{new Theme("Antiphon",F.Elemental,F.Healing),
+                new Theme("Radiance",F.Elemental,F.Area),new Theme("Eternal ember",F.Periodic,F.Flame),
+                new Theme("Choirmaster",F.Healing,F.Chime),new Theme("Hallowed ground",F.Life,F.Armor)}
+        };
+
+        static int NearbyNotable(int r,int radius,int offset,Theme theme) =>
+            Place(r,Guild.Angles[r],radius-Expansion,offset,theme.Main,2*BaseValue(theme.Main),
+                theme.Name,theme.Bonus,BaseValue(theme.Bonus));
+
+        // Radius and half-width of the outer tips, then the central reward.
+        static readonly (int radius,int width,int center)[] profiles={
+            (1010,310,877), (936,305,946), (1005,307,888),
+            (961,334,925), (909,315,965), (996,313,920)
+        };
+
+        static void Nearby(int r,int[,] turns)
+        {
+            var choices=nearby[r];
+            var shape=profiles[r];
+            int bridge=NearbyNotable(r,shape.center,0,choices[0]);
+            // Beyond the crossover, either entrance to the deeper figure is open.
+            int exit=Road(r,1060,0);
+            Connect(bridge,exit);
+            for(int side=0;side<2;side++)
+            {
+                int goal=4*r+2+side,sign=2*side-1;
+                Connect(exit,onward[r,side]);
+                var shared=side==0 ? choices[0].Main : choices[0].Bonus;
+                var complementary=side==0 ? choices[0].Bonus : choices[0].Main;
+                int step=Nodes.Count;
+                Nodes.Add(new Passive(r,Guild.Angles[r],(760+shape.center)/2,sign*49,
+                    shared,(BaseValue(shared)+1)/2,false,null,null,complementary,BaseValue(complementary)/2));
+                Chain(goal,step,bridge);
+
+                var core=choices[1+2*side];
+                Chain(goal,Add(r,872,sign*145,core.Main,null,BaseValue(core.Main)),
+                    NearbyNotable(r,1000,sign*130,core),onward[r,side]);
+
+                var flank=choices[2+2*side];
+                int tip=NearbyNotable(r,shape.radius,sign*shape.width,flank);
+                if (side==r%2)
+                    Chain(goal,Add(r,797,sign*207,flank.Main,null,BaseValue(flank.Main)),
+                        Add(r,(shape.radius+770)/2,sign*278,flank.Bonus,null,BaseValue(flank.Bonus)),tip);
+                else
+                    Chain(goal,Add(r,845,sign*236,flank.Main,null,BaseValue(flank.Main)),tip);
+                // Join the circuit only at its entrance. The bypass stays independent.
+                Chain(tip,Road(r,1140,sign*284),Road(r,1330,sign*269),turns[r,side]);
+            }
+        }
+
         static readonly Theme[][] districts={
             new Theme[]{ // Mason
                 new Theme("Kiln doors",F.Armor,F.Fire),new Theme("Mortar crew",F.Siege,F.Area),new Theme("Coal dust",F.Fireburst,F.Flame),new Theme("Ramrod",F.Speed,F.Volley),

@@ -105,19 +105,20 @@ namespace RuneTD
         static int Road(int region,int radius,int side)
             => Add(region,radius,side,Focus.Travel,"Crossroads",5,"Choose +5 Command, Precision or Attunement");
 
-        const int Expansion=405;
+        const int Expansion=685;
         static readonly HashSet<int> highway=new HashSet<int>();
         public static bool OnHighway(int id) => highway.Contains(id);
-        public static readonly int FirstLane;
+        public static readonly int FirstLane,FirstNearby;
+        static readonly int[,] onward=new int[6,2];
 
         // Local radial distance and half-width trace each vocation around its motif.
         static readonly (int,int)[][] outlines={
-            new[]{(476,198),(617,224),(792,231),(1026,338)}, // hammer
-            new[]{(476,190),(640,244),(795,344),(1025,261)}, // compass
-            new[]{(475,193),(625,273),(797,298),(1028,255)}, // crescent
-            new[]{(482,195),(626,282),(790,336),(1029,341)}, // shield
-            new[]{(475,192),(623,238),(790,331),(1027,298)}, // bow
-            new[]{(474,193),(617,279),(782,256),(1020,286)}  // bell
+            new[]{(476,198),(617,224),(865,380),(1190,485)}, // hammer
+            new[]{(476,190),(640,244),(844,398),(1200,404)}, // compass
+            new[]{(475,193),(625,273),(870,406),(1190,375)}, // crescent
+            new[]{(482,195),(626,282),(845,393),(1210,490)}, // shield
+            new[]{(475,192),(623,238),(852,410),(1190,440)}, // bow
+            new[]{(474,193),(617,279),(848,383),(1180,430)}  // bell
         };
 
         static void Opening(int r,int side,Focus inner,Focus outer,int entrance)
@@ -129,7 +130,8 @@ namespace RuneTD
             // Keep the two original outer nodes and connector at their v19 ids.
             int second=Add(r,553,sign*151,outer,null,BaseValue(outer));
             int third=Add(r,657,sign*163,outer,null,BaseValue(outer));
-            Chain(goal,Road(r,854,sign*122),entrance);
+            onward[r,side]=Road(r,1110,sign*130);
+            Connect(onward[r,side],entrance);
             outerLanes.Add((start,second,third,goal));
         }
 
@@ -142,9 +144,9 @@ namespace RuneTD
             for(int i=0;i<order.Length;i++)
             {
                 int r=order[i],next=order[(i+1)%order.Length];
-                int left=Road(r,1174,422);
-                int middle=Place(r,Guild.Angles[r]+30,1250-Expansion,0,Focus.Travel,5);
-                int right=Road(next,1174,-422);
+                int left=Road(r,1434,516);
+                int middle=Place(r,Guild.Angles[r]+30,845,0,Focus.Travel,5);
+                int right=Road(next,1434,-516);
                 Chain(turns[r,1],left,middle,right,turns[next,0]);
                 Connect(middle,forks[r]);
                 highway.UnionWith(new[]{gateways[r],turns[r,0],turns[r,1],left,middle,right});
@@ -291,6 +293,9 @@ namespace RuneTD
                 Chain(lane.start,Add(n.Region,465,sign*110,n.Stat,null,n.Amount),lane.second,lane.third,lane.goal);
             }
             Highway(clockwise,turns);
+            // Append after all v20 nodes so retained allocations keep their ids.
+            FirstNearby=Nodes.Count;
+            foreach(int r in clockwise) Nearby(r,turns);
         }
     }
 
@@ -398,10 +403,25 @@ namespace RuneTD
 
         // Old skips can strand an entire branch. Keep connected investments,
         // including the chosen attribute of each retained road, and refund the rest.
-        public void MigrateOpenings(Builder role)
+        public void MigrateOpenings(Builder role,bool preserveTravel=false)
         {
             if (learned==null) learned=Array.Empty<int>();
             var keep=Reachable(role);
+            // v20 allowed a +5 pick directly after the first notable. Move
+            // stranded choices to reachable roads in the same purchase order.
+            // Keep those still connected from the far side exactly where they are.
+            if (preserveTravel)
+                for(int i=0;i<learned.Length;i++)
+                {
+                    if (keep.Contains(learned[i]) || Atlas.Nodes[learned[i]].Stat!=Focus.Travel) continue;
+                    int next=Atlas.FirstRoad;
+                    for(;next<Atlas.Nodes.Count;next++)
+                        if (Atlas.Nodes[next].Stat==Focus.Travel && Atlas.Nodes[next].Links.Exists(keep.Contains)
+                            && !Knows(next)) break;
+                    if (next==Atlas.Nodes.Count) break;
+                    learned[i]=next;
+                    keep=Reachable(role);
+                }
             for(int id=0;id<12;id++)
                 if (!keep.Contains(id)) passives&=~(1<<id);
             var choices=new List<Aptitude>();

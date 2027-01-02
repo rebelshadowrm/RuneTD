@@ -13,7 +13,7 @@ STAMP = r"\d{8}-\d{6}-\d{3}"
 PASS = r"PASS  [a-f0-9]{32}"
 CAPTURES = {name + ".png" for name in
             "battle1 battle2 builders craft placement rescue stats title training victory warning inventory comparison transfer spit slash fallen trace chain boss attunement rescueStory noSockets contracts route notices paths loadout builderSheet hoist tree reserveTree five swap payload rolls filter bench seal repair crafted journey spillway vault surge eclipse ledger ending specialist expeditions lastChance returnTrip exhausted tierOne tierTwo topTier shock runeHistory tempo cinder fateweave hagChoice "
-            "door approach reply request handoff crystal glowstone hover advanced town runeStash emptyRoster roster twoHags atlas classPath market smith cutter hagPath refundPlan sixStarts highway".split()}
+            "door approach reply request handoff crystal glowstone hover advanced town runeStash emptyRoster roster twoHags atlas classPath market smith cutter hagPath refundPlan sixStarts highway pairHag pairOren pairWarden pairMara pairCantor pairFletch".split()}
 PAYLOAD = CAPTURES | {"builders.json", "builders.json.bak", "player.log"}
 ASSEMBLY = "RuneTD_Data/Managed/Assembly-CSharp.dll"
 SUMMARY = {"run.json", "result.txt"}
