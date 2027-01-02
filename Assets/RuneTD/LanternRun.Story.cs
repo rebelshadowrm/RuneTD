@@ -9,7 +9,7 @@ namespace RuneTD
 
         static string StoryLabel(Mastery m) => m.AwaitingPell ? "Speak to Pell" :
             m.NeedsTraining ? "Read the ledger" : m.NeedsEnding ? "Return the cargo" :
-            m.rescued ? "Campaign" : "Answer Pell";
+            m.rescued ? "Lantern Square" : "Answer Pell";
 
         void ChoosePath(int side)
         {
@@ -56,7 +56,6 @@ namespace RuneTD
             Save();
             if (!saved) { m.returnedCargo=false; return; }
             Show(Page.Campaign);
-            OpenTraining();
         }
 
         void Ending()

@@ -23,6 +23,7 @@ namespace RuneTD
 
         void TypeName(char c)
         {
+            if (page==Page.Campaign && hub==Hub.Console && char.IsLetter(c) && command.Length<32) command+=c;
             if (page!=Page.Creation || draftName.Length>=18 || !Characters.Letter(c)) return;
             draftName+=c;
             focus=-1;

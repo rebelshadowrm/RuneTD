@@ -139,7 +139,7 @@ namespace RuneTD
                         Tap(710,844); yield return null;
                         roster=LoadRoster();
                         Tap(1450,818); yield return null;
-                        Tap(1270,835); yield return null;
+                        Tap(1390,571); yield return null;
                         Tap(1270,790); yield return null;
                         Check(run.Count==5 && run.Wave==6 && run.History.Any(r=>r.wave==5) && run.XP(id)==earned && earned>0 &&
                             run.Mastery.Scrap==stock && !run.RetrySpent,"Resume checkpoint");
@@ -172,7 +172,7 @@ namespace RuneTD
                         Tap(710,844); yield return null;
                         roster=LoadRoster();
                         Tap(1450,818); yield return null;
-                        Tap(1270,835); yield return null;
+                        Tap(1390,571); yield return null;
                         Check(Fixture(roster,Builder.Oren).ticket.state==Outcome.Retry && Fixture(roster,Builder.Oren).Scrap==stock,"Retry pending");
                         Capture("returnTrip");
                         Tap(1270,790); yield return null;
@@ -207,7 +207,8 @@ namespace RuneTD
             Check(tier==3 && Fixture(roster,Builder.Oren).OpenTier==3,"Top tier unlocked");
             Capture("topTier");
             Tap(220,790); yield return null;
-            Tap(677,826); yield return null;
+            Back(); yield return null;
+            Tap(801,425); yield return null;
         }
 
         static Mastery Fixture(Characters book,Builder role) => book.entries.Single(c=>c.role==role).progress;
@@ -438,6 +439,8 @@ namespace RuneTD
             Check(line==3 && Fixture(LoadRoster(),Builder.Oren).AwaitingPell,"No payment on preview");
             Tap(1295,694); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).stock.SequenceEqual(new[]{1,1,0,0,0}),"Crystal supplies once");
+            Check(page==Page.Campaign && !talents && hub==Hub.Square,"Free return to town");
+            Tap(790,841); yield return null;
             Check(page==Page.Campaign && talents && Fixture(roster,Builder.Oren).Level==2 && Fixture(roster,Builder.Oren).Points==1,"First point");
             Tap(780,63); yield return null;
             Check(classOpen,"Expand class");
@@ -456,7 +459,9 @@ namespace RuneTD
                   !trained.ClaimRescue() && trained.pack.FindTower(arrow.id)!=null,"Persistent passive");
             Tap(1339,714); yield return null;
             string before=File.ReadAllText(profile);
-            Tap(1320,92); yield return null;
+            hub=Hub.Console;
+            foreach(char c in "threat") TypeName(c);
+            ExecuteCommand(); yield return null;
             Check(run.Drill && run.Count==0,"Start drill");
             int[] rows={256,303,209,350}, xs={598,510,450,976}, ys={290,222,473,510};
             for(int i=0;i<4;i++)
@@ -490,9 +495,22 @@ namespace RuneTD
             roster=LoadRoster();
             Check(page==Page.Campaign && Fixture(roster,Builder.Oren).Has(Gift.Volley),"Return from rescued profile");
             Capture("contracts");
-            Tap(160,94); yield return null;
+            Tap(164,844); yield return null;
+            Check(page==Page.Town && view==View.Bag,"Open inventory");
+            Capture("loadout");
+            Tap(597,84); yield return null;
+            Check(view==View.Sheet,"Character with inventory");
+            Capture("builderSheet");
+            Back(); yield return null;
+            Tap(562,403); yield return null;
+            Tap(1130,342); yield return null;
+            Tap(1130,553); yield return null;
+            Check(Progress.hunt==Mastery.Job.Accepted && Progress.salvage==Mastery.Job.Accepted,"Parallel jobs");
+            Capture("notices");
+            Back(); yield return null;
+            Tap(201,482); yield return null;
             Check(page==Page.Town && run.InTown,"Enter town");
-            Tap(955,216); yield return null;
+            Tap(1115,216); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).vault[0]==1 && run.Mastery.stock[0]==0,"Store currency");
             Tap(950,399); yield return null;
             Check(centerpiece.id==arrow.id,"Place in crafting slot");
@@ -515,7 +533,12 @@ namespace RuneTD
             Tap(110,300); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).sorted.runes.Count==0,"Withdraw rune");
             Tap(1420,823); yield return null;
-            Tap(800,682); yield return null;
+            Tap(1050,520); yield return null;
+            Tap(596,318); yield return null;
+            Check(hub==Hub.Map && !Progress.CanEnter(destination),"Locked landmark");
+            Capture("route");
+            Tap(381,509); yield return null;
+            Tap(1310,730); yield return null;
             var persisted=run.Pack.FindTower(arrow.id);
             Check(run.Chosen(persisted)==0 && persisted.tree.wild==arrow.tree.wild &&
                 persisted.tree.nodes.SequenceEqual(arrow.tree.nodes) && persisted.tree.links.SequenceEqual(arrow.tree.links),"Map reset");
@@ -586,7 +609,7 @@ namespace RuneTD
             roster=LoadRoster();
             Check(page==Page.Campaign && Fixture(roster,Builder.Oren).Progress(Contract.Hoist).runs==1 &&
                 Fixture(roster,Builder.Oren).Level==3 && Fixture(roster,Builder.Oren).Points==1 && Fixture(roster,Builder.Oren).Has(Gift.Volley),"Hoist persisted");
-            Tap(160,94); yield return null;
+            Tap(201,482); yield return null;
             Check(run.Mastery.crystals==1,"Contract yields glowstone");
             Tap(222,823); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).crystals==0 && run.Mastery.stock[0]==2,"Crack in town");
@@ -596,12 +619,14 @@ namespace RuneTD
             Check(recipient!=null,"Select rune for crafting");
             for(int i=0;i<2;i++)
             {
-                Check(RightAt(new Vector2(954+i*127,218)),"Arm carried currency"); yield return null;
+                Check(RightAt(new Vector2(1115+i*92,218)),"Arm carried currency"); yield return null;
                 Tap(372,522); yield return null;
                 Check(Fixture(LoadRoster(),Builder.Oren).pack.runes.Single(r=>r.id==recipient.id).rolls.Length==i+1,"Craft at center");
             }
             Tap(1420,823); yield return null;
-            Tap(1300,682); yield return null;
+            Tap(1050,520); yield return null;
+            Tap(545,709); yield return null;
+            Tap(1310,730); yield return null;
             Check(run.Mission==Contract.Sluice && run.Count==0,"Sluice entry");
             var team=new[]{TowerBase.Arrow,TowerBase.Cannon,TowerBase.Bounce,TowerBase.Vanguard,TowerBase.Chime};
             for(int wave=1;wave<=10;wave++)
@@ -685,11 +710,15 @@ namespace RuneTD
             Check(page==Page.Campaign && Fixture(roster,Builder.Oren).Progress(Contract.Sluice).runs==1 &&
                 Fixture(roster,Builder.Oren).xp==170 && Fixture(roster,Builder.Oren).pack.Equipped(arrow.id,Socket.Modification)?.family==RuneBase.Payload,
                 "Sluice reload");
-            Check(chapter==1 && page==Page.Campaign,"Foundry unlocked");
-            Tap(280,833); yield return null;
-            Check(chapter==0,"Return to mines");
-            Tap(1260,833); yield return null;
-            Tap(282,682); yield return null;
+            Check(Progress.CanEnter(Contract.Foundry) && Progress.hunt==Mastery.Job.Ready,"Foundry and bounty");
+            Tap(561,447); yield return null;
+            int beforeClaim=Progress.crystals;
+            Tap(1130,342); yield return null;
+            Check(Fixture(LoadRoster(),Builder.Oren).crystals==beforeClaim+1 && Progress.hunt==Mastery.Job.Paid,"Saved turn-in");
+            Back(); yield return null;
+            Tap(1050,520); yield return null;
+            Tap(596,318); yield return null;
+            Tap(1310,730); yield return null;
             Check(run.Mission==Contract.Foundry && run.Mastery.Workshop,"Foundry entry");
             var original=run.Pack.FindTower(arrow.id);
             string originalTree=JsonUtility.ToJson(original.tree);
@@ -793,9 +822,11 @@ namespace RuneTD
             foreach (var destination in new[]{Contract.Spillway,Contract.Vault})
             {
                 bool flood=destination==Contract.Spillway;
-                Check(chapter==1 && page==Page.Campaign,"Upper contracts");
+                Check(page==Page.Campaign && Progress.salvage==Mastery.Job.Ready,"Upper contracts");
+                Tap(1050,520); yield return null;
                 if (flood) Capture("journey");
-                Tap(flood ? 800 : 1300,682); yield return null;
+                Tap(flood ? 788 : 992,487); yield return null;
+                Tap(1310,730); yield return null;
                 Check(run.Mission==destination && run.Count==0 && run.Level(run.Pack.FindTower(arrow.id))==1,
                     "New map "+destination);
                 var places=flood ? new[]{new Point(373,351),new Point(843,435),new Point(610,290),
@@ -857,11 +888,12 @@ namespace RuneTD
             Capture("ending");
             Tap(1322,654); yield return null;
             roster=LoadRoster();
+            Tap(790,841); yield return null;
             Check(page==Page.Campaign && talents && Fixture(roster,Builder.Oren).Points==points+1 &&
                 Fixture(roster,Builder.Oren).ExpeditionsUnlocked && !Fixture(roster,Builder.Oren).ReturnCargo() && speaker.mute,"Final quest reward");
             Capture("specialist");
             Tap(1339,714); yield return null;
-            Tap(1270,835); yield return null;
+            Tap(1390,571); yield return null;
             int scrap=Fixture(roster,Builder.Oren).Scrap;
             Check(page==Page.Surveys && scrap>=1 && tier==1,"Expedition board");
             Tap(200,688); yield return null;
@@ -878,9 +910,10 @@ namespace RuneTD
             Tap(971,458); yield return null;
             Tap(220,790); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).Scrap==scrap && page==Page.Campaign,"Cancel expedition");
-            Tap(677,826); yield return null;
+            Back(); yield return null;
+            Tap(801,425); yield return null;
             Tap(1450,818); yield return null;
-            Tap(1270,835); yield return null;
+            Tap(1390,571); yield return null;
             Tap(780,458); yield return null;
             Tap(1230,458); yield return null;
             Tap(1270,790); yield return null;
@@ -894,7 +927,12 @@ namespace RuneTD
             Capture("hagChoice");
             for (int attempt=0;attempt<2;attempt++)
             {
-                if (attempt>0) { Tap(290,684); yield return null; }
+                if (attempt>0)
+                {
+                    Tap(1050,520); yield return null;
+                    Tap(148,459); yield return null;
+                    Tap(1310,730); yield return null;
+                }
                 for (int beat=0;beat<4;beat++) { Tap(580,240); yield return null; }
                 Check(page==Page.Field && run.Count==0 && run.Level(candidate)==1,"No retained field levels");
                 Tap(220,632); yield return null;
@@ -948,14 +986,14 @@ namespace RuneTD
                         Check(page==Page.Homecoming && line==beat && Progress.AwaitingPell,"Reveal before claiming");
                     }
                     Tap(385,282); yield return null;
-                    Check(talents && Fixture(roster,Builder.Hag).Points==1,"Click to claim once");
-                    Tap(1339,714); yield return null;
+                    Check(!talents && Fixture(roster,Builder.Hag).Points==1,"Click to claim once");
                 }
                 var again=LoadRoster();
                 Check(page==Page.Campaign && Fixture(again,Builder.Hag).clears==attempt+1 && Fixture(again,Builder.Hag).xp==50 &&
                       Fixture(again,Builder.Hag).Points==1 && Fixture(again,Builder.Hag).stock[0]==1 && Fixture(again,Builder.Hag).stock[1]==1 && Fixture(again,Builder.Oren).Has(Gift.Volley),"One level across repeats");
             }
             Back(); yield return null;
+            Tap(801,425); yield return null;
             string firstHagId=roster.selected;
             Tap(1100,819); yield return null;
             Tap(875,655); yield return null;

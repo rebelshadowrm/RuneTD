@@ -115,6 +115,7 @@ namespace RuneTD
         public IEnumerable<Defender> Records => records.Values;
         public Phase Phase { get; private set; }
         public int Wave { get; private set; } = 1;
+        int ratKills;
         public int Clock, Cargo = 3, Spawned, Kills;
         public bool Brace;
         public string Reward = "";
@@ -297,7 +298,7 @@ namespace RuneTD
             Phase=Phase.Plan;
             Cargo=3;
             Brace=Builder==Builder.Mara;
-            Clock=Spawned=Kills=0;
+            Clock=Spawned=Kills=ratKills=0;
             Enemies.Clear();
             Reward="";
             BuilderXP=0;
@@ -343,6 +344,7 @@ namespace RuneTD
             if (e.Health==0)
             {
                 d.WaveKills++;
+                if (Mission==Contract.Hoist && !e.Boss && !e.RangedBody) ratKills++;
                 Kills++;
                 if (!Drill && !Paid) Drops.Roll(Wave,e.Number,e.Boss);
             }

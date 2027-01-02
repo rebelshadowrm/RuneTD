@@ -40,8 +40,8 @@ namespace RuneTD
         public ContractRecord Progress(Contract id) => contracts.Find(p=>p!=null && p.contract==id);
         public bool CanEnter(Contract id) => id==Contract.Rescue || rescued &&
             (id==Contract.Hoist || id==Contract.Sluice && Progress(Contract.Hoist)?.runs>0 ||
-             id==Contract.Foundry && Progress(Contract.Sluice)?.runs>0 ||
-             id==Contract.Spillway && Progress(Contract.Foundry)?.runs>0 ||
+             id==Contract.Foundry && Cleared(Contract.Hoist) ||
+             id==Contract.Spillway && Cleared(Contract.Sluice) && Cleared(Contract.Foundry) ||
              id==Contract.Vault && Progress(Contract.Spillway)?.runs>0);
 
         public bool ValidContracts()
@@ -85,6 +85,7 @@ namespace RuneTD
                 Reward="Already collected on an earlier visit";
                 return;
             }
+            Mastery.CreditBounties(Mission,ratKills,Wave==LastWave);
             Reward=Drops.Bank(Pack,Wave);
             if (Mission==Contract.Foundry)
             {

@@ -1,74 +1,213 @@
+using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using Job = RuneTD.Mastery.Job;
 
 namespace RuneTD
 {
     public sealed partial class LanternRun
     {
-        int chapter;
-        void Contracts()
+        enum Hub { Square, Map, Jobs, Options, Console }
+        Hub hub;
+        Texture2D squareArt,valley;
+        Contract destination;
+        string command="";
+        static readonly Vector2[] pins={
+            new(148,459), new(381,509), new(545,709), new(596,319), new(788,487), new(992,530)
+        };
+        static readonly string[] objectives={
+            "Protect the cart while Pell\nrecovers the lost glowstone.",
+            "Guard the hoist while Pell\nrepairs the brake line.",
+            "Hold the gate while Pell\ndrains the lock.",
+            "Guard the smith while she\ncasts a sluice key.",
+            "Use the key at the drained lock.\nCover Pell as he dives for proof.",
+            "Face the Collector and\nreclaim the missing cargo."
+        };
+        static readonly string[] conditions={
+            "Physical hits • Boss on wave 10","Vanguard after wave 1 • Fire from wave 3",
+            "Chime, Arrow and a Mod rune","Crafting supplies and a rare Arrow",
+            "Surges speed up enemies","Eclipses reduce ridge range"
+        };
+
+        void OpenMap()
         {
-            var m=Progress;
-            Button(R(55,65,328,66),m.ticket.Active ? "Stash locked on expedition" : m.crystals>0 ? $"Town   ·   {m.crystals} glowstone   [ I ]" : "Town stash    [ I ]",
-                m.ticket.Active ? null : Visit,true,19);
-            Text(R(0,52,1600,92),"Campaign",53,Cream,true);
-            Text(R(0,147,1600,45),$"{CharacterName}   ·   {Guild.Classes[(int)builder]}   ·   Level {m.Level}    ·    {m.xp%50}/50 XP    ·    {m.pack.towers.Count} towers in inventory",22,Gold);
-            if (chapter==0)
-            {
-                ContractCard(Contract.Rescue,44,"Glowstone Mine","I   ·   Rescue",
-                    "Keep the beetles away from the cart\nwhile Pell recovers the lost glowstone.",
-                    "Replay for gear   ·   First level claimed","From the west   ·   Boss on wave 10");
-                ContractCard(Contract.Hoist,556,"East Hoist","II   ·   Follow the stamp",
-                    "Someone cut the brake line. Guard the\nhoist while Pell gets the cage moving.",
-                    "Vanguard after wave 1   ·   Fire from wave 3","From the east   ·   Bosses on 5 and 10");
-                ContractCard(Contract.Sluice,1068,"Lower Sluice","III   ·   Break the seal",
-                    "The stolen cargo went downriver.\nHold the gate while Pell drains the lock.",
-                    "Chime, a spare Arrow and your first Mod","From the west   ·   Bosses on 5 and 10");
-                if (m.CanEnter(Contract.Foundry))
-                    Button(R(1100,800,404,66),"To the Foundry   ›",()=>chapter=1,true);
-            }
-            else
-            {
-                ContractCard(Contract.Foundry,44,"Ash Foundry","IV   ·   Forged orders",
-                    "A forged seal sent the carts astray.\nDefend the smith while she casts a key.",
-                    "Supplies after wave 1   ·   Rare Arrow by 3","From the east   ·   Bosses on 5 and 10");
-                ContractCard(Contract.Spillway,556,"Jade Spillway","V   ·   The sunken ledger",
-                    "The smith’s key fits the sluice gate.\nKeep the road clear as Pell dives for proof.",
-                    "Every 6 s, a surge speeds up enemies","From the west   ·   Bosses on 5 and 10");
-                ContractCard(Contract.Vault,1068,"Sealed Vault","VI   ·   The Collector",
-                    "The ledger points to the old vault.\nStop the Collector and reclaim the cargo.",
-                    "Eclipses cut ridge range by 1 m","From the east   ·   Bosses on 5 and 10");
-                if (m.ExpeditionsUnlocked) Button(R(1100,800,404,66),m.ticket.Active ? "Resume contract   ›" : "Contracts   ›",OpenSurveys,true);
-                Button(R(95,800,404,66),"‹   Mine chapters",()=>chapter=0);
-            }
-            Button(R(558,800,227,66),"Characters",Back);
-            Button(R(798,800,240,66),m.Points>0 ? $"Passives  (+{m.Points})" : "Passives",OpenTraining);
-            Button(R(1230,65,320,66),"Practice   ·   Threat",()=>EnterMine(true));
+            hub=Hub.Map;
+            destination=Contract.Rescue;
+            for (int i=1;i<pins.Length;i++)
+                if (Progress.CanEnter((Contract)i) && !Progress.Cleared((Contract)i)) { destination=(Contract)i; break; }
+            ResetFocus();
         }
 
-        void ContractCard(Contract id,int x,string title,string chapter,string story,string lesson,string approach)
+        void Landmark(int x,int y,int w,int h,string name,Action visit,bool highlight=false)
         {
-            var record=Progress.Progress(id);
-            bool rescue=id==Contract.Rescue;
-            bool unlocked=Progress.CanEnter(id);
-            bool cleared=rescue || (record?.runs ?? 0)>0;
-            Frame(R(x,244,488,514),!unlocked || cleared ? Edge : Gold,Ink);
-            var pool=Habitat.For(id);
-            Monster(pool,0,R(x+15,262,98,98));
-            Monster(pool,1,R(x+57,302,84,84));
-            Text(R(x+148,273,320,35),chapter,19,Gold,false,-1,true);
-            Text(R(x+146,309,323,55),title,31,Cream,true,-1);
-            Flourish(x+244,391,412);
-            Text(R(x+10,397,468,67),story,21,Cream);
-            Text(R(x+10,464,468,34),pool.Summary,17,Mint);
-            Text(R(x+10,501,468,35),approach,19,Muted);
-            Text(R(x+10,544,468,35),lesson,19,Ice);
-            string progress=(record?.paid ?? 0)>0 ? $"Restart at 1   ·   Rewards resume at {record.paid+1}" :
-                "5 builder XP per wave   ·   10 on boss waves";
-            Text(R(x+10,590,468,33),rescue ? "10 waves   ·   Unlimited retries" : progress,18,Gold);
-            string lockText=id==Contract.Spillway ? "Clear Ash Foundry first" :
-                id==Contract.Vault ? "Clear Jade Spillway first" : "Clear East Hoist first";
-            Button(R(x+34,650,420,70),!unlocked ? lockText : cleared ? "Replay chapter" : "Start chapter",
-                !unlocked ? null : rescue ? ()=>Show(Page.Story) : ()=>EnterMine(false,id),true,23);
+            bool hot=Hot(R(x-w/2,y-h,w,h+48),visit);
+            Frame(R(x-w/2,y,w,48),hot ? Cream : highlight ? Gold : Copper,hot ? RGB(0x70371a) : Fade(Ink,.94f));
+            Text(R(x-w/2,y,w,48),name,20,visit==null ? Muted : highlight ? Gold : Cream,true);
+        }
+
+        void Contracts()
+        {
+            if (!squareArt) squareArt=Resources.Load<Texture2D>("Square");
+            GUI.DrawTexture(Full,squareArt);
+            var m=Progress;
+            PrepareCompany();
+            Actor(Array.IndexOf(Guild.Order,builder),new Vector2(796,660),1,174,false);
+            if (hub!=Hub.Square)
+            {
+                Fill(Full,Fade(Ink,.74f));
+                if (hub==Hub.Map) World();
+                if (hub==Hub.Jobs) Notices();
+                if (hub==Hub.Options)
+                {
+                    Frame(R(546,184,508,529),Copper,Ink);
+                    Text(R(556,212,488,66),"Settings",37,Cream,true);
+                    Button(R(596,310,408,62),speaker.mute ? "Sound effects   ·   Off" : "Sound effects   ·   On",()=>speaker.mute=!speaker.mute);
+                    Button(R(596,393,408,62),"Exit to character select",()=>Show(Page.List));
+                    Button(R(596,476,408,62),"Exit to desktop",Quit);
+                    Button(R(596,594,408,62),"Back to town",Back,true);
+                }
+                if (hub==Hub.Console)
+                {
+                    Frame(R(60,70,1480,150),Edge,Ink);
+                    Text(R(90,85,1350,45),"Commands     /     threat     ·     map     ·     town",19,Gold,false,-1);
+                    Text(R(90,144,1350,45),"> "+command+"_",23,Cream,false,-1);
+                }
+                return;
+            }
+            Frame(R(578,24,444,74),Copper,Fade(Ink,.9f));
+            Text(R(578,24,444,74),"Lantern Square",35,Cream,true);
+            Landmark(220,589,263,198,m.ticket.Active ? "Stash locked" : m.crystals>0 ? $"Stash  ·  {m.crystals} glowstone" : "Guild stash",
+                m.ticket.Active ? null : ()=>Visit(),m.crystals>0);
+            bool ready=m.hunt==Job.Ready || m.salvage==Job.Ready;
+            Landmark(561,548,237,263,ready ? "Turn in quest" : "Quest board",()=>hub=Hub.Jobs,ready);
+            Landmark(1058,649,264,247,"World map   [ M ]",OpenMap,true);
+            if (m.ExpeditionsUnlocked) Landmark(1390,548,257,347,m.ticket.Active ? "Resume contract" : "Contracts",OpenSurveys,true);
+            Fill(R(0,786,1600,114),Fade(Ink,.93f));
+            Fill(R(0,785,1600,2),Copper);
+            Button(R(52,811,275,61),"Inventory   [ I ]",m.ticket.Active ? null : ()=>Visit(View.Bag),false,20);
+            Button(R(344,811,275,61),"Character   [ C ]",m.ticket.Active ? null : ()=>Visit(View.Sheet),false,20);
+            Button(R(636,811,328,61),m.Points>0 ? $"Passives   [ P ]   +{m.Points}" : "Passives   [ P ]",OpenTraining,m.Points>0,20);
+            Button(R(981,811,275,61),"Quests   [ Q ]",()=>hub=Hub.Jobs,false,20);
+            Button(R(1273,811,275,61),"Settings   [ Esc ]",Back,false,20);
+        }
+
+        void Notices()
+        {
+            var m=Progress;
+            Frame(R(243,74,1114,746),Copper,Ink);
+            Text(R(250,97,1100,67),"Guild notices",38,Cream,true);
+            Text(R(250,175,1100,49),m.ExpeditionsUnlocked ? "The cargo is safe. The arch is open for contracts." :
+                m.HasLedger ? "The ledger names the Collector. Recover the cargo at the Sealed Vault." :
+                m.CanEnter(Contract.Spillway) ? "Meet Pell at Jade Spillway to recover the ledger." :
+                m.Cleared(Contract.Hoist) ? "Drain the Lower Sluice and forge a key at Ash Foundry, in either order." :
+                "Follow the cart stamp to East Hoist, then investigate both leads.",22,Gold);
+            for(int i=0;i<2;i++)
+            {
+                bool iron=i==0;
+                int y=249+215*i;
+                var job=iron ? m.hunt : m.salvage;
+                Frame(R(295,y,1010,194),job==Job.Ready ? Gold : Edge,Panel);
+                Monster(Habitat.For(iron ? Contract.Hoist : Contract.Foundry),0,R(314,y+44,110,110));
+                Text(R(448,y+15,548,50),iron ? "Teeth in the gears" : "The smith’s sample",26,Cream,true,-1);
+                Text(R(448,y+72,560,43),iron ? $"Kill Iron rats at East Hoist   ·   {m.rats} / {Mastery.RatGoal}" :
+                    job>=Job.Ready ? "Slag sample recovered" : "Clear Ash Foundry to recover a slag sample.",20,Ice,false,-1);
+                Text(R(448,y+124,548,42),iron ? "Reward   ·   1 raw glowstone" : "Reward   ·   50 builder XP",19,Gold,false,-1);
+                Button(R(1024,y+64,245,65),job==Job.Paid ? "Completed" : job==Job.Accepted ? "In progress" :
+                    job==Job.Ready ? "Claim reward" : "Accept quest",
+                    m.ticket.Active || job==Job.Paid || job==Job.Accepted ? null : ()=>m.TakeJob(iron,SaveTrade),true,19);
+            }
+            Button(R(345,713,395,64),"Back to town",Back);
+            Button(R(860,713,395,64),"World map",OpenMap,true);
+        }
+
+        void World()
+        {
+            var m=Progress;
+            if (!valley) valley=Resources.Load<Texture2D>("Valley");
+            Frame(R(30,103,1046,700),Copper,Ink);
+            GUI.DrawTexture(R(33,106,1040,694),valley);
+            Frame(R(35,30,344,58),Gold,Panel);
+            Text(R(35,30,344,58),"Act I    ·    Glowstone Valley",20,Gold,true);
+            Button(R(392,30,207,58),"Act II",null);
+            Button(R(612,30,207,58),"Act III",null);
+            Button(R(1260,30,303,58),"Back to town",Back);
+            void Road(int a,int b)
+            {
+                Vector2 p=pins[a],q=pins[b];
+                for(float d=14;d<Vector2.Distance(p,q)-12;d+=17)
+                {
+                    var pt=p+(q-p).normalized*d;
+                    Disc(pt,5,Ink);
+                    Disc(pt,3,m.Cleared((Contract)a) ? Gold : Muted);
+                }
+            }
+            Road(0,1); Road(1,2); Road(1,3); Road(2,4); Road(3,4); Road(4,5);
+            var preview=destination;
+            for(int i=0;i<pins.Length;i++)
+            {
+                var id=(Contract)i;
+                var p=pins[i];
+                float x=Mathf.Clamp(p.x-99,41,866);
+                bool hot=Hot(R(x,p.y-112,198,172),()=>destination=id);
+                if (hot) preview=id;
+                Color c=hot || destination==id ? Cream : m.Cleared(id) ? Mint : m.CanEnter(id) ? Gold : Muted;
+                Disc(p,16,Ink);
+                Gem(p,hot || destination==id ? 21 : 16,c);
+                Frame(R(x,p.y+19,198,42),c,destination==id ? RGB(0x733818) : Ink);
+                Text(R(x,p.y+19,198,42),Survey.Names[i],18,c,true);
+            }
+            Text(R(33,819,1040,47),"Hover to scout    ·    Select a landmark to plan a visit    ·    Green marks cleared areas",18,Cream);
+            var pool=Habitat.For(preview);
+            bool locked=!m.CanEnter(preview) || m.ticket.Active;
+            Frame(R(1090,103,476,700),Copper,Ink);
+            Text(R(1100,129,454,61),Survey.Names[(int)preview],33,Cream,true);
+            Text(R(1100,192,454,40),locked ? "Locked" : m.Cleared(preview) ? "Cleared" : "Open",20,locked ? Muted : Mint);
+            Text(R(1100,245,454,88),objectives[(int)preview],22,Cream);
+            Monster(pool,0,R(1201,343,116,116));
+            Monster(pool,1,R(1332,343,116,116));
+            Text(R(1095,471,466,45),pool.Summary,17,Mint);
+            Text(R(1095,520,466,41),conditions[(int)preview],18,Gold);
+            Text(R(1095,568,466,43),preview==Contract.Hoist && m.hunt==Job.Accepted ? $"Iron rats   {m.rats} / {Mastery.RatGoal}" :
+                preview==Contract.Foundry && m.salvage==Job.Accepted ? "Quest   ·   Retrieve slag sample" :
+                preview==Contract.Rescue ? "10 waves   ·   Unlimited retries" : "10 waves   ·   Bosses on 5 and 10",18,Ice);
+            string gate=m.ticket.Active ? "Finish the active contract first" : preview==Contract.Vault ? "Clear Jade Spillway" : preview==Contract.Spillway ? "Clear the Sluice and Foundry" : "Clear East Hoist";
+            int paid=m.Progress(preview)?.paid ?? 0;
+            Text(R(1100,621,455,43),locked ? gate : paid>0 ? $"Restart at 1   ·   Rewards resume at {paid+1}" :
+                preview!=destination ? "Click the landmark to select" : "Ready to travel",18,Muted);
+            Button(R(1124,695,407,70),locked ? "Locked" : m.Cleared(preview) ? "Revisit" : "Travel",
+                locked || preview!=destination ? null : ()=>{if(destination==Contract.Rescue) Show(Page.Story); else EnterMine(false,destination);},true,23);
+        }
+
+        void ExecuteCommand()
+        {
+            string value=command.Trim().ToLowerInvariant();
+            command="";
+            ResetFocus();
+            if (value=="threat" && !Progress.ticket.Active) EnterMine(true);
+            else if (value=="map") OpenMap();
+            else if (value=="town") hub=Hub.Square;
+        }
+
+        bool TownKeys(Keyboard kb)
+        {
+            if (page!=Page.Campaign || talents) return false;
+            if (hub==Hub.Console)
+            {
+                if (kb.enterKey.wasPressedThisFrame) ExecuteCommand();
+                else if (kb.backspaceKey.wasPressedThisFrame && command.Length>0) command=command.Substring(0,command.Length-1);
+                else if (kb.backquoteKey.wasPressedThisFrame) Back();
+                return true;
+            }
+            if (hub==Hub.Options) return false;
+            if (kb.iKey.wasPressedThisFrame) Visit(View.Bag);
+            else if (kb.cKey.wasPressedThisFrame) Visit(View.Sheet);
+            else if (kb.mKey.wasPressedThisFrame) { if(hub==Hub.Map) Back(); else OpenMap(); }
+            else if (kb.pKey.wasPressedThisFrame) OpenTraining();
+            else if (kb.qKey.wasPressedThisFrame) hub=hub==Hub.Jobs ? Hub.Square : Hub.Jobs;
+            else if (kb.backquoteKey.wasPressedThisFrame) { hub=Hub.Console; command=""; }
+            else return false;
+            ResetFocus();
+            return true;
         }
     }
 }
