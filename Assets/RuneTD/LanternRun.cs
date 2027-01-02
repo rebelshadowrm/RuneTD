@@ -93,7 +93,7 @@ namespace RuneTD
                     var data = File.ReadAllText(path);
                     var loaded = new Roster { version=0, mara=null, oren=null, hag=null, warden=null, fletch=null, cantor=null };
                     JsonUtility.FromJsonOverwrite(data, loaded);
-                    if (loaded.version==14 || loaded.version==Characters.Version)
+                    if (loaded.version>=14 && loaded.version<=Characters.Version)
                     {
                         var book=JsonUtility.FromJson<Characters>(data);
                         book.version=Characters.Version;

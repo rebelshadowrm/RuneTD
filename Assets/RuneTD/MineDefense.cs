@@ -45,6 +45,19 @@ namespace RuneTD
             Speed=Effect==Operation.Arc ? 0 : Math.Max(0,pool[Axis.ProjectileSpeed]);
             Threat=Math.Max(0,pool[Axis.Threat]);
             if (Speed==0 && Effect==Operation.Arc) trace?.Add("Chain    Instant impact");
+            if (talents!=0)
+            {
+                if (item.tree.Value(talents,Knack.Precision)>0)
+                {
+                    Hit=Defenses.Round(Hit*1.3);
+                    trace?.Add("Precision    30% more hit damage");
+                }
+                if (item.tree.Value(talents,Knack.Fortitude)>0)
+                {
+                    Health=Defenses.Round(Health*1.3);
+                    trace?.Add("Fortitude    30% more health");
+                }
+            }
             if (aug?.Rule.Attack==Operation.FasterShots)
             {
                 trace?.Add($"{aug.family}    Attack interval -{aug.Rule.Amount}%");

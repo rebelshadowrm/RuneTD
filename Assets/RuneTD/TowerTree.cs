@@ -7,7 +7,7 @@ namespace RuneTD
     public enum Tags { None=0, Weapon=1, Projectile=2, Area=4, Guard=8, Aid=16, Elemental=32, Periodic=64 }
 
     // Values are persisted. A wild draw can copy a node already on the same item.
-    public enum Knack { Punch, Sights, Masonry, Spring, Shell, Flint, Skip, Spark, Bastion, Overdrive, Furnace, Volley, Bracing }
+    public enum Knack { Punch, Sights, Masonry, Spring, Shell, Flint, Skip, Spark, Bastion, Overdrive, Furnace, Volley, Bracing, Reinforce, Calibration, Rampart, VolleyFire, Scorch, BastionPlate, Overwatch, Fortitude, Precision, HeatSink }
 
     public sealed class Trait
     {
@@ -32,16 +32,26 @@ namespace RuneTD
             new Trait("Iron tip","+2 hit damage",Tags.Weapon,0,10),
             new Trait("Long sight","+0.5 m range",Tags.Projectile,0,9),
             new Trait("Masonry","+12 health",Tags.Guard,0,10),
-            new Trait("Clockwork","Fire 0.1 s sooner",Tags.Weapon,0,7),
+            new Trait("Clockwork","Attack interval −0.1 s",Tags.Weapon,0,7),
             new Trait("Shrapnel","+1.4 m splash radius",Tags.Area,0,7),
             new Trait("Cinders","+1 burn per tick for 3 s",Tags.Elemental,0,6),
             new Trait("Ricochet","+1 primary bounce",Tags.Projectile,1,4),
             new Trait("Arc","+1 chain per contact",Tags.Elemental,1,4),
             new Trait("Buttress","+22 health",Tags.Guard,1,6),
-            new Trait("Overdrive","Fire 0.2 s sooner",Tags.Aid,1,5),
+            new Trait("Overdrive","Attack interval −0.2 s",Tags.Aid,1,5),
             new Trait("Furnace","+3 burn per tick for 3 s",Tags.Area,2,4),
             new Trait("Deadeye","+5 hit damage",Tags.Weapon,2,5),
-            new Trait("Bracing","+8 health",Tags.Weapon,0,7)
+            new Trait("Bracing","+8 health",Tags.Weapon,0,7),
+            new Trait("Reinforce","18% increased health",Tags.Weapon,1,7),
+            new Trait("Calibration","16% increased hit damage",Tags.Weapon,1,6),
+            new Trait("Rampart","+3 armor",Tags.Guard,2,4),
+            new Trait("Follow-up","+6 damage on every fourth attack",Tags.Weapon,2,6),
+            new Trait("Scorch","+2 burn per tick for 3 s",Tags.Elemental,2,5),
+            new Trait("Ironclad","+6 armor and 25% increased health",Tags.Guard,3,6),
+            new Trait("Overwatch","20% increased range and +1 bounce",Tags.Projectile,3,5),
+            new Trait("Fortitude","30% more health",Tags.Weapon,3,4),
+            new Trait("Precision","30% more hit damage",Tags.Weapon,3,4),
+            new Trait("Heat sink","+15% fire resistance and +4 armor",Tags.Weapon,3,3)
         };
 
         public Knack[] nodes;
@@ -63,70 +73,91 @@ namespace RuneTD
             }
         }
 
+        public int Rows => nodes.Length==6 ? 2 : 3;
+        public int Budget => nodes.Length/Rows;
+        const int Width=3, Depths=4;
+
+        // Roll one wildcard per column. A wildcard can duplicate any talent.
+        // Lower bands retain a small chance until the final capstone pool.
+        public static int DrawWeight(Trait trait,int depth)
+        {
+            if (depth==Depths-1) return trait.Depth==depth ? trait.Weight : 0;
+            if (trait.Depth==Depths-1) return 0;
+            int distance=depth-trait.Depth;
+            return distance< -1 ? 0 : trait.Weight*(distance==0 ? 12 : distance==1 ? 3 : 1);
+        }
+
         public static TowerTree Generate(TowerItem item)
         {
             var rnd=new Random(Convert.ToInt32(item.id.Substring(0,7),16));
-            var tree=new TowerTree { nodes=new Knack[6], links=new int[6] };
+            var tree=new TowerTree { nodes=new Knack[Width*Depths], links=new int[Width*Depths] };
             var used=new HashSet<Knack>();
-            var tags=Family(item.family);
-            int a=rnd.Next(6), b=rnd.Next(5);
-            tree.wild=(1<<a)|(1<<(b>=a ? b+1 : b));
-            for (int i=0;i<6;i++)
+            for (int col=0;col<Depths;col++)
             {
-                bool wild=tree.Wild(i);
-                int weight=0, key=-1;
-                for (int k=0;k<Pool.Length;k++)
+                tree.wild|=1<<(col*Width+rnd.Next(Width));
+                for(int row=0;row<Width;row++)
                 {
-                    var trait=Pool[k];
-                    if (trait.Depth>i/2 || (!wild && ((tags&trait.Tag)==0 || used.Contains((Knack)k)))) continue;
-                    int w=trait.Weight*(trait.Depth==i/2 ? 3 : 1);
-                    weight+=w;
-                    if (rnd.Next(weight)<w) key=k;
+                    int i=col*Width+row;
+                    bool wild=tree.Wild(i);
+                    int total=0, pick=-1;
+                    for(int k=0;k<Pool.Length;k++)
+                    {
+                        var trait=Pool[k];
+                        if (!wild && ((item.Tags&trait.Tag)==0 || used.Contains((Knack)k))) continue;
+                        int w=DrawWeight(trait,col);
+                        if (w==0) continue;
+                        total+=w;
+                        if (rnd.Next(total)<w) pick=k;
+                    }
+                    if (pick<0) throw new InvalidOperationException("No eligible tower talent");
+                    tree.nodes[i]=(Knack)pick;
+                    if (!wild) used.Add(tree.nodes[i]);
+                    if (col==0) continue;
+                    int previous=i-Width;
+                    tree.links[i]=1<<previous;
+                    int delta=row==0 ? 1 : row==Width-1 ? -1 : rnd.Next(2)*2-1;
+                    if (rnd.Next(2)==0) tree.links[i]|=1<<(previous+delta);
                 }
-                if (key<0) throw new InvalidOperationException("No eligible tower node at depth "+(i/2));
-                tree.nodes[i]=(Knack)key;
-                if (!wild) used.Add(tree.nodes[i]);
-            }
-            for (int i=2;i<6;i+=2)
-            {
-                int left=1<<(i-2), right=1<<(i-1);
-                tree.links[i]=left;
-                tree.links[i+1]=right;
-                if (rnd.Next(2)==0) tree.links[i]|=right;
-                else tree.links[i+1]|=left;
             }
             return tree;
         }
 
         public bool Valid(Tags tags)
         {
-            if (nodes==null || nodes.Length!=6 || links==null || links.Length!=6 || wild<0 || wild>=64) return false;
+            if (nodes==null || nodes.Length!=6 && nodes.Length!=Width*Depths ||
+                links==null || links.Length!=nodes.Length || (uint)wild>=(1<<nodes.Length)) return false;
             int wildCount=0;
             var used=new HashSet<Knack>();
             for (int i=0;i<nodes.Length;i++)
             {
-                if ((uint)nodes[i]>=Pool.Length || Info(i).Depth>i/2) return false;
+                if ((uint)nodes[i]>=Pool.Length) return false;
+                var trait=Info(i);
+                if (Rows==2 ? trait.Depth>i/2 || (int)nodes[i]>(int)Knack.Bracing : DrawWeight(trait,i/Rows)==0) return false;
                 if (Wild(i)) wildCount++;
-                else if ((Info(i).Tag&tags)==0 || !used.Add(nodes[i])) return false;
-                if (i<2 && links[i]!=0) return false;
-                if (i>=2)
+                else if ((trait.Tag&tags)==0 || !used.Add(nodes[i])) return false;
+                if (Rows==3 && i%Rows==Rows-1 && wildCount!=1+i/Rows) return false;
+                if (i<Rows)
                 {
-                    int previous=3<<((i/2-1)*2);
-                    if ((links[i]&~previous)!=0 || (links[i]&(1<<(i-2)))==0) return false;
+                    if (links[i]!=0) return false;
+                }
+                else
+                {
+                    int previous=((1<<Rows)-1)<<((i/Rows-1)*Rows);
+                    if ((links[i]&~previous)!=0 || (links[i]&(1<<(i-Rows)))==0) return false;
                 }
             }
-            return wildCount==2;
+            return wildCount==nodes.Length/3;
         }
 
         public int Value(int mask,Knack kind)
         {
             int result=0;
-            for(int i=0;i<6;i++) if ((mask&(1<<i))!=0 && nodes[i]==kind) result++;
+            for(int i=0;i<nodes.Length;i++) if ((mask&(1<<i))!=0 && nodes[i]==kind) result++;
             return result;
         }
 
         public int Life(int mask) => 12*Value(mask,Knack.Masonry)+22*Value(mask,Knack.Bastion)+8*Value(mask,Knack.Bracing);
-        public bool Connected(int mask,int i) => i>=0 && i<6 && (links[i]==0 || (mask&links[i])!=0);
+        public bool Connected(int mask,int i) => i>=0 && i<nodes.Length && (links[i]==0 || (mask&links[i])!=0);
     }
 
     public sealed partial class MineDefense
@@ -135,7 +166,7 @@ namespace RuneTD
         public int Chosen(TowerItem t) => choices.TryGetValue(t.id,out int bits) ? bits : 0;
         public int Unspent(TowerItem t)
         {
-            int points=Math.Min(3,Level(t)/2);
+            int points=Math.Min(t.tree.Budget,Level(t)/2);
             for(int mask=Chosen(t);mask>0;mask&=mask-1) points--;
             return points;
         }
@@ -147,7 +178,7 @@ namespace RuneTD
             int mask=Chosen(item);
             if (!item.tree.Connected(mask,index)) return "Learn a connected talent first.";
             if ((mask&(1<<index))!=0) return "Learned for this map.";
-            if (Unspent(item)<=0) return Level(item)>=6 ? "All three points spent." : "Points unlock at levels 2, 4 and 6.";
+            if (Unspent(item)<=0) return Level(item)>=item.tree.Budget*2 ? "All points spent." : "Earn one point every two tower levels.";
             return null;
         }
 

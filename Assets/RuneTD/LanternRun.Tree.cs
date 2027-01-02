@@ -11,11 +11,11 @@ namespace RuneTD
         {
             treeItem=item;
             treeFocus=0;
-            for (int i=0;i<6;i++)
+            for (int i=0;i<item.tree.nodes.Length;i++)
                 if (run.Blocked(item,i)==null) { treeFocus=i; break; }
         }
 
-        static Rect NodeRect(int i) => R(272+405*(i/2),282+139*(i%2),246,104);
+        Rect NodeRect(int i) => treeItem.tree.Rows==3 ? R(219+312*(i/3),259+102*(i%3),224,87) : R(272+405*(i/2),282+139*(i%2),246,104);
         string TreeLabel(TowerItem t) => run.Unspent(t)>0 ? "Tree +"+run.Unspent(t) : "Tree";
 
         void TreeDialog()
@@ -29,9 +29,9 @@ namespace RuneTD
             Text(R(362,118,640,52),Label(t)+"    /    Tower talents",33,Cream,true,-1);
             Text(R(364,170,650,36),t.Tags+"     ·     "+(Slot(t)==0 ? "Reserve" : "Field "+Slot(t)),20,Muted,false,-1);
             Text(R(968,120,398,48),$"Level {run.Level(t)}     ·     Points {run.Unspent(t)}",25,Mint,true,1);
-            Text(R(945,168,420,36),"Earn a point at levels 2, 4 and 6",19,Muted,false,1);
+            Text(R(945,168,420,36),tree.Rows==3 ? "Points at levels 2, 4, 6 and 8" : "Points at levels 2, 4 and 6",19,Muted,false,1);
             Flourish(800,229,1090);
-            for (int i=2;i<6;i++)
+            for (int i=tree.Rows;i<tree.nodes.Length;i++)
                 for (int j=0;j<i;j++)
                     if ((tree.links[i]&(1<<j))!=0)
                     {
@@ -40,26 +40,26 @@ namespace RuneTD
                         Beam(new Vector2(a.xMax-5,a.center.y),new Vector2(b.x+5,b.center.y),4,
                             (mask&(1<<j))!=0 ? Mint : Edge);
                     }
-            for (int i=0;i<6;i++)
+            for (int i=0;i<tree.nodes.Length;i++)
             {
                 int index=i;
                 var r=NodeRect(i);
                 bool over=Hot(r,()=>treeFocus=index);
                 bool learned=(mask&(1<<i))!=0;
                 var trait=tree.Info(i);
-                var tint=tree.Wild(i) ? wild : Gold;
+                var tint=tree.Wild(i) ? wild : trait.Depth==3 ? Mint : Gold;
                 bool ready=tree.Connected(mask,i);
                 Frame(r,over ? Cream : i==treeFocus ? Ice : learned ? Mint : ready ? tint : Edge,
                     learned ? RGB(0x183932) : i==treeFocus ? RGB(0x20394a) : Panel);
                 Gem(new Vector2(r.x+26,r.y+28),13,tint);
-                Text(R(r.x+47,r.y+11,192,34),(tree.Wild(i) ? "Wild  ·  " : "")+trait.Tag,17,tint,false,-1);
-                Text(R(r.x+9,r.y+43,228,45),trait.Name,24,ready ? Cream : Muted,true);
+                Text(R(r.x+42,r.y+8,179,34),(tree.Wild(i) ? "Wild  ·  " : "")+trait.Tag,17,tint,false,-1);
+                Text(R(r.x+6,r.y+38,r.width-12,39),trait.Name,22,ready ? Cream : Muted,true);
                 if (learned) Text(R(r.x,r.yMax-12,r.width,30),"Learned",16,Mint);
             }
             var node=tree.Info(treeFocus);
             string reason=run.Blocked(t,treeFocus);
             Frame(R(220,573,1160,150),Edge,Panel);
-            Text(R(248,586,800,41),node.Name+"    /    "+node.Effect,23,Cream,true,-1);
+            Text(R(248,586,800,41),(node.Depth==3 ? "Capstone    ·    " : "")+node.Name+"    /    "+node.Effect,21,Cream,true,-1);
             int preview=mask|(1<<treeFocus);
             var after=run.Project(t,preview);
             var example=new Defender(t) {ExtraHP=run.ExtraHealth(t,preview)};
