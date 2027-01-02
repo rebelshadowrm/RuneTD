@@ -99,7 +99,20 @@ def plan(checks, cutoff, selected):
     return candidates, kept
 
 
-def verify_release(root, rc, verify_commit):
+def published():
+    """Match the annotated source tags and uploaded Windows ZIPs on the project remote."""
+    remote = git("ls-remote", "--tags", "origin")
+    tags = {ref[10:-3]: sha for sha, ref in (line.split() for line in remote.splitlines())
+            if ref.startswith("refs/tags/") and ref.endswith("^{}")}
+    pages = subprocess.check_output(["gh", "api", "--paginate", "--slurp",
+                                     "repos/rebelshadowrm/RuneTD/releases?per_page=100"])
+    return {(r["tag_name"], tags.get(r["tag_name"]), a["digest"][7:])
+            for page in json.loads(pages) for r in page if not r["draft"]
+            for a in r["assets"] if a["name"] == "RuneTD.zip" and a["state"] == "uploaded"
+            and (a.get("digest") or "").startswith("sha256:")}
+
+
+def verify_release(root, rc, verify_commit, history=None):
     require(re.fullmatch(r"RC[0-9]{1,5}", rc), "Expected RC number")
     directory = root / "Out" / "Releases" / rc
     for folder in (directory.parent.parent, directory.parent, directory):
@@ -112,6 +125,17 @@ def verify_release(root, rc, verify_commit):
     builds = {}
     gameplay = {}
     for key in ("package", "rollback"):
+        if key == "rollback" and "tag" in record[key]:
+            prior = record[key]
+            require(int(rc[2:]) > 1 and prior["tag"] == f"RC{int(rc[2:])-1}" and
+                    re.fullmatch(r"[a-f0-9]{40}", prior["commit"]) and
+                    prior["commit"] != record["commit"] and prior["sha256"] != record["package"]["sha256"],
+                    "Expected previous candidate")
+            if history is None:
+                history = published()
+            require((prior["tag"], prior["commit"], prior["sha256"]) in history, "Missing GitHub rollback")
+            require((rc, record["commit"], record["package"]["sha256"]) in history, "RC not published")
+            break
         path = root / "Out"
         parts = record[key]["path"].split("/")
         for name in parts:
@@ -127,8 +151,9 @@ def verify_release(root, rc, verify_commit):
                     archive.namelist().count("RuneTD_Data/globalgamemanagers") == 1, "Missing or duplicate build files")
             gameplay[key] = hashlib.sha256(archive.read(ASSEMBLY)).hexdigest()
             builds[key] = hashlib.sha256(archive.read("RuneTD_Data/globalgamemanagers")).hexdigest()
-    require(builds["package"] != builds["rollback"] or gameplay["package"] != gameplay["rollback"],
-            "No distinct rollback build")
+    if "rollback" in builds:
+        require(builds["package"] != builds["rollback"] or gameplay["package"] != gameplay["rollback"],
+                "No distinct rollback build")
     cutoff = record["evidence"]
     require(re.fullmatch(STAMP, cutoff), "Invalid evidence ID")
     checks = root / "Out" / "Checks"
@@ -145,7 +170,7 @@ def verify_release(root, rc, verify_commit):
     row = json.loads((checks / cutoff / "run.json").read_text(encoding="utf8"))
     require(row.get("build_data") == builds["package"], "Evidence is from a different build")
     # Only the original candidate predates recording the gameplay DLL in a replay.
-    if rc != "RC1" or "gameplay" in row or builds["package"] == builds["rollback"]:
+    if rc != "RC1" or "gameplay" in row or builds["package"] == builds.get("rollback"):
         require(row.get("gameplay") == gameplay["package"], "Gameplay assembly does not match evidence")
     return cutoff, [digest(manifest), proof], set(selected)
 
