@@ -55,7 +55,7 @@ static class CheckBuilders
         Expect(Atlas.Nodes.All(x=>x.Notable || x.Links.Count>=2),"Only notables may end a path");
         var fresh=new Mastery();
         int bow=Atlas.Nodes.FindIndex(x=>x.Name=="Longbow");
-        Expect(fresh.Steps(Builder.Fletch,bow)==6 && fresh.Steps(Builder.Oren,bow)==9,"Longbow follows its limbs");
+        Expect(fresh.Steps(Builder.Fletch,bow)==8 && fresh.Steps(Builder.Oren,bow)==9,"Longbow follows its limbs");
         for(int i=0;i<size;i++)
             for(int j=0;j<i;j++)
             {
@@ -66,6 +66,24 @@ static class CheckBuilders
         {
             Expect(Enumerable.Range(0,size).Count(i=>fresh.Available(role,i))==2,"Two exits");
             Expect(Guild.Order.Where(other=>other!=role).All(other=>fresh.Steps(role,Guild.Region(other)*4)>8),"No start shortcuts");
+            for(int side=0;side<2;side++)
+            {
+                int root=Guild.Region(role)*4+side,goal=root+2;
+                int entry=Atlas.FirstRoad+Guild.Region(role)*8+side*4;
+                Expect(Atlas.Nodes[root].Links.Count==2 && fresh.Steps(role,goal)==4,"Each start forks with a four-point road");
+                var fast=new Mastery {xp=200};
+                foreach(int i in new[]{root,entry,entry+1,goal})
+                    Expect(fast.Learn(role,i),"Highway to "+goal);
+                int one=Atlas.Nodes[root].Links.Single(i=>i!=entry);
+                int two=Atlas.Nodes[one].Links.Single(i=>i!=root);
+                int three=Atlas.Nodes[two].Links.Single(i=>i!=one);
+                var focused=new Mastery {xp=250};
+                foreach(int i in new[]{root,one,two,three,goal})
+                    Expect(focused.Learn(role,i),"Specialization to "+goal);
+                var stat=Atlas.Nodes[one].Stat;
+                Expect(fast.roads.Length==2 && focused.roads.Length==0 &&
+                    focused.Increase(stat)>fast.Increase(stat),"Travel trades combat power for attributes");
+            }
             Expect(fresh.Attribute(role,Aptitude.Command)+fresh.Attribute(role,Aptitude.Precision)+fresh.Attribute(role,Aptitude.Attunement)==40,"Equal budgets");
             var path=new Mastery {xp=size*50};
             var queue=new System.Collections.Generic.Queue<int>(Enumerable.Range(0,24).Where(i=>fresh.Available(role,i)));
@@ -80,12 +98,21 @@ static class CheckBuilders
             path.learned[1]=path.learned[0];
             Expect(!path.ValidPath(role),"Duplicate node rejected");
         }
-        int leaf=Atlas.Nodes[10].Links.First(i=>i>=24);
+        foreach(var n in Atlas.Nodes.Where(n=>n.Stat==Focus.Travel))
+            foreach(int j in n.Links.Where(j=>Atlas.Nodes[j].Stat==Focus.Travel))
+                Expect(!n.Links.Intersect(Atlas.Nodes[j].Links).Any(k=>Atlas.Nodes[k].Stat==Focus.Travel),"Triangle on highway");
+        var old=new Mastery {xp=200,passives=5,learned=new[]{Atlas.FirstRoad},roads=new[]{Aptitude.Precision}};
+        Expect(!old.ValidPath(Builder.Mara),"No legacy shortcuts");
+        old.MigrateOpenings(Builder.Mara);
+        Expect(old.Points==3 && old.ValidPath(Builder.Mara) && old.Has(Gift.Hearth) && !old.Has(Gift.Plate) &&
+            old.Attribute(Builder.Mara,Aptitude.Precision)==20,"Refund stranded nodes and preserve valid choices");
+        int branch=Atlas.Nodes[8].Links.Single(i=>Atlas.Nodes[i].Stat==Focus.Periodic);
+        int leaf=Atlas.Nodes[branch].Links.Single(i=>i!=8);
         var starter=new Mastery {xp=150};
-        Expect(starter.Learn(Builder.Hag,8) && starter.Learn(Builder.Hag,10) &&
+        Expect(starter.Learn(Builder.Hag,8) && starter.Learn(Builder.Hag,branch) &&
             !starter.Learn(Builder.Hag,leaf,()=>false) && starter.Points==1 &&
-            starter.Learn(Builder.Hag,leaf) && starter.Increase(Focus.Periodic)==40,"Additive periodic bonus");
-        Expect(starter.Refund(Builder.Hag,10,()=>true)!=null && starter.Refund(Builder.Hag,leaf,()=>false)!=null &&
+            starter.Learn(Builder.Hag,leaf) && starter.Increase(Focus.Periodic)==55,"Additive periodic bonus");
+        Expect(starter.Refund(Builder.Hag,branch,()=>true)!=null && starter.Refund(Builder.Hag,leaf,()=>false)!=null &&
             starter.Coins==20 && starter.Knows(leaf) && starter.Refund(Builder.Hag,leaf,()=>true)==null &&
             starter.Coins==17 && starter.Points==1,"Connected refunds and failed save rollback");
         var road=new Mastery {xp=150};
@@ -142,7 +169,7 @@ static class CheckBuilders
             Expect(second.PreviewCraft(gear,SupplyKind.Scrap)==null && gear.Rarity==Quality.Magic &&
                 m.Scrap==2,"No magic downgrades on towers or runes");
             m.xp+=50;
-            Expect(!m.Learn(who,node+1) && m.Learn(who,node+3) && roster.IsValid(),"Branch");
+            Expect(!m.Learn(who,node+1) && !m.Learn(who,node+3) && m.Learn(who,Atlas.FirstRoad+Guild.Region(who)*8+4) && roster.IsValid(),"Branch");
         }
         Expect(Guild.Order.Select(roster.For).Distinct().Count()==6,"Separate builders");
         roster.hag.passives=1;

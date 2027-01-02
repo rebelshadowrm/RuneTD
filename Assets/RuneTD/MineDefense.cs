@@ -341,6 +341,8 @@ namespace RuneTD
                 Element type=element=="Fire" ? Element.Fire : element=="Lightning" ? Element.Lightning :
                     element=="Ice" ? Element.Ice : element=="Mystic" ? Element.Mystic : Element.Physical;
                 int resistance=e.Habitat==null ? 0 : e.Resistance(type), pen=0;
+                if (type==Element.Fire || type==Element.Lightning || type==Element.Ice)
+                    boost+=Mastery.Increase(Focus.Elemental);
                 if (type==Element.Fire)
                 {
                     boost+=Mastery.Increase(Focus.Flame)+Mastery.Increase(periodic ? Focus.Ignite : Focus.FireHit);

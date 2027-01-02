@@ -176,7 +176,7 @@ namespace RuneTD
             if (survey) Add(Axis.Range,25,"Oren");
             if (warden) Add(Axis.Health,10,"Warden");
             if (m==null) return;
-            Add(Axis.Hit,m.Bonus(Gift.Powder)+m.Bonus(Gift.Bastion)+(type!=null ? m.Bonus(Gift.Inscription,2) : 0),"Builder");
+            Add(Axis.Hit,m.Bonus(Gift.Powder)+m.Bonus(Gift.Bastion),"Builder");
             Add(Axis.Range,m.Bonus(Gift.Reach,12)+(m.Has(Discipline.Watch) ? 30 : 0),"Builder");
             Add(Axis.Interval,-m.Bonus(Gift.Draw),"Builder");
             Add(Axis.Fourth,m.Fourth+(m.Has(Discipline.Crossfire) ? 8 : 0),"Builder");

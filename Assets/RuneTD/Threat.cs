@@ -115,7 +115,7 @@ namespace RuneTD
                 if (ally==null || other.MaxHP-other.HP>ally.MaxHP-ally.HP) ally=other;
             }
             if (ally==null) return;
-            ApplyAid(d,ally,rule.amount+Mastery.Bonus(Gift.Salve,2),ally.Ward==0 ? rule.ward+(Mastery.Has(Discipline.Chorus) ? 5 : 0) : 0);
+            ApplyAid(d,ally,rule.amount,ally.Ward==0 ? rule.ward+(Mastery.Has(Discipline.Chorus) ? 5 : 0) : 0);
         }
 
         internal void Strike(Crawler e,Defender d,bool secondary)

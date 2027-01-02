@@ -955,12 +955,24 @@ namespace RuneTD
             Check(Fixture(roster,Builder.Oren).xp==230 && Fixture(roster,Builder.Oren).Progress(Contract.Foundry).runs==1 &&
                 Fixture(roster,Builder.Oren).pack.FindTower(arrow.id).rolls.Length==4 && speaker.mute,"Foundry persisted");
             Tap(890,837); yield return null;
-            foreach (int node in new[]{4,6,7})
+            int firstHit=Atlas.Nodes[5].Links.First(id=>Atlas.Nodes[id].Stat==Focus.Damage);
+            int secondHit=Atlas.Nodes[firstHit].Links.First(id=>id!=5);
+            int thirdHit=Atlas.Nodes[secondHit].Links.First(id=>id!=firstHit);
+            foreach (int node in new[]{firstHit,secondHit,thirdHit,7})
             {
                 var pos=NodePosition(node);
                 Tap((int)pos.x,(int)pos.y); yield return null;
                 Tap((int)passiveCard.x+470,(int)passiveCard.yMax-42); yield return null;
             }
+            foreach(int id in new[]{thirdHit,7})
+            {
+                var pos=NodePosition(id);
+                Tap((int)pos.x,(int)pos.y); yield return null;
+            }
+            Check(refunds.Count==2 && Progress.Has(Gift.Powder),"Preview two allocations without charging");
+            Capture("refundPlan");
+            Back(); yield return null;
+            Check(talents && refunds.Count==0 && Progress.Has(Gift.Powder),"Escape cancels the group");
             Tap(790,841); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).Has(Gift.Powder),"Survey cluster");
             foreach (var destination in new[]{Contract.Spillway,Contract.Vault})
@@ -1056,9 +1068,9 @@ namespace RuneTD
                 "Ascendancy refund");
             Tap((int)passiveCard.x+470,(int)passiveCard.yMax-42); yield return null;
             CenterAtlas(); yield return null;
-            var travel=NodePosition(Atlas.FirstRoad+8);
+            var travel=NodePosition(Atlas.FirstRoad+12);
             Tap((int)travel.x,(int)travel.y); yield return null;
-            Check(inspected==Atlas.FirstRoad+8 && !travelChoice.HasValue,"Choose a road stat");
+            Check(inspected==Atlas.FirstRoad+12 && !travelChoice.HasValue,"Choose a road stat");
             Tap((int)passiveCard.x+104,(int)passiveCard.y+106); yield return null;
 
             Tap((int)passiveCard.x+470,(int)passiveCard.yMax-42); yield return null;
@@ -1294,6 +1306,14 @@ namespace RuneTD
             var refunded=Fixture(LoadRoster(),Builder.Oren);
             Check(refunded.Points==3 && refunded.Spent==0 && refunded.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,
                 "Refund old paths without losing sockets");
+            priorBook.version=18;
+            oldBuilder.learned=new[]{Atlas.FirstRoad+8};
+            oldBuilder.roads=new[]{Aptitude.Command};
+            File.WriteAllText(profile,JsonUtility.ToJson(priorBook));
+            var rerouted=Fixture(LoadRoster(),Builder.Oren);
+            Check(rerouted.Points==1 && rerouted.Has(Gift.Reach) && !rerouted.Has(Gift.Draw) &&
+                rerouted.Attribute(Builder.Oren,Aptitude.Command)==15 && rerouted.Coins==oldBuilder.Coins &&
+                rerouted.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,"Reprice v18 paths and preserve road, gold and socket");
             const string future = "{\"version\":999}";
             File.WriteAllText(profile,future);
             roster = LoadRoster();

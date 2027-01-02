@@ -37,8 +37,8 @@ namespace RuneTD
         void CenterAtlas()
         {
             var direction=AxisVector(Guild.Region(builder));
-            zoom=Mathf.Abs(direction.y)>.9f ? .60f : .75f;
-            atlasCenter=mapWindow.center-direction*255*zoom;
+            zoom=Mathf.Abs(direction.y)>.9f ? .575f : .69f;
+            atlasCenter=mapWindow.center-direction*328*zoom;
         }
 
         static Vector2 AxisVector(int region)
@@ -56,10 +56,10 @@ namespace RuneTD
         void ZoomAtlas(float next,Vector2 pivot)
         {
             if (inspected!=NoNode) ClearSelection();
-            next=Mathf.Clamp(next,.114f,2.1f);
+            next=Mathf.Clamp(next,.104f,2.1f);
             atlasCenter=pivot+(atlasCenter-pivot)*(next/zoom);
             zoom=next;
-            if (next<=.114f) atlasCenter=mapWindow.center;
+            if (next<=.104f) atlasCenter=mapWindow.center;
             ResetFocus();
         }
 
@@ -94,7 +94,7 @@ namespace RuneTD
         {
             Focus.Travel=>RGB(0xbcaa87),
             Focus.Cold=>RGB(0x72ecff),
-            Focus.Fire or Focus.FirePierce or Focus.Flame or Focus.FireHit or Focus.Ignite or
+            Focus.Elemental or Focus.Fire or Focus.FirePierce or Focus.Flame or Focus.FireHit or Focus.Ignite or
                 Focus.BurnTime or Focus.Fireburst or Focus.Area=>RGB(0xff8438),
             Focus.Attunement or Focus.Lightning or Focus.StormHit or Focus.StormPierce or
                 Focus.Shock or Focus.Chain=>RGB(0x618fff),

@@ -10,6 +10,20 @@ static class CheckRunes
         if (!ok) throw new Exception("Rune rules: "+note);
     }
 
+    static int TotalDamage(RuneBase? rune,string notable)
+    {
+        var m=new Mastery();
+        if (notable!=null) m.learned=new[]{Atlas.Nodes.FindIndex(n=>n.Name==notable)};
+        var game=new MineDefense(Builder.Mara,m);
+        var tower=game.Pack.towers.First();
+        Check(game.Place(tower,new Point(356,469)),"element test setup");
+        if (rune.HasValue) Check(game.Pack.Preview(game.Pack.Add(rune.Value).id,tower.id).Confirm(),"element socket");
+        var enemy=new Crawler{Health=500,Number=1,Progress=4};
+        game.Enemies.Add(enemy);
+        for(int i=0;i<10;i++) game.Resolve(game.At(0),enemy,game.Stats(tower));
+        return 500-enemy.Health;
+    }
+
     public static void Run(string json)
     {
         var data=new JavaScriptSerializer().Deserialize<RuneCatalog>(json);
@@ -78,6 +92,13 @@ static class CheckRunes
         Check(second.Shock>shock.Rule.Amount,"Storm branch affects Shock");
         Check(g.Pack.Preview(fire.id,t.id).Confirm(),"Return Ignite to Cadence host");
         Check(g.Stats(t).BurnCount==9 && g.Stats(t).BurnPeriod==25,"Duration adds ticks without modifying Cadence");
+        int baseFire=TotalDamage(RuneBase.Fireburst,null), baseArc=TotalDamage(RuneBase.Chain,null);
+        Check(TotalDamage(RuneBase.Fireburst,"Kiln Heart")>baseFire &&
+            TotalDamage(RuneBase.Chain,"Forked Sky")>baseArc &&
+            TotalDamage(RuneBase.Fireburst,"Prismatic Star")>baseFire &&
+            TotalDamage(RuneBase.Chain,"Prismatic Star")>baseArc &&
+            TotalDamage(null,"Prismatic Star")==TotalDamage(null,null) &&
+            TotalDamage(RuneBase.Chain,"Kiln Heart")==baseArc,"Elemental specialization and physical isolation");
         Console.WriteLine("Rune catalog, spread, timing, conversion, useful damage and assist checks passed");
     }
 }

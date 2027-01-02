@@ -100,6 +100,8 @@ namespace RuneTD
                             foreach(var c in book.entries) c.progress.MigrateTree(c.role);
                         if (loaded.version<18)
                             foreach(var c in book.entries) c.progress.MigrateVows(c.role);
+                        if (loaded.version<19)
+                            foreach(var c in book.entries) c.progress.MigrateOpenings(c.role);
                         book.version=Characters.Version;
                         if (!book.IsValid()) continue;
                         recoveredBackup=path!=source;
@@ -214,7 +216,7 @@ namespace RuneTD
                         }
                         loaded.version=Roster.Version;
                     }
-                    foreach(var role in Guild.Order) { loaded.For(role)?.MigrateTree(role); loaded.For(role)?.MigrateVows(role); }
+                    foreach(var role in Guild.Order) { loaded.For(role)?.MigrateTree(role); loaded.For(role)?.MigrateVows(role); loaded.For(role)?.MigrateOpenings(role); }
                     if (!loaded.IsValid()) continue;
                     recoveredBackup = !migrate && path != source;
                     old=loaded;
