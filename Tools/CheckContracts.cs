@@ -89,6 +89,7 @@ static class CheckContracts
         Check(replay.Finished && m.xp==110 && m.clears==1 && m.Progress(Contract.Hoist).runs==1 &&
             m.Progress(Contract.Hoist).paid==0 && roster.IsValid(),"Persistent outcome");
         Check(m.CanEnter(Contract.Sluice) && m.CanEnter(Contract.Foundry) && !m.CanEnter(Contract.Spillway),"fork");
+        FoundryFirst(who);
         var alternate=new Mastery {rescued=true,clears=1};
         alternate.contracts.Add(new ContractRecord {contract=Contract.Hoist,runs=1});
         alternate.contracts.Add(new ContractRecord {contract=Contract.Foundry,runs=1});
@@ -100,6 +101,41 @@ static class CheckContracts
         Check(m.Learn(who,Guild.Region(who)*4+1),"Spend Hoist level");
         Check(m.pack.Preview(chain.id,bounce.id).Confirm(),"Chain on Bounce");
         Sluice(who,roster,arrow,tank);
+    }
+
+    static void FoundryFirst(Builder who)
+    {
+        var m=new Mastery {clears=1};
+        m.ClaimRescue();
+        m.contracts.Add(new ContractRecord {contract=Contract.Hoist,runs=1});
+        m.xp+=60;
+        m.Learn(who,Guild.Region(who)*4);
+        m.Learn(who,Guild.Region(who)*4+1);
+        var arrow=m.pack.Add(TowerBase.Arrow);
+        m.pack.Add(TowerBase.Cannon);
+        var bounce=m.pack.Add(TowerBase.Bounce);
+        var tank=m.pack.Add(TowerBase.Vanguard);
+        m.pack.Preview(m.pack.Add(RuneBase.Fireburst).id,arrow.id).Confirm();
+        m.pack.Preview(m.pack.Add(RuneBase.Haste).id,arrow.id).Confirm();
+        m.pack.Preview(m.pack.Add(RuneBase.Chain).id,bounce.id).Confirm();
+        m.TakeJob(false,()=>true);
+        var g=new MineDefense(who,m,false,Contract.Foundry);
+        Formation(g);
+        Check(g.Place(tank,new Point(710,584)),"Foundry first setup");
+        for(int wave=1;wave<=10;wave++)
+        {
+            if (wave==4)
+            {
+                var rare=m.pack.towers.First(t=>t.family==TowerBase.Arrow && t.Rarity==Quality.Rare);
+                Check(g.Place(rare,new Point(356,469)),"Fifth tower from the Foundry");
+            }
+            g.Start();
+            for(int i=0;i<500;i++) g.Tick();
+            Check(g.Cargo>0 && g.Phase==Phase.Report,"Foundry first "+who+" wave "+wave);
+            g.Prepare();
+        }
+        Check(!m.CanEnter(Contract.Spillway) && m.salvage==Mastery.Job.Ready &&
+            m.TakeJob(false,()=>true) && !m.TakeJob(false,()=>true) && m.xp==220,"slag sample");
     }
 
     static void Sluice(Builder who,Roster roster,TowerItem arrow,TowerItem tank)

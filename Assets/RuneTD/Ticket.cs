@@ -20,7 +20,7 @@ namespace RuneTD
         public Outcome state;
         public Contract site;
         public Risk risks;
-        public int tier, wave;
+        public int tier, wave, seed;
         public bool spent;
         public List<TowerMark> marks=new List<TowerMark>();
         public List<CombatSlice> history=new List<CombatSlice>();
@@ -75,7 +75,7 @@ namespace RuneTD
             var t=m.ticket;
             if (save==null || !t.Active || !t.Valid(m)) return null;
             var game=new MineDefense(who,m,false,t.site) {
-                Route=t.Route, Wave=t.wave, RetrySpent=t.spent || t.state==Outcome.Retry,
+                Route=t.Route, Plan=SurveyPlan(t), Wave=t.wave, RetrySpent=t.spent || t.state==Outcome.Retry,
                 ticket=t, persist=save
             };
             if (t.history!=null) game.History.AddRange(t.history);
@@ -97,7 +97,7 @@ namespace RuneTD
 
         Ticket Snapshot(int next,Outcome state)
         {
-            var t=new Ticket { wave=next,state=state,site=Mission,risks=Route.Risks,tier=Route.Tier,spent=RetrySpent };
+            var t=new Ticket { seed=ticket.seed,wave=next,state=state,site=Mission,risks=Route.Risks,tier=Route.Tier,spent=RetrySpent };
             if (t.Active) t.history.AddRange(History);
             if (t.Active)
                 foreach(var d in Records)

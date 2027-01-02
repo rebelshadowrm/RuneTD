@@ -122,27 +122,34 @@ namespace RuneTD
 
         internal Crawler Spawn()
         {
-            bool boss=BossWave && Spawned==Size-1;
+            var role=Drill ? SpawnRole.Ground : Plan.At(Wave,Spawned);
+            bool boss=role==SpawnRole.Leader;
             int hp=Drill ? 23 : boss ? 86 : Wave<=2 ? 8 : Wave==3 ? 10 : 15+2*(Wave-4);
-            bool ranged=Drill ? Spawned%2==1 : boss || (!Returning && Wave>=7 && Spawned%5==2);
-            bool sapper=Returning && !boss && Spawned%(Mission==Contract.Sluice ? 3 : 4)==2;
+            bool ranged=Drill ? Spawned%2==1 : boss || role==SpawnRole.Shooter || role==SpawnRole.Visitor;
+            bool sapper=Returning && role==SpawnRole.Shooter;
             if (Returning)
             {
                 hp=boss ? (Wave==5 ? 62 : 104) : 13+Wave*2+(sapper ? 4 : 0);
                 if (Mission==Contract.Sluice) hp+=boss ? 26 : 4;
-                if (Mission==Contract.Foundry) hp+=boss ? 40 : 8;
+                if (Mission==Contract.Foundry)
+                {
+                    // A party arriving straight from the Hoist has neither the
+                    // guaranteed Chime nor the Sluice's Payload support.
+                    bool early=!Paid && !Mastery.Cleared(Contract.Sluice);
+                    hp+=early ? (boss ? 12 : 3) : (boss ? 40 : 8);
+                }
                 if (Mission==Contract.Spillway) hp+=boss ? 45 : 10;
                 if (Mission==Contract.Vault) hp+=boss ? 62 : 13;
-                ranged=boss || sapper;
+                if (role==SpawnRole.Visitor && (Mission!=Contract.Sluice || Spawned%3==2)) hp+=4;
             }
             var habitat=Habitat.For(Mission);
-            if (Paid && Route.Has(Risk.Migration) && !boss && Spawned%4==2)
+            if (role==SpawnRole.Visitor)
             {
                 habitat=Habitat.For(habitat.Guest);
-                ranged=true;
                 sapper=true;
             }
-            var enemy=new Crawler { Map=Map, Habitat=habitat,
+            if (role==SpawnRole.Elite) hp*=2;
+            var enemy=new Crawler { Map=Map, Habitat=habitat, Elite=role==SpawnRole.Elite,
                 Health=hp,MaxHealth=hp,Number=Spawned+1,Boss=boss,Reverse=Reversed,
                 Sapper=sapper,RangedBody=ranged,Attack=ranged ? Attack.Spit : Attack.Slash,Hateful=Drill };
             if (!Drill) enemy.Arm(boss ? habitat.Leader : ranged ? habitat.Shooter : habitat.Melee,CreatureRank);
