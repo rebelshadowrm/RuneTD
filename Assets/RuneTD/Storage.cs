@@ -41,7 +41,7 @@ namespace RuneTD
             var rune=item as RuneItem;
             if (rune!=null && !string.IsNullOrEmpty(rune.towerId)) return "Move the tower with its sockets.";
             if (tower!=null && src==pack && !pack.towers.Exists(t=>t!=tower && t.Required<=Level))
-                return "Keep one usable tower for the next contract.";
+                return "Keep one usable tower for the next chapter.";
             int index=src.towers.IndexOf(tower);
             var original=new List<RuneItem>(src.runes);
             var attached=src.runes.FindAll(r=>tower!=null ? r.towerId==tower.id : r==rune);

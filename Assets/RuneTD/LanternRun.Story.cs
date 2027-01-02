@@ -9,15 +9,15 @@ namespace RuneTD
 
         static string StoryLabel(Mastery m) => m.AwaitingPell ? "Speak to Pell" :
             m.NeedsTraining ? "Read the ledger" : m.NeedsEnding ? "Return the cargo" :
-            m.rescued ? "Contracts" : "Answer Pell";
+            m.rescued ? "Campaign" : "Answer Pell";
 
         void ChoosePath(int side)
         {
-            var m=roster.For(builder);
+            var m=Progress;
             if (!m.Specialize(builder,side)) return;
             Save();
             if (!saved) { m.discipline=Discipline.None; return; }
-            Show(PendingStory(m,Page.Builders));
+            Show(PendingStory(m,Page.Campaign));
         }
 
         void Ledger()
@@ -27,7 +27,7 @@ namespace RuneTD
             Text(R(409,104,969,65),"The sunken ledger",41,Gold,true,-1);
             Text(R(411,177,960,90),"Pell found your survey stamp beside every missing cart. The Collector\nforged the orders and hid the glowstone beneath the old counting house.",24,Cream,false,-1);
             Flourish(800,292,1115);
-            Text(R(194,309,1212,57),Guild.Titles[(int)builder]+"    /    Choose a specialization",29,Ice,true);
+            Text(R(194,309,1212,57),CharacterName+"    /    Choose a specialization",29,Ice,true);
             for (int i=0;i<2;i++)
             {
                 int x=220+594*i, side=i;
@@ -45,11 +45,11 @@ namespace RuneTD
         void FinishStory()
         {
             if (line==0) { line=1; return; }
-            var m=roster.For(builder);
+            var m=Progress;
             if (!m.ReturnCargo()) return;
             Save();
             if (!saved) { m.returnedCargo=false; return; }
-            Show(Page.Builders);
+            Show(Page.Campaign);
             OpenTraining();
         }
 
@@ -62,7 +62,7 @@ namespace RuneTD
             Text(R(358,629,859,113),line==0 ?
                 "Every last cart, right here in his vault. He fed the beetles\nglowstone dust to keep us off the roads. We can light the\nlamps again tonight." :
                 "The crew is home. Trails of dust still draw swarms to the old\ncrossings. Pell has marked the worst stretches on your map.\nGo back when you're ready.",24,Cream,false,-1);
-            Text(R(358,767,810,55),"Campaign reward    ·    One passive point and expedition access",20,Ice,false,-1,true);
+            Text(R(358,767,810,55),"Campaign reward    ·    One passive point and contract access",20,Ice,false,-1,true);
             Button(R(1220,628,223,74),line==0 ? "Next" : "Claim reward",Primary,true,21);
             Button(R(1220,721,223,59),"Leave for now",Back,false,17);
         }

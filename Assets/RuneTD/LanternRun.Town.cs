@@ -17,7 +17,7 @@ namespace RuneTD
 
         void Visit()
         {
-            var town=MineDefense.VisitTown(builder,roster.For(builder));
+            var town=MineDefense.VisitTown(builder,Progress);
             if (town==null) return;
             Show(Page.Town);
             run=town;
@@ -171,7 +171,7 @@ namespace RuneTD
             Text(R(66,203,630,40),"Left-click a stack to move it between stash and inventory.",18,Muted);
             for(int i=0;i<SupplyCount;i++) StockCell(i,R(67+126*i,256,118,104),true);
             if (SupplyCount==2)
-                Text(R(338,254,339,108),"Keep spare currency here.\nOnly carried stacks travel\nwith you into a contract.",18,Muted,false,-1);
+                Text(R(338,254,339,108),"Keep spare currency here.\nOnly carried stacks travel\nwith you into a chapter.",18,Muted,false,-1);
             Flourish(379,397,502);
             Text(R(65,414,626,43),"Crafting slot",23,Gold,true);
             var target=R(300,467,155,160);
@@ -230,9 +230,9 @@ namespace RuneTD
             Button(R(130,795,278,59),$"Crack glowstone   ×{crystals}",crystals==0 ? null : ()=>{
                 tradeNote=run.Mastery.Crack(SaveTrade) ? "+1 Seedstone    ·    +1 Twinshard" : "Could not crack glowstone.";
             },crystals>0,19);
-            Text(R(421,788,868,70),Instruction ?? (tab==Shelf.Currency ? "Clear a contract to bring back raw glowstone." :
+            Text(R(421,788,868,70),Instruction ?? (tab==Shelf.Currency ? "Clear a new chapter to bring back raw glowstone." :
                 "Click to move gear    ·    Right-click currency to craft"),19,Ice);
-            Button(R(1310,795,231,59),"Contracts   ›",Back,false,20);
+            Button(R(1310,795,231,59),"Campaign   ›",Back,false,20);
         }
     }
 }

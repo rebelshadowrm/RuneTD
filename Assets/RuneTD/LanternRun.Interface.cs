@@ -188,7 +188,7 @@ namespace RuneTD
         {
             if (page==Page.Arrival) { Arrival(); return; }
             if (page==Page.Story) { Answer(); return; }
-            if (page!=Page.Builders) GUI.DrawTexture(Full,tavern,ScaleMode.ScaleAndCrop);
+            if (page!=Page.Creation) GUI.DrawTexture(Full,tavern,ScaleMode.ScaleAndCrop);
             if (page == Page.Title)
             {
                 Gem(new Vector2(800,36),21,Ice);
@@ -196,30 +196,14 @@ namespace RuneTD
                 Gem(new Vector2(835,36),10,Gold);
                 Text(R(0,47,1600,120),"Rune TD",97,Cream,true);
                 Flourish(800,181,392);
-                Button(R(555,809,302,69),HasCompany ? "Continue" : "New Game",Primary,true,28);
-                if (HasCompany) Button(R(647,741,306,57),"Replay opening",()=>{
-                    previewStory=true;
-                    Show(Page.Arrival);
-                });
+                Button(R(555,809,302,69),"Enter tavern",Primary,true,28);
                 Button(R(873,809,172,69),"Quit",Quit,false,23);
             }
-            else if (page == Page.Builders)
-            {
-                CompanyChoice();
-                if (previewStory)
-                {
-                    Button(R(412,809,343,66),"Exit preview",Back);
-                    Button(R(776,809,395,66),"Answer Pell",Primary,true,24);
-                    return;
-                }
-                Button(R(1192,809,327,66),"Practice   •   Threat",()=>EnterMine(true));
-                Button(R(81,809,242,66),"Back",Back);
-                int points = roster.For(builder).Points;
-                Button(R(412,809,343,66),points > 0 ? $"Talents  (+{points})" : "Talents",OpenTraining);
-                Button(R(776,809,395,66),StoryLabel(roster.For(builder)),Primary,true,24);
-            }
+            else if (page==Page.List) CharacterList();
+            else if (page==Page.League) Standard();
+            else if (page==Page.Creation) CompanyChoice();
             else if (page==Page.Town) Town();
-            else if (page==Page.Contracts) Contracts();
+            else if (page==Page.Campaign) Contracts();
             else if (page==Page.Surveys) SurveyBoard();
             else if (page==Page.Homecoming) Homecoming();
             else if (page==Page.Ledger) Ledger();

@@ -65,6 +65,7 @@ namespace RuneTD
 
         void OnDestroy()
         {
+            BindKeyboard(null);
             foreach(var image in portraits) if (image) Destroy(image);
         }
 
@@ -78,15 +79,8 @@ namespace RuneTD
 
         static Vector2 Seal(int i) => new Vector2(550+100*i,752);
 
-        bool HasCompany => Array.Exists(Guild.Order,b=>roster.For(b).pack.towers.Count>0);
-        bool previewStory;
         float sceneTime;
-
-        void FinishOpening()
-        {
-            if (previewStory) Show(Page.Title);
-            else Begin();
-        }
+        void FinishOpening() => Begin();
 
         const float DoorTime=1.45f, ArrivalEnd=3.05f, WalkEnd=1.95f;
         static readonly Vector2[] Seats={
@@ -163,7 +157,12 @@ namespace RuneTD
                 if (!answering || i!=active)
                 {
                     bool lit=!answering && i==active;
-                    Actor(i,Seats[i],0,134,i>=3,lit);
+                    if (lit && chosenClass && Guild.Order[i]==builder)
+                    {
+                        float t=Mathf.SmoothStep(0,1,(Time.unscaledTime-pickedAt)*4);
+                        Actor(i,Seats[i]+new Vector2(i<3 ? 42 : -42,34)*t,1,134+45*t,i>=3,true);
+                    }
+                    else Actor(i,Seats[i],0,134,i>=3,lit);
                     if (!answering)
                     {
                         var mark=Seats[i]+new Vector2(0,-141);
@@ -193,27 +192,36 @@ namespace RuneTD
         void CompanyChoice()
         {
             PrepareCompany();
-            int chosen=Array.IndexOf(Guild.Order,builder), preview=chosen;
+            int chosen=chosenClass ? Array.IndexOf(Guild.Order,builder) : -1, preview=chosen;
             for(int i=0;i<6;i++)
             {
                 int n=i;
-                Action pick=()=>builder=Guild.Order[n];
+                Action pick=()=>SelectClass(n);
                 bool over=Hot(R(Seats[i].x-59,Seats[i].y-150,118,151),pick);
                 if (Hot(Square(Seal(i),86),pick) || over) preview=i;
             }
             DrawRoom(preview,false);
-            var color=Banner(preview/2);
-            var who=Guild.Order[preview];
-            Frame(R(286,12,1028,157),Copper,Ink);
-            Portrait(preview,R(296,21,139,139));
-            Text(R(458,26,340,44),Guild.Titles[(int)who],30,color,true,-1);
-            Text(R(795,32,492,35),Guild.Regions[preview/2]+"    /    "+Themes[preview],18,Gold,false,1);
-            Fill(R(459,78,822,1),Edge);
-            Text(R(458,83,832,72),Passives[preview],21,Cream,false,-1);
+            if (preview>=0)
+            {
+                var color=Banner(preview/2);
+                var who=Guild.Order[preview];
+                Frame(R(286,12,1028,157),Copper,Ink);
+                Portrait(preview,R(296,21,139,139));
+                Text(R(458,26,340,44),Guild.Classes[(int)who],30,color,true,-1);
+                Text(R(795,32,492,35),Guild.Regions[preview/2]+"    /    "+Themes[preview],18,Gold,false,1);
+                Fill(R(459,78,822,1),Edge);
+                Text(R(458,83,832,72),Passives[preview],21,Cream,false,-1);
+            }
+            else
+            {
+                Frame(R(484,39,632,83),Copper,Ink);
+                Text(R(484,39,632,83),"Choose a class",38,Cream,true);
+            }
             Frame(R(501,601,610,67),Edge,Ink);
-            Text(R(516,604,580,58),HasCompany && !previewStory ? "Choose a builder" : "“I need a builder! Who’ll come down the mine?”",22,Cream,true);
+            Text(R(516,604,580,58),"“I need a builder! Who’ll come down the mine?”",22,Cream,true);
             Fill(R(0,692,1600,208),Fade(Ink,.91f));
             Fill(R(0,692,1600,2),Copper);
+            NameBar();
             for(int i=0;i<6;i++)
             {
                 float size=i==preview ? 84 : 72;
@@ -289,15 +297,15 @@ namespace RuneTD
                 Frame(R(98,595,1404,285),Copper,Ink);
                 Portrait(speaking ? n : 6,R(speaking ? 1228 : 118,614,245,245));
                 float x=speaking ? 144 : 403;
-                Text(R(x,620,800,49),speaking ? Guild.Titles[(int)builder] : "Pell, the miner",32,Gold,true,-1);
+                Text(R(x,620,800,49),speaking ? CharacterName : "Pell, the miner",32,Gold,true,-1);
                 string words=speaking ? Answers[n] : line==1 ?
                     "The cart’s by the old shaft. Beetles everywhere.\nIf I can’t get that glowstone out tonight, the night shift\nwill have to climb back up without lamps." :
                     "There they are! Take my Arrow tower. The crystal inside\nturns it toward the beetles and fires on its own.\nSet it on the trail or the ridge while I dig.";
                 Text(R(x,678,1028,108),words,25,Cream,false,-1);
-                Button(R(x,796,269,60),line==0 ? "Next" : line==1 ? "To the mine" : previewStory ? "End preview" : "Take the Arrow",Primary,true);
+                Button(R(x,796,269,60),line==0 ? "Next" : line==1 ? "To the mine" : "Take the Arrow",Primary,true);
             }
             else Button(R(1216,674,205,61),"Skip walk",Primary,true);
-            Button(R(walking ? 1216 : line==0 ? 433 : 692,walking ? 754 : 796,205,walking ? 52 : 60),previewStory ? "Exit preview" : "Skip story",FinishOpening);
+            Button(R(walking ? 1216 : line==0 ? 433 : 692,walking ? 754 : 796,205,walking ? 52 : 60),"Skip story",FinishOpening);
         }
     }
 }

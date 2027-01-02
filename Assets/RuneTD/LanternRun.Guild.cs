@@ -24,11 +24,11 @@ namespace RuneTD
 
         void Training()
         {
-            var m=roster.For(builder);
+            var m=Progress;
             int start=Guild.Region(builder);
             Frame(R(48,41,1504,816),Copper,Ink);
             Emblem(builder,R(89,72,98,98));
-            Text(R(212,73,770,57),$"{Guild.Titles[(int)builder]}    ·    Level {m.Level}",34,Cream,true,-1);
+            Text(R(212,73,770,57),$"{CharacterName}    ·    Level {m.Level}",34,Cream,true,-1);
             Text(R(214,127,1200,44),m.discipline!=Discipline.None ?
                 Quests.Title(m.discipline)+"    ·    "+Quests.Lesson(m.discipline) :
                 $"Start in {Guild.Regions[start]}   ·   Learn a marked gift or follow a connected path.",19,Muted,false,-1);
@@ -71,9 +71,9 @@ namespace RuneTD
 
         void CloseRescue()
         {
-            var m=roster.For(builder);
+            var m=Progress;
             if (!m.ClaimRescue(()=>{ Save(); return saved; })) return;
-            Show(Page.Builders);
+            Show(Page.Campaign);
             OpenTraining();
         }
 
@@ -103,12 +103,12 @@ namespace RuneTD
             var who=line==1 ? volunteer : 6;
             Frame(R(85,555,1430,316),Copper,Ink);
             Portrait(who,R(107,580,232,232));
-            Text(R(371,583,796,48),line==1 ? Guild.Titles[(int)builder] : "Pell, the miner",30,Gold,true,-1);
+            Text(R(371,583,796,48),line==1 ? CharacterName : "Pell, the miner",30,Gold,true,-1);
             string words=line==0 ?
                 "This survey stamp was on the King's shell. Fresh cuts, too.\nSomeone laid a trail of glowstone all the way to the hoist." :
                 line==1 ? Guild.Replies[(int)builder] :
                 line==2 ? "Back in town, we can crack this stone safely. See the\nseed inside? Whole, the stone powers a tower. Give\nthe seam a tap to free what grew inside." :
-                "At the contract board, press I for your town stash.\nRight-click Seedstone, then click a glowing item to make\nit magic. Twinshard adds a second modifier.";
+                "On the campaign map, press I for your town stash.\nRight-click Seedstone, then click a glowing item to make\nit magic. Twinshard adds a second modifier.";
             Text(R(371,642,799,111),words,24,Cream,false,-1);
             Text(R(371,772,811,48),line==3 ? "+1 Seedstone     +1 Twinshard     +1 builder level     +1 passive point" :
                 "Rescue reward    /    Glowstone and one builder level",21,Ice,false,-1,true);

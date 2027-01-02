@@ -403,7 +403,7 @@ namespace RuneTD
             Text(R(574,6,170,53),$"{run.Kills} / {run.Size} slain",21,Cream,false,-1);
             Text(R(748,6,172,53),run.Brace ? "Cart  +  Brace" : "Cart",21,Ice,false,1,true);
             for (int i=0;i<3;i++) Gem(new Vector2(950+35*i,33),20,run.Cargo>i ? Ice : Edge);
-            Text(R(1043,6,235,53),$"{builder}   ·   Lv {run.Mastery.Level}",20,Gold,true);
+            Text(R(1043,6,235,53),$"{CharacterName}   ·   Lv {run.Mastery.Level}",20,Gold,true);
             Button(R(1292,8,108,49),speed+"×",()=>speed=speed==1 ? 2 : 1);
             Button(R(1406,8,182,49),"Pause   Esc",()=>paused=true);
             Frame(R(1278,64,322,642),Edge,Panel);
@@ -531,9 +531,9 @@ namespace RuneTD
                 : run.Drill ? "Practice complete. Temporary towers stay here."
                 : run.Returning ? (run.BuilderXP>0 ? $"+{run.BuilderXP} builder XP    ·    Level {run.Mastery.Level}    ·    {run.Mastery.Points} points available\n" : "")+run.Reward
                 : "Quarry King defeated   •   Cadence fits an Augment socket.\n"+run.Reward,21,Gold);
-            bool replay=run.Finished && PendingStory(run.Mastery,Page.Builders)==Page.Builders;
+            bool replay=run.Finished && PendingStory(run.Mastery,Page.Campaign)==Page.Campaign;
             Button(R(417,632,332,65),replay ? "Replay" : "Main Menu",replay ? Restart : LeaveField);
-            Button(R(760,632,418,65),run.Finished ? (replay ? "Return to Tavern" : StoryLabel(run.Mastery)) : "Retry Wave",Next,true,23);
+            Button(R(760,632,418,65),run.Finished ? (replay ? "Return to campaign" : StoryLabel(run.Mastery)) : "Retry Wave",Next,true,23);
         }
     }
 }
