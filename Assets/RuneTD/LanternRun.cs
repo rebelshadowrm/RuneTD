@@ -93,9 +93,10 @@ namespace RuneTD
                     var data = File.ReadAllText(path);
                     var loaded = new Roster { version=0, mara=null, oren=null, hag=null, warden=null, fletch=null, cantor=null };
                     JsonUtility.FromJsonOverwrite(data, loaded);
-                    if (loaded.version==Characters.Version)
+                    if (loaded.version==14 || loaded.version==Characters.Version)
                     {
                         var book=JsonUtility.FromJson<Characters>(data);
+                        book.version=Characters.Version;
                         if (!book.IsValid()) continue;
                         recoveredBackup=path!=source;
                         return book;
@@ -425,6 +426,7 @@ namespace RuneTD
             else if (treeItem!=null) treeItem=null;
             else if (reviewing) reviewing=false;
             else if (transfer != null) transfer = null;
+            else if (talents && classOpen) classOpen=false;
             else if (talents) talents = false;
             else if (paused) paused = false;
             else if (pendingDelete!=null) pendingDelete=null;
@@ -504,6 +506,7 @@ namespace RuneTD
                 if (placing==null || moved || mouse.leftButton.wasPressedThisFrame)
                     pointer=(p-Offset)/Scale;
                 float wheel=mouse.scroll.ReadValue().y;
+                if (talents) MapInput(mouse,wheel);
                 if (packOpen && !meterOpen && !inspecting && !swapping && treeItem==null && !paused && transfer==null && wheel!=0) ScrollPack(wheel>0 ? -1 : 1);
                 if (mouse.leftButton.wasPressedThisFrame) { ClickAt(pointer); return; }
                 if (mouse.rightButton.wasPressedThisFrame) { if (!RightAt(pointer) && page!=Page.Town) Back(); return; }

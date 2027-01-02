@@ -51,6 +51,30 @@ static class CheckBuilders
 
     public static void Run()
     {
+        Expect(Atlas.Nodes.Count==450,"Atlas size");
+        foreach(var role in Guild.Order)
+        {
+            var path=new Mastery {xp=22500};
+            for(int step=0;step<450;step++)
+            {
+                int id=Enumerable.Range(0,450).First(i=>path.Available(role,i));
+                Expect(path.Learn(role,id),"Reach every region");
+            }
+            Expect(path.ValidPath(role) && path.Points==0,"All linked and correctly priced");
+            path.learned[1]=path.learned[0];
+            Expect(!path.ValidPath(role),"Duplicate node rejected");
+        }
+        var starter=new Mastery {xp=150};
+        Expect(starter.Learn(Builder.Hag,8) && starter.Learn(Builder.Hag,10) &&
+            !starter.Learn(Builder.Hag,24,()=>false) && starter.Points==1 &&
+            starter.Learn(Builder.Hag,24) && starter.Increase(Focus.Periodic)==40,"Additive periodic bonus");
+        var local=new StatPool();
+        local.Add(Axis.Hit,10,"Base");
+        local.Local(Axis.Hit,50);
+        local.Add(Axis.Hit,5,"Level");
+        local.Increase(Axis.Hit,20,"Rune");
+        local.Increase(Axis.Hit,30,"Builder");
+        Expect(local[Axis.Hit]==30,"Local then additive");
         var book=new Characters();
         Expect(book.Create("Aster",Builder.Hag,()=>true),"First Hag");
         var first=book.Current;
@@ -88,6 +112,19 @@ static class CheckBuilders
         Expect(Guild.Order.Select(roster.For).Distinct().Count()==6,"Separate builders");
         roster.hag.passives=1;
         Expect(!roster.IsValid(),"Disconnected profile");
+        var hag=new Mastery {xp=100,passives=(1<<8)|(1<<9)};
+        var test=new MineDefense(Builder.Hag,hag);
+        var item=hag.pack.towers[0];
+        Expect(test.Place(item,new Point(510,222)) && test.Stats(item).Period==10,"No passive tick haste");
+        var unit=test.At(0);
+        var enemy=new Crawler {Health=500,MaxHealth=500,Progress=5};
+        test.Enemies.Add(enemy);
+        for(int i=0;i<2;i++) test.Resolve(unit,enemy,test.Stats(item));
+        for(int i=0;i<20;i++) test.PulseEffects();
+        Expect(unit.Meter.damage[(int)Delivery.Fateweave]==5,"Four ticks at +25 percent");
+        unit.HP-=10;
+        for(int i=0;i<4;i++) test.ApplyAid(unit,unit,1,0,true);
+        Expect(unit.HP==unit.MaxHP-5,"Fractional heals");
         Echo(false);
         Echo(true);
         Console.WriteLine("Six profiles, connected paths, capped stagger and periodic effects passed");

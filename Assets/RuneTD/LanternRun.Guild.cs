@@ -8,65 +8,179 @@ namespace RuneTD
         int inspected;
         static Color Banner(int region) => region==0 ? Gold : region==1 ? Ice : RGB(0xdda0ff);
 
+        Vector2 atlasCenter,panStart,panOrigin;
+        float zoom,rotation;
+        bool classOpen,panning;
+        Texture2D disc;
+        readonly Vector2[] positions=new Vector2[Atlas.Nodes.Count];
+        static readonly Rect mapWindow=R(22,116,1556,534);
+        static readonly string[] glyphs={"+","A","◆","R","◎","∿","+","F","C","L","M"};
+
         void OpenTraining()
         {
             talents=true;
+            classOpen=panning=false;
             inspected=Guild.Region(builder)*4;
+            rotation=(90-120*Guild.Region(builder))*Mathf.Deg2Rad;
+            CenterAtlas();
             ResetFocus();
         }
 
-        static Vector2 NodePosition(int node)
+        void CenterAtlas()
         {
-            int column=node/4, side=node%4;
-            float x=346+454*column+(side==0 ? -150 : side==3 ? 150 : 0);
-            return new Vector2(x,side==1 ? 295 : side==2 ? 519 : 407);
+            atlasCenter=new Vector2(521,380);
+            zoom=1.12f;
+        }
+
+        Vector2 NodePosition(int id)
+        {
+            var n=Atlas.Nodes[id];
+            float x=(float)n.X,y=(float)n.Y, c=Mathf.Cos(rotation),s=Mathf.Sin(rotation);
+            return atlasCenter+new Vector2(x*c-y*s,x*s+y*c)*zoom;
+        }
+
+        void ZoomAtlas(float next,Vector2 pivot)
+        {
+            next=Mathf.Clamp(next,.128f,2.1f);
+            atlasCenter=pivot+(atlasCenter-pivot)*(next/zoom);
+            zoom=next;
+            ResetFocus();
+        }
+
+        void MapInput(UnityEngine.InputSystem.Mouse mouse,float wheel)
+        {
+            if (mouse.leftButton.wasReleasedThisFrame) panning=false;
+            if (classOpen) return;
+            if (panning && mouse.leftButton.isPressed)
+            {
+                atlasCenter=panOrigin+pointer-panStart;
+                ResetFocus();
+            }
+            if (wheel!=0 && mapWindow.Contains(pointer))
+                ZoomAtlas(zoom*(wheel>0 ? 1.24f : 1/1.24f),pointer);
+        }
+
+        void Disc(Vector2 point,float radius,Color color)
+        {
+            if (!disc)
+            {
+                var pixels=new Color32[64*64];
+                for(int y=0;y<64;y++)
+                for(int x=0;x<64;x++)
+                    pixels[64*y+x]=Fade(Color.white,Mathf.Clamp01(32-Vector2.Distance(new Vector2(x,y),new Vector2(31.5f,31.5f))));
+                disc=SpritePixels(64,64,pixels);
+            }
+            GUI.color=color;
+            GUI.DrawTexture(Square(point,radius*2),disc);
+            GUI.color=Color.white;
+        }
+
+        void DrawAtlas()
+        {
+            var m=Progress;
+            Hot(mapWindow,()=>{panStart=pointer; panOrigin=atlasCenter; panning=true;});
+            for(int i=0;i<positions.Length;i++) positions[i]=NodePosition(i);
+            for(int i=0;i<positions.Length;i++)
+            {
+                var node=Atlas.Nodes[i];
+                var p=positions[i];
+                if (!In(mapWindow,-500*zoom).Contains(p)) continue;
+                foreach(int j in node.Links)
+                {
+                    if (j>=i) continue;
+                    bool active=m.Knows(i) && m.Knows(j);
+                    Beam(p,positions[j],active ? 4 : 2,active ? Gold : RGB(0x49404a));
+                }
+                if (i/4==Guild.Region(builder) && i%4<2)
+                    Beam(atlasCenter,p,4,m.Knows(i) ? Gold : Banner(node.Region));
+            }
+            float crest=Mathf.Clamp(61*zoom,10,88);
+            if (mapWindow.Contains(atlasCenter))
+            {
+                Disc(atlasCenter,crest+9,Copper);
+                Disc(atlasCenter,crest+6,Ink);
+                Emblem(builder,Square(atlasCenter,crest*2));
+            }
+            int tip=-1;
+            for(int i=0;i<positions.Length;i++)
+            {
+                var p=positions[i];
+                if (!mapWindow.Contains(p)) continue;
+                var node=Atlas.Nodes[i];
+                bool major=node.Notable;
+                float radius=Mathf.Clamp(zoom*(major ? 25 : 15),major ? 5 : 3,major ? 36 : 24);
+                bool known=m.Knows(i), available=m.Available(builder,i);
+                Color tint=Banner(node.Region);
+                int id=i;
+                bool over=!classOpen && Hot(Square(p,2*radius+4),()=>{inspected=id;});
+                if (over) tip=i;
+                if (known || over || i==inspected || available)
+                    Disc(p,radius+Mathf.Min(9,radius*.45f),Fade(known ? Gold : tint,.18f));
+                if (major) Gem(p,radius*1.72f,known ? Gold : Copper);
+                Disc(p,radius,over ? Cream : known ? Gold : available ? tint : Color.Lerp(Edge,tint,.32f));
+                if (radius<6) continue;
+                Disc(p,radius-2,known ? RGB(0x774020) : RGB(0x101420));
+                if (radius>=13)
+                    Text(Square(p,2*radius),known ? "✓" : glyphs[(int)node.Stat],(int)radius,
+                        known ? Cream : available ? tint : Fade(tint,.7f),false,0,true);
+                else Disc(p,radius*.42f,known ? Gold : tint);
+                if (i==inspected || over) Ring(p,radius+4,over ? Cream : Ice);
+            }
+            if (tip<0 || panning) return;
+            var hover=Atlas.Nodes[tip];
+            Vector2 pos=positions[tip];
+            float x=pos.x>1100 ? pos.x-491 : pos.x+41,y=Mathf.Clamp(pos.y-66,119,522);
+            Frame(R(x,y,450,124),Copper,Ink);
+            Text(R(x+10,y+9,430,40),hover.Name,24,Gold,true);
+            Text(R(x+10,y+46,430,37),hover.Effect,18,Cream);
+            Text(R(x+10,y+81,430,33),Guild.Regions[hover.Region]+(hover.Notable ? "   ·   Notable" : ""),17,Banner(hover.Region));
+        }
+
+        void ClassPanel()
+        {
+            Fill(mapWindow,Fade(Ink,.86f));
+            Frame(R(267,147,1066,466),Copper,Ink);
+            Emblem(builder,R(742,174,116,116));
+            Text(R(290,300,1020,39),Guild.Classes[(int)builder]+"    ·    "+Guild.Regions[Guild.Region(builder)],26,Gold,true);
+            Text(R(290,345,1020,69),Passives[Array.IndexOf(Guild.Order,builder)],21,Cream);
+            for(int i=0;i<2;i++)
+            {
+                var path=Quests.Path(builder,i);
+                int x=294+517*i;
+                var c=Progress.Has(path) ? Gold : Edge;
+                Frame(R(x,423,495,110),c,Panel);
+                Text(R(x+6,429,483,39),Quests.Title(path)+(Progress.Has(path) ? "   ·   Chosen" : ""),22,Gold,true);
+                Text(R(x+6,468,483,56),Quests.Lesson(path),17,Cream);
+            }
+            Text(R(292,548,1016,44),"Choose one specialization at the sunken ledger. It costs no passive points.",19,Muted);
         }
 
         void Training()
         {
             var m=Progress;
-            int start=Guild.Region(builder);
-            Frame(R(48,41,1504,816),Copper,Ink);
-            Emblem(builder,R(89,72,98,98));
-            Text(R(212,73,770,57),$"{CharacterName}    ·    Level {m.Level}",34,Cream,true,-1);
-            Text(R(214,127,1200,44),m.discipline!=Discipline.None ?
-                Quests.Title(m.discipline)+"    ·    "+Quests.Lesson(m.discipline) :
-                $"Start in {Guild.Regions[start]}   ·   Learn a marked gift or follow a connected path.",19,Muted,false,-1);
-            Text(R(1035,82,458,77),$"{m.Points} passive point{(m.Points==1 ? "" : "s")}",30,Gold,true,1);
-            Flourish(800,189,1404);
-            for (int i=0;i<3;i++)
-                Text(R(126+454*i,206,440,40),Guild.Regions[i]+(start==i ? "   ·   Start" : ""),22,Banner(i),true);
-            for (int i=0;i<Grid.Names.Length;i++)
-                for (int j=0;j<i;j++)
-                    if (Grid.Linked(i,j))
-                    {
-                        Beam(NodePosition(i),NodePosition(j),7,Panel);
-                        Beam(NodePosition(i),NodePosition(j),3,m.Has((Gift)i) && m.Has((Gift)j) ? Gold : Edge);
-                    }
-            for(int i=0;i<Grid.Names.Length;i++)
-            {
-                int node=i;
-                Vector2 p=NodePosition(i);
-                bool over=Hot(R(p.x-75,p.y-42,150,119),()=>inspected=node);
-                bool learned=m.Has((Gift)i), available=Grid.Open(builder,m.passives,i);
-                Color trim=learned ? Gold : available ? Banner(i/4) : RGB(0x57647a);
-                if (inspected==node || over) Ring(p,47,over ? Cream : Ice);
-                Gem(p,58,trim);
-                Gem(p,48,learned ? RGB(0x844b20) : Panel);
-                if (learned) Gem(p,22,Gold);
-                else Text(Square(p,53),available ? "+" : "·",28,trim,true);
-                Fill(R(p.x-76,p.y+47,152,32),Ink);
-                Text(R(p.x-76,p.y+47,152,32),Grid.Names[i],18,learned || available ? Cream : Muted,false,0,true);
-            }
-            Frame(R(94,623,1412,185),Edge,Panel);
-            Text(R(130,640,810,55),Grid.Names[inspected],29,Gold,true,-1);
-            Text(R(130,698,810,40),Grid.Effects[inspected],22,Cream,false,-1);
-            bool known=m.Has((Gift)inspected), open=Grid.Open(builder,m.passives,inspected);
-            Text(R(130,746,810,37),known ? "Learned for this builder" : !open ? "Learn a connected gift to reach this one." :
-                m.Points>0 ? "Costs 1 point. This choice is permanent." : "Gain a builder level to earn another point.",18,Muted,false,-1);
-            Button(R(950,680,284,70),known ? "Learned" : "Learn gift",
-                open && m.Points>0 ? ()=>{ if (m.Learn(builder,inspected)) Save(); } : null,true,22);
+            Fill(Full,RGB(0x080d16));
+            DrawAtlas();
+            Frame(R(13,9,1574,105),Copper,Ink);
+            Text(R(42,16,616,48),CharacterName+"    ·    "+Guild.Classes[(int)builder],27,Cream,true,-1);
+            Text(R(43,63,571,38),$"Level {m.Level}    /    {Guild.Regions[Guild.Region(builder)]}    /    {m.Points} passive points",19,Gold,false,-1);
+            Button(R(655,35,261,54),classOpen ? "Class   ▴" : "Class   ▾",()=>{classOpen=!classOpen;panning=false;});
+            Button(R(939,35,74,54),"−",()=>ZoomAtlas(zoom/1.35f,mapWindow.center));
+            Button(R(1023,35,74,54),"+",()=>ZoomAtlas(zoom*1.35f,mapWindow.center));
+            Button(R(1108,35,197,54),"Whole tree",()=>{zoom=.128f; atlasCenter=mapWindow.center; classOpen=false;});
+            Button(R(1318,35,224,54),"Starting area",()=>{CenterAtlas();classOpen=false;});
+            if (classOpen) ClassPanel();
+            Fill(R(0,650,1600,250),Ink);
+            var n=Atlas.Nodes[inspected];
+            Frame(R(25,656,1550,167),Edge,Panel);
+            Text(R(63,663,850,50),n.Name+"    /    "+Guild.Regions[n.Region],26,Gold,true,-1);
+            Text(R(63,712,850,46),n.Effect,23,Cream,false,-1);
+            bool known=m.Knows(inspected), open=m.Available(builder,inspected);
+            Text(R(63,766,850,40),known ? "Allocated" : !open ? "Follow a connected path to reach this node." :
+                m.Points>0 ? "Costs 1 passive point. This choice is permanent." : "Gain a level to earn another point.",18,Muted,false,-1);
+            Button(R(950,680,284,70),known ? "Allocated" : "Allocate",
+                open && m.Points>0 && !classOpen ? ()=>m.Learn(builder,inspected,SaveTrade) : null,true,22);
             Button(R(1249,680,218,70),"Done",Back);
+            Text(R(0,835,1600,44),"Drag to pan     ·     Scroll to zoom     ·     Select a node to inspect it     ·     Gold paths are learned",19,Muted);
         }
 
         void CloseRescue()

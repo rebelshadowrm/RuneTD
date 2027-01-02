@@ -24,10 +24,19 @@ namespace RuneTD
             echoes.Add(echo);
         }
 
+        // Retain fractional healing between small pulses on this tower.
+        int Healing(Defender source,int amount)
+        {
+            if (amount==0) return 0;
+            int scaled=amount*(100+Mastery.Increase(Focus.Healing))+source.healingCarry;
+            source.healingCarry=scaled%100;
+            return scaled/100;
+        }
+
         internal void ApplyAid(Defender source,Defender target,int heal,int ward,bool periodic=false)
         {
             if (target.HP<=0) return;
-            int restored=Math.Min(heal,target.MaxHP-target.HP);
+            int restored=Math.Min(Healing(source,heal),target.MaxHP-target.HP);
             target.HP+=restored;
             source.WaveAid+=restored;
             source.Meter.healed+=restored;
@@ -65,7 +74,7 @@ namespace RuneTD
                 for(int i=0;i<Expedition.Capacity;i++)
                 {
                     var d=At(i);
-                    if (d!=null && d.HP>0) d.HP=Math.Min(d.MaxHP,d.HP+(Mastery.Has(Discipline.Hymn) ? 5 : 2));
+                    if (d!=null && d.HP>0) d.HP=Math.Min(d.MaxHP,d.HP+Healing(d,Mastery.Has(Discipline.Hymn) ? 5 : 2));
                 }
 
             // Fixed-duration boons gain ticks. Stagger instead pays a fixed debt

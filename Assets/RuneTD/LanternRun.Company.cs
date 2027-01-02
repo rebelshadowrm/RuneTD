@@ -66,6 +66,7 @@ namespace RuneTD
         void OnDestroy()
         {
             BindKeyboard(null);
+            if (disc) Destroy(disc);
             foreach(var image in portraits) if (image) Destroy(image);
         }
 
