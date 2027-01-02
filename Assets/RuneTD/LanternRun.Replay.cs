@@ -532,6 +532,7 @@ namespace RuneTD
             Check(page==Page.Campaign && !talents && hub==Hub.Square,"Free return to town");
             Tap(790,841); yield return null;
             Check(page==Page.Campaign && talents && Fixture(roster,Builder.Oren).Level==2 && Fixture(roster,Builder.Oren).Points==1,"First point");
+            Check(vocation && illustrated==Builder.Oren && vocation.width>=480,"Surveyor artwork");
             Capture("classPath");
             ZoomAtlas(0,mapWindow.center); yield return null;
             Check(zoom<.1f,"Whole atlas");
@@ -1144,6 +1145,10 @@ namespace RuneTD
                     }
                     Tap(385,282); yield return null;
                     Check(!talents && Fixture(roster,Builder.Hag).Points==1,"Click to claim once");
+                    Tap(790,841); yield return null;
+                    Check(talents && vocation && illustrated==Builder.Hag && !Progress.ExpeditionsUnlocked,"Hag artwork");
+                    Capture("hagPath");
+                    Tap(1339,714); yield return null;
                 }
                 var again=LoadRoster();
                 Check(page==Page.Campaign && Fixture(again,Builder.Hag).clears==attempt+1 && Fixture(again,Builder.Hag).xp==50 &&

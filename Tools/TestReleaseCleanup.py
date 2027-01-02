@@ -151,7 +151,7 @@ class CleanupTest(unittest.TestCase):
     def test_story_and_town_frames_are_registered_and_protected(self):
         manifest = self.proof / "run.json"
         row = json.loads(manifest.read_text())
-        for name in "door approach reply request handoff crystal glowstone market smith cutter".split():
+        for name in "door approach reply request handoff crystal glowstone market smith cutter hagPath".split():
             picture = self.proof / (name + ".png")
             picture.write_bytes(name.encode())
             row["files"][picture.name] = cleanup.digest(picture)
