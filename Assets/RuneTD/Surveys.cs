@@ -62,12 +62,17 @@ namespace RuneTD
             Finished ? Reward : $"Tier {Route.Tier}    ·    {Route.Prize} Grit and a rare Arrow on victory\n"+
                 (RetrySpent ? "No retries left." : "One retry left for this expedition.");
 
+        // Seed zero belongs to old tickets. Their wave order remains authored.
+        static WavePlan SurveyPlan(Ticket t) =>
+            new WavePlan(t.site,t.seed,20*t.tier,t.Route.Has(Risk.Migration));
+
         public static MineDefense Book(Builder who,Mastery m,Survey route,Func<bool> save)
         {
             if (m.Refusal(route)!=null || save==null) return null;
             var previous=m.ticket;
-            m.ticket=new Ticket {site=route.Site,tier=route.Tier,risks=route.Risks,wave=1,state=Outcome.Ready};
-            var game=new MineDefense(who,m,false,route.Site) { Route=route, ticket=m.ticket, persist=save };
+            int seed=previous.seed==int.MaxValue ? 1 : previous.seed+1;
+            m.ticket=new Ticket {seed=seed,site=route.Site,tier=route.Tier,risks=route.Risks,wave=1,state=Outcome.Ready};
+            var game=new MineDefense(who,m,false,route.Site) { Route=route, Plan=SurveyPlan(m.ticket), ticket=m.ticket, persist=save };
             m.stock[(int)SupplyKind.Scrap]-=route.Tier;
             if (save()) return game;
             m.ticket=previous;

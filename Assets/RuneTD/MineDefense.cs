@@ -139,7 +139,8 @@ namespace RuneTD
         }
 
         public bool Finished => (Drill || Wave == LastWave) && Cargo > 0 && Phase == Phase.Report;
-        public int Size => Drill ? 6 : 4 + Wave;
+        public WavePlan Plan { get; private set; }
+        public int Size => Drill ? 6 : Plan.Count(Wave);
         public event Action<Defender, Point, int, bool> Hit;
         public event Action<bool> Breach;
 
@@ -156,6 +157,9 @@ namespace RuneTD
             Brace = builder == Builder.Mara;
             if (Pack.towers.Count==0) Pack.Add(TowerBase.Arrow);
             cycle=Returning ? Mastery.Progress(Mission)?.runs ?? 0 : Mastery.clears;
+            // Keep the first campaign clear and the rescue tutorial authored.
+            int seed=Returning && cycle>0 ? cycle : 0;
+            Plan=new WavePlan(mission,seed,1+(int)mission);
             Drops=new Loot(Pack.towers[0].id,cycle,Mission,Mastery);
             if (Drill)
             {

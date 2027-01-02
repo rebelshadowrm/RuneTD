@@ -33,7 +33,7 @@ namespace RuneTD
         public Moveset Moves {get; private set;}
         public EnemyMove Move {get; private set;}
         public int AttackLimit => RankLevel>=3 ? 4 : Moves!=null && !RangedBody ? 1 : 2;
-        public bool RangedBody;
+        public bool RangedBody, Elite;
         public void Arm(Moveset moves,int rank)
         {
             Moves=moves;

@@ -239,6 +239,7 @@ namespace RuneTD
             if (run.Mission==Contract.Foundry && run.Phase==Phase.Plan)
                 hint=run.Wave==1 ? "Enemies enter from the east. Guard the smith to earn crafting supplies." :
                     run.Wave==2 ? "Open Inventory. Right-click Seedstone, then click a glowing common tower or rune." :
+                    run.Wave==4 && !run.Mastery.Cleared(Contract.Sluice) ? "Deploy the rare Arrow from your inventory before the Kiln Drake arrives." :
                     run.Wave==4 ? "Filter for Rare in Inventory. Compare your new Arrow with your own work." :
                     run.BossWave ? $"{run.BossName} approaches from the east. Defend the smith." :
                     "Use Grit on a four-affix rare to recover a Starshard. Your gear keeps its tree and sockets.";
@@ -257,6 +258,8 @@ namespace RuneTD
                     case 10: hint="The Quarry King follows the pack. If he reaches the cart, the rescue fails."; break;
                 }
             }
+            if (!run.Paid && run.Mission==Contract.Sluice && run.Plan.Seeded && run.Wave>=3 && run.Phase==Phase.Plan && !run.BossWave)
+                hint="Watch the banks for Spray newts. Their positions change on repeat visits.";
             if (run.Paid)
                 hint=$"Tier {run.Route.Tier}    ·    +{run.Route.HealthPercent}% health    ·    Risks   {run.Route.Risks}    ·    "+
                     (run.RetrySpent ? "No retries left" : "One retry left")+
@@ -355,9 +358,9 @@ namespace RuneTD
                 bool ranged=e.RangedBody;
                 float gait=e.Windup>0 ? 0 : Mathf.Abs(Mathf.Sin(e.Age*.75f));
                 Monster(e.Habitat,e.Boss ? 2 : ranged ? 1 : 0,
-                    Square(pos-Vector2.up*(14+5*gait),e.Boss ? 111 : 69),e.Reverse);
-                if (e.Windup>0 || e.Boss || ranged) Text(R(pos.x-85,pos.y-87,170,30),
-                    e.Windup>0 && e.Moves!=null ? e.Move.Name : e.Boss ? run.BossName : ranged ? e.Habitat.Ranged : e.Habitat.Ground,16,Tint(e.Element),false,0,true);
+                    Square(pos-Vector2.up*(14+5*gait),e.Boss ? 111 : e.Elite ? 93 : 69),e.Reverse);
+                if (e.Windup>0 || e.Boss || e.Elite || ranged) Text(R(pos.x-85,pos.y-87,170,30),
+                    e.Windup>0 && e.Moves!=null ? e.Move.Name : e.Boss ? run.BossName : e.Elite ? "Elite "+e.Habitat.Ground : ranged ? e.Habitat.Ranged : e.Habitat.Ground,16,e.Elite ? Gold : Tint(e.Element),false,0,true);
                 Bar(R(pos.x-31,pos.y-54,62,10),(float)e.Health/e.MaxHealth,e.Fire!=null ? Gold : e.ShockUntil>run.Clock ? Ice : Red);
             }
             foreach (var e in run.Enemies)

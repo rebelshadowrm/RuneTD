@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using RuneTD;
 
 static class CheckSurveys
@@ -62,7 +63,14 @@ static class CheckSurveys
         g.Start();
         old.Start();
         Check(old.Phase==Phase.Plan && m.ticket.state==Outcome.Retry,"stale session");
+        var planned=g.Plan;
         g=MineDefense.Resume(Builder.Oren,m,save);
+        for(int wave=1;wave<=10;wave++)
+        {
+            Check(g.Plan.Count(wave)==planned.Count(wave),"resume size");
+            for(int i=0;i<planned.Count(wave);i++)
+                Check(g.Plan.At(wave,i)==planned.At(wave,i),"resume lineup");
+        }
         g.Spawned=2;
         Check(g.Route.Has(Risk.Migration) && g.Spawn().Habitat.Site==Contract.Spillway,"resume visitors");
         g.Spawned=0;
@@ -116,8 +124,47 @@ static class CheckSurveys
         Console.WriteLine("Tier 3 late recovery, interruptions, exhaustion, stale checkpoints and payouts passed");
     }
 
+    static void Plans()
+    {
+        var a=new WavePlan(Contract.Foundry,1,4);
+        var b=new WavePlan(Contract.Foundry,2,4);
+        Check(Enumerable.Range(3,8).Any(w=>a.Count(w)!=b.Count(w) ||
+            Enumerable.Range(0,a.Count(w)).Any(i=>a.At(w,i)!=b.At(w,i))),"repeat visit variety");
+        foreach (Contract site in Enum.GetValues(typeof(Contract)))
+        foreach (int level in new[]{1,20,40,60})
+        for(int seed=1;seed<=32;seed++)
+        {
+            bool migration=seed%2==0;
+            var plan=new WavePlan(site,seed,level,migration);
+            var again=new WavePlan(site,seed,level,migration);
+            int total=0;
+            for(int wave=1;wave<=10;wave++)
+            {
+                int spent=0,elite=0,boss=0;
+                for(int j=0;j<plan.Count(wave);j++)
+                {
+                    var role=plan.At(wave,j);
+                    Check(role==again.At(wave,j),"repeatable seed");
+                    spent+=WavePlan.Cost(role);
+                    if (role==SpawnRole.Elite) elite++;
+                    if (role==SpawnRole.Leader)
+                    {
+                        boss++;
+                        Check(j==plan.Count(wave)-1,"leader last");
+                    }
+                    if (role==SpawnRole.Visitor) Check(migration,"guest rule");
+                }
+                Check(spent==plan.Budget(wave) && elite<=1,"wave budget and cap");
+                Check(boss==(wave==10 || site!=Contract.Rescue && wave==5 ? 1 : 0),"boss gate");
+                total+=elite;
+            }
+            Check(total==level/20,"zone elite limit");
+        }
+    }
+
     public static void Run()
     {
+        Plans();
         var offer=new Survey(Contract.Rescue,1,Risk.None);
         var m=Ready().oren;
         Check(new Mastery().Refusal(offer)!=null && m.Refusal(offer)==null,"campaign gate");
