@@ -55,7 +55,7 @@ static class CheckBuilders
         Expect(Atlas.Nodes.All(x=>x.Notable || x.Links.Count>=2),"Only notables may end a path");
         var fresh=new Mastery();
         int bow=Atlas.Nodes.FindIndex(x=>x.Name=="Longbow");
-        Expect(fresh.Steps(Builder.Fletch,bow)==8 && fresh.Steps(Builder.Oren,bow)==9,"Longbow follows its limbs");
+        Expect(fresh.Steps(Builder.Fletch,bow)==8 && fresh.Steps(Builder.Oren,bow)==12,"Longbow follows its limbs");
         for(int i=0;i<size;i++)
             for(int j=0;j<i;j++)
             {
@@ -70,19 +70,45 @@ static class CheckBuilders
             {
                 int root=Guild.Region(role)*4+side,goal=root+2;
                 int entry=Atlas.FirstRoad+Guild.Region(role)*8+side*4;
-                Expect(Atlas.Nodes[root].Links.Count==2 && fresh.Steps(role,goal)==4,"Each start forks with a four-point road");
-                var fast=new Mastery {xp=200};
-                foreach(int i in new[]{root,entry,entry+1,goal})
-                    Expect(fast.Learn(role,i),"Highway to "+goal);
-                int one=Atlas.Nodes[root].Links.Single(i=>i!=entry);
-                int two=Atlas.Nodes[one].Links.Single(i=>i!=root);
-                int three=Atlas.Nodes[two].Links.Single(i=>i!=one);
-                var focused=new Mastery {xp=250};
-                foreach(int i in new[]{root,one,two,three,goal})
-                    Expect(focused.Learn(role,i),"Specialization to "+goal);
-                var stat=Atlas.Nodes[one].Stat;
-                Expect(fast.roads.Length==2 && focused.roads.Length==0 &&
-                    focused.Increase(stat)>fast.Increase(stat),"Travel trades combat power for attributes");
+                var forks=Atlas.Nodes[root].Links;
+                Expect(forks.Count==3 && forks.Contains(entry) && fresh.Steps(role,goal)==5,"Two combat paths plus a separate road");
+                foreach(int one in forks.Where(i=>i!=entry))
+                {
+                    int two=Atlas.Nodes[one].Links.Single(i=>i!=root);
+                    int three=Atlas.Nodes[two].Links.Single(i=>i!=one);
+                    Expect(Atlas.Nodes[three].Links.Single(i=>i!=two)==goal,"No cross-links between the three smalls");
+                    var stat=Atlas.Nodes[one].Stat;
+                    var focused=new Mastery {xp=250};
+                    foreach(int i in new[]{root,one,two,three,goal})
+                        Expect(focused.Learn(role,i),"Specialization to "+goal);
+                    Expect(focused.roads.Length==0 && stat==Atlas.Nodes[two].Stat && stat==Atlas.Nodes[three].Stat,
+                        "Both branches stay on theme");
+                }
+                var fast=new Mastery {xp=300};
+                Expect(fast.Learn(role,root),"Take the first passive");
+                int end=entry+3;
+                int gate=Atlas.Nodes[end].Links.Single(i=>i!=end-1);
+                foreach(int i in new[]{entry,entry+1,entry+2,end,gate})
+                {
+                    Expect(Atlas.OnHighway(i)==(i==gate) && (i==gate || Atlas.Nodes[i].Links.Count==2) &&
+                        fast.Learn(role,i),"Uninterrupted highway approach");
+                }
+                Expect(fast.roads.Length==5 && !fast.Available(role,goal),"Five attribute picks without a notable shortcut");
+                int prior=-1,at=gate;
+                // Walk toward the next sector, comparing like entrances every six steps.
+                for(int step=0;step<36;step++)
+                {
+                    int next=Atlas.Nodes[at].Links.Where(i=>Atlas.OnHighway(i) && i!=prior).First();
+                    Expect(Atlas.Nodes[at].Links.Count(Atlas.OnHighway)==2 && Atlas.Nodes[at].Stat==Focus.Travel,
+                        "Continuous attribute circuit");
+                    if (step==6) Expect(fast.Steps(role,at)==6,"No diagonal shortcut to the next matching entrance");
+                    if (step>0 && step%6==0)
+                        Expect(Atlas.Nodes[at].Links.Any(i=>i>=Atlas.FirstRoad && i<Atlas.FirstRoad+48 &&
+                            (i-Atlas.FirstRoad)%8==side*4+3),"Six steps between corresponding entrances");
+                    prior=at;
+                    at=next;
+                    Expect((at==gate)==(step==35),"Full circuit length");
+                }
             }
             Expect(fresh.Attribute(role,Aptitude.Command)+fresh.Attribute(role,Aptitude.Precision)+fresh.Attribute(role,Aptitude.Attunement)==40,"Equal budgets");
             var path=new Mastery {xp=size*50};
@@ -106,6 +132,19 @@ static class CheckBuilders
         old.MigrateOpenings(Builder.Mara);
         Expect(old.Points==3 && old.ValidPath(Builder.Mara) && old.Has(Gift.Hearth) && !old.Has(Gift.Plate) &&
             old.Attribute(Builder.Mara,Aptitude.Precision)==20,"Refund stranded nodes and preserve valid choices");
+        // A v19 build could reach the opposite district directly from the fourth
+        // travel node. Refund only the cut-off spur, preserving stat order.
+        int east=Atlas.FirstRoad+16+4;
+        int adjacent=Atlas.FirstRoad+8+3;
+        var previous=new Mastery {xp=350,passives=1<<9,
+            learned=new[]{east,east+1,east+2,east+3,adjacent,adjacent-1},
+            roads=new[]{Aptitude.Command,Aptitude.Precision,Aptitude.Attunement,Aptitude.Command,
+                Aptitude.Attunement,Aptitude.Precision}};
+        int before=previous.Points;
+        previous.MigrateOpenings(Builder.Hag);
+        Expect(previous.ValidPath(Builder.Hag) && previous.Points==before+2 &&
+            previous.roads.SequenceEqual(new[]{Aptitude.Command,Aptitude.Precision,Aptitude.Attunement,Aptitude.Command}),
+            "Removed cross-class shortcut refunds only disconnected travel");
         int branch=Atlas.Nodes[8].Links.Single(i=>Atlas.Nodes[i].Stat==Focus.Periodic);
         int leaf=Atlas.Nodes[branch].Links.Single(i=>i!=8);
         var starter=new Mastery {xp=150};

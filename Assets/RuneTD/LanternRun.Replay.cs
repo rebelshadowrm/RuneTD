@@ -548,7 +548,10 @@ namespace RuneTD
             var volley=NodePosition((int)Gift.Volley);
             Tap((int)volley.x,(int)volley.y); yield return null;
             Check(inspected==(int)Gift.Volley,"Choose available passive");
-            Tap((int)atlasCenter.x,(int)atlasCenter.y); panning=false; yield return null;
+            // The card follows the node. Use the unobscured half of the illustration.
+            var backdrop=atlasCenter+Vector2.up*(passiveCard.center.y<atlasCenter.y ? 140 : -140);
+            Check(mapWindow.Contains(backdrop) && !passiveCard.Contains(backdrop),"Empty map background");
+            Tap((int)backdrop.x,(int)backdrop.y); panning=false; yield return null;
             Check(inspected==NoNode && Progress.Points==1,"Dismiss card on background");
             Tap((int)volley.x,(int)volley.y); yield return null;
             Capture("training");
@@ -1175,6 +1178,30 @@ namespace RuneTD
                     Tap(790,841); yield return null;
                     Check(talents && vocation && illustrated==Builder.Hag && !Progress.ExpeditionsUnlocked,"Hag artwork");
                     Capture("hagPath");
+                    var hagProgress=Progress;
+                    var example=new Mastery {xp=2500};
+                    roster.Current.progress=example;
+                    zoom=.255f;
+                    atlasCenter=mapWindow.center;
+                    pointer=new Vector2(100,20);
+                    yield return null;
+                    Capture("sixStarts");
+                    // Allocate through the same adjacency checks as a player.
+                    int west=Atlas.FirstRoad+16;
+                    foreach(int id in new[]{8,west,west+1,west+2,west+3})
+                        Check(example.Learn(builder,id),"Enter the highway");
+                    int junction=Atlas.Nodes[west+3].Links.Single(Atlas.OnHighway);
+                    for(int step=0;step<36;step++)
+                    {
+                        Check(example.Learn(builder,junction),"Walk the highway");
+                        if (step<35) junction=Atlas.Nodes[junction].Links.First(id=>Atlas.OnHighway(id) && !example.Knows(id));
+                    }
+                    Check(example.ValidPath(builder) && example.Spent==41,"Full attribute circuit");
+                    yield return null;
+                    Capture("highway");
+                    roster.Current.progress=hagProgress;
+                    CenterAtlas();
+                    yield return null;
                     Tap(790,841); yield return null;
                 }
                 var again=LoadRoster();
@@ -1314,6 +1341,15 @@ namespace RuneTD
             Check(rerouted.Points==1 && rerouted.Has(Gift.Reach) && !rerouted.Has(Gift.Draw) &&
                 rerouted.Attribute(Builder.Oren,Aptitude.Command)==15 && rerouted.Coins==oldBuilder.Coins &&
                 rerouted.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,"Reprice v18 paths and preserve road, gold and socket");
+            priorBook.version=19;
+            oldBuilder.passives=1<<4;
+            oldBuilder.learned=new[]{Atlas.FirstRoad+8,Atlas.FirstRoad+9,6};
+            oldBuilder.roads=new[]{Aptitude.Command,Aptitude.Precision};
+            oldBuilder.xp=200;
+            File.WriteAllText(profile,JsonUtility.ToJson(priorBook));
+            var separated=Fixture(LoadRoster(),Builder.Oren);
+            Check(separated.Spent==3 && !separated.Has(Gift.Draw) && separated.roads.SequenceEqual(oldBuilder.roads)
+                && separated.Coins==oldBuilder.Coins,"Retain v19 highway and return disconnected shortcut");
             const string future = "{\"version\":999}";
             File.WriteAllText(profile,future);
             roster = LoadRoster();

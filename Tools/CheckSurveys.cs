@@ -37,7 +37,7 @@ static class CheckSurveys
         var r=Ready();
         var m=r.oren;
         m.xp=350;
-        foreach(int id in new[]{4,5,Atlas.FirstRoad+12,Atlas.FirstRoad+13,7})
+        foreach(int id in new[]{4,5,Atlas.FirstRoad+12,Atlas.FirstRoad+13,Atlas.FirstRoad+14})
             Check(m.Learn(Builder.Oren,id),"prepare Surveyor passives");
         var offer=new Survey(Contract.Rescue,1,Risk.Reach|Risk.Fury|Risk.Migration);
         bool writable=true;
