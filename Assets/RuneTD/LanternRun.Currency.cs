@@ -87,7 +87,7 @@ namespace RuneTD
                 tradeNote=null;
             };
             rightActions.Add((box,arm));
-            if (page==Page.Town)
+            if (page==Page.Town && view==View.Stash)
                 Hot(box,()=>{
                     if (!m.MoveStack(kind,!bank,SaveTrade)) { tradeNote="No stack moved."; return; }
                     tab=Shelf.Currency;

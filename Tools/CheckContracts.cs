@@ -24,6 +24,7 @@ static class CheckContracts
         m.clears=1;
         Check(m.ClaimRescue() && m.Learn(who,Guild.Region(who)*4),"Entry");
         Check(!m.CanEnter(Contract.Sluice),"Sluice gate");
+        Check(!m.CanEnter(Contract.Foundry) && m.TakeJob(true,()=>true) && m.TakeJob(false,()=>true),"parallel jobs");
         var arrow=m.pack.Add(TowerBase.Arrow);
         m.pack.Add(TowerBase.Cannon);
         var bounce=m.pack.Add(TowerBase.Bounce);
@@ -38,12 +39,14 @@ static class CheckContracts
         Check(g.Enemies.Single().Reverse && g.Enemies.Single().Position.X>1100,"Right entry");
         for(int i=0;i<450;i++) g.Tick();
         Check(g.Cargo>0 && m.xp==55 && m.Progress(Contract.Hoist).paid==1 && m.paidThrough==0,"First reward");
+        int rats=m.rats;
+        Check(rats>0 && rats<Mastery.RatGoal,"partial bounty");
         int count=m.pack.towers.Count;
         var replay=new MineDefense(who,m,false,Contract.Hoist);
         Formation(replay);
         replay.Start();
         for(int i=0;i<450;i++) replay.Tick();
-        Check(m.xp==55 && replay.BuilderXP==0 && m.pack.towers.Count==count,"Restart cannot pay twice");
+        Check(rats==m.rats && m.xp==55 && replay.BuilderXP==0 && m.pack.towers.Count==count,"Restart cannot pay twice");
         replay.Prepare();
         var tank=m.pack.towers.First(t=>t.family==TowerBase.Vanguard);
         Check(replay.Place(tank,new Point(710,584)),"Fourth base");
@@ -85,6 +88,14 @@ static class CheckContracts
         }
         Check(replay.Finished && m.xp==110 && m.clears==1 && m.Progress(Contract.Hoist).runs==1 &&
             m.Progress(Contract.Hoist).paid==0 && roster.IsValid(),"Persistent outcome");
+        Check(m.CanEnter(Contract.Sluice) && m.CanEnter(Contract.Foundry) && !m.CanEnter(Contract.Spillway),"fork");
+        var alternate=new Mastery {rescued=true,clears=1};
+        alternate.contracts.Add(new ContractRecord {contract=Contract.Hoist,runs=1});
+        alternate.contracts.Add(new ContractRecord {contract=Contract.Foundry,runs=1});
+        Check(alternate.ValidContracts() && !alternate.CanEnter(Contract.Spillway),"foundry first");
+        int stock=m.crystals;
+        Check(!m.TakeJob(true,()=>false) && m.crystals==stock && m.hunt==Mastery.Job.Ready &&
+            m.TakeJob(true,()=>true) && m.crystals==stock+1 && !m.TakeJob(true,()=>true),"claim once");
         Console.WriteLine(who+" East Hoist clear, "+m.xp+" XP");
         Check(m.Learn(who,Guild.Region(who)*4+1),"Spend Hoist level");
         Check(m.pack.Preview(chain.id,bounce.id).Confirm(),"Chain on Bounce");

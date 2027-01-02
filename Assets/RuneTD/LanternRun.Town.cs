@@ -15,12 +15,17 @@ namespace RuneTD
         static readonly string[] grouping={"Item level","Base type","Rarity"};
         static readonly string[] runeTabs={"All","Type","Augment","Mod"};
 
-        void Visit()
+        enum View { Stash, Bag, Sheet }
+        View view;
+
+        void Visit(View open=View.Stash)
         {
             var town=MineDefense.VisitTown(builder,Progress);
             if (town==null) return;
             Show(Page.Town);
             run=town;
+            view=open;
+            sheetPage=0;
             tab=Shelf.Currency;
             centerpiece=null;
             stashPage=bagPage=runeFilter=groupBy=0;
@@ -43,6 +48,7 @@ namespace RuneTD
         void SelectItem(Gear item)
         {
             tradeNote=null;
+            if (view!=View.Stash) { centerpiece=item; view=View.Bag; return; }
             if (Keyboard.current?.ctrlKey.isPressed==true) Deposit(item,false);
             else if (tab==Shelf.Currency) centerpiece=centerpiece==item ? null : item;
             else Deposit(item,tab==Shelf.General);
@@ -88,14 +94,14 @@ namespace RuneTD
             var items=Loose(run.Pack).ToList();
             int pages=(items.Count+17)/18;
             bagPage=Mathf.Clamp(bagPage,0,Math.Max(0,pages-1));
-            Text(R(904,129,416,40),"Carried currency",21,Gold,true,-1);
-            int count=SupplyCount;
-            for(int i=0;i<count;i++) StockCell(i,R(903+127*i,173,118,100),false);
-            if (count==2)
-            {
-                Text(R(1172,180,365,38),"Seedstone   ·   Make magic",19,Cream,false,-1);
-                Text(R(1172,223,365,38),"Twinshard   ·   Add a modifier",19,Ice,false,-1);
-            }
+            PrepareCompany();
+            Frame(R(898,60,158,214),Edge,Ink);
+            Actor(Array.IndexOf(Guild.Order,builder),new Vector2(977,264),1,185,false);
+            Text(R(1075,62,460,49),CharacterName,27,Cream,true,-1);
+            Text(R(1075,116,460,40),$"{Guild.Classes[(int)builder]}    ·    Level {Progress.Level}    ·    {Progress.xp%50} / 50 XP",19,Gold,false,-1);
+            Fill(R(1075,157,449,4),Edge);
+            Fill(R(1075,157,449*(Progress.xp%50)/50f,4),Mint);
+            for(int i=0;i<SupplyCount;i++) StockCell(i,R(1074+92*i,177,89,97),false);
             Text(R(904,283,380,46),$"Gear    ·    {items.Count} items",21,Gold,true,-1);
             Pager(1359,288,bagPage,pages,n=>bagPage=n);
             for(int j=0;j<18;j++)
@@ -106,7 +112,7 @@ namespace RuneTD
                 var item=items[idx];
                 Tile(item,run.Pack,cell,()=>SelectItem(item));
             }
-            Text(R(893,678,647,33),"Ctrl-click gear for automatic storage    ·    Hold Alt for rolls",17,Muted);
+            Text(R(893,678,647,33),view==View.Stash ? "Ctrl-click gear for automatic storage    ·    Hold Alt for rolls" : "Select gear to inspect it    ·    Hold Alt for rolls",17,Muted);
         }
 
         string Group(Gear item) => groupBy==0 ? "Item level "+item.itemLevel :
@@ -206,22 +212,81 @@ namespace RuneTD
             Text(R(66,692,620,42),m.ExpeditionsUnlocked ? "Review risks and cost before booking." : "Finish the campaign to unlock expeditions.",18,Muted);
         }
 
+        void SwitchView(View next)
+        {
+            view=next;
+            tradeNote=null;
+            centerpiece=null;
+            tab=Shelf.Currency;
+            ResetFocus();
+        }
+
+        void Loadout()
+        {
+            var gearItem=centerpiece ?? run.Pack.towers[0];
+            Text(R(62,140,638,55),ItemName(gearItem),31,GradeColor(gearItem),true);
+            Tile(gearItem,run.Pack,R(295,212,170,170),()=>{});
+            if (gearItem is TowerItem tower)
+            {
+                Text(R(65,402,632,54),ShotLine(run.Stats(tower)),20,Cream);
+                for(int i=0;i<3;i++)
+                {
+                    int x=96+199*i;
+                    var socket=(Socket)i;
+                    var runeItem=run.Pack.Equipped(tower.id,socket);
+                    Text(R(x,486,164,45),socket.ToString(),18,Gold);
+                    var rect=R(x,537,164,136);
+                    if (runeItem!=null) Tile(runeItem,run.Pack,rect,()=>{});
+                    else { Frame(rect,Edge,Ink); Text(rect,"Empty",18,Muted); }
+                }
+                Text(R(64,698,631,39),"Change sockets between waves.",18,Muted);
+            }
+            else
+            {
+                var r=(RuneItem)gearItem;
+                Text(R(62,399,638,65),r.Slot+" rune    ·    Item level "+r.itemLevel,23,Gold);
+                Text(R(62,481,638,84),"Hover for effects. Hold Alt for roll details.",19,Cream);
+            }
+        }
+
+        void BuilderSheet()
+        {
+            var m=Progress;
+            Text(R(63,153,631,50),Guild.Regions[Guild.Region(builder)]+"    ·    "+Guild.Classes[(int)builder],27,Gold,true);
+            Text(R(66,219,628,75),Guild.Perks[(int)builder],22,Cream);
+            if (m.discipline!=Discipline.None) Text(R(66,307,628,58),Quests.Lesson(m.discipline),19,Mint);
+            Flourish(381,378,532);
+            Text(R(66,390,628,58),$"{m.Spent} passives learned    ·    {m.Points} available",22,Gold);
+            var learned=Atlas.Nodes.Where((n,id)=>m.Knows(id)).ToList();
+            if (learned.Count==0) Text(R(65,485,630,60),"Choose a path in Passives to strengthen your towers.",19,Muted);
+            for(int j=0;j<6 && sheetPage*6+j<learned.Count;j++)
+                Text(R(85,457+36*j,605,34),learned[sheetPage*6+j].Effect,18,Mint,false,-1);
+            if (learned.Count>6) Pager(294,697,sheetPage,(learned.Count+5)/6,n=>sheetPage=n);
+        }
+
+        int sheetPage;
         void Town()
         {
             Fill(Full,Fade(Ink,.54f));
             Frame(R(36,39,688,728),Copper,Panel);
             Frame(R(875,39,688,728),Copper,Panel);
-            Text(R(49,55,655,57),"Guild stash",34,Cream,true);
-            Text(R(888,55,656,57),builder+"’s inventory",34,Cream,true);
-            int tabs=run.Mastery.ExpeditionsUnlocked ? 5 : 4;
-            for(int i=0;i<tabs;i++)
+            Button(R(63,60,205,52),"Stash",()=>SwitchView(View.Stash),view==View.Stash,19);
+            Button(R(278,60,205,52),"Inventory",()=>SwitchView(View.Bag),view==View.Bag,19);
+            Button(R(493,60,205,52),"Character",()=>SwitchView(View.Sheet),view==View.Sheet,19);
+            if (view==View.Sheet) BuilderSheet();
+            else if (view==View.Bag) Loadout();
+            else
             {
-                var choice=(Shelf)i;
-                Button(R(61+638/tabs*i,127,638/tabs-2,54),choice.ToString(),()=>{tab=choice; stashPage=0; tradeNote=null;},choice==tab,17);
+                int tabs=run.Mastery.ExpeditionsUnlocked ? 5 : 4;
+                for(int i=0;i<tabs;i++)
+                {
+                    var choice=(Shelf)i;
+                    Button(R(61+638/tabs*i,127,638/tabs-2,54),choice.ToString(),()=>{tab=choice; stashPage=0; tradeNote=null;},choice==tab,17);
+                }
+                if (tab==Shelf.Currency) InclusionsTab();
+                else if (tab==Shelf.Maps) MapShelf();
+                else Shelves();
             }
-            if (tab==Shelf.Currency) InclusionsTab();
-            else if (tab==Shelf.Maps) MapShelf();
-            else Shelves();
             Carry();
             int crystals=run.Mastery.crystals;
             Frame(R(36,778,1527,91),Copper,Ink);
@@ -230,9 +295,9 @@ namespace RuneTD
             Button(R(130,795,278,59),$"Crack glowstone   ×{crystals}",crystals==0 ? null : ()=>{
                 tradeNote=run.Mastery.Crack(SaveTrade) ? "+1 Seedstone    ·    +1 Twinshard" : "Could not crack glowstone.";
             },crystals>0,19);
-            Text(R(421,788,868,70),Instruction ?? (tab==Shelf.Currency ? "Clear a new chapter to bring back raw glowstone." :
+            Text(R(421,788,868,70),Instruction ?? (view!=View.Stash ? "Right-click carried currency to craft." : tab==Shelf.Currency ? "Clear a new chapter to bring back raw glowstone." :
                 "Click to move gear    ·    Right-click currency to craft"),19,Ice);
-            Button(R(1310,795,231,59),"Campaign   ›",Back,false,20);
+            Button(R(1310,795,231,59),"Town   ›",Back,false,20);
         }
     }
 }

@@ -252,7 +252,7 @@ namespace RuneTD
             held=null;
             tradeNote=null;
             showStats=false;
-            if (next==Page.Campaign) chapter=Progress.CanEnter(Contract.Foundry) ? 1 : 0;
+            hub=Hub.Square;
             filter=Filter.All;
             inspecting = swapping = reviewing = paused = talents = packOpen = false;
             treeItem = pinned = candidate = placing = null;
@@ -435,7 +435,8 @@ namespace RuneTD
             else if (page==Page.List) Show(Page.Title);
             else if (page==Page.Creation || page==Page.Arrival || page==Page.League) Show(Page.List);
             else if (page==Page.Surveys) Show(Page.Campaign);
-            else if (page==Page.Story || page==Page.Homecoming || page==Page.Campaign || page==Page.Ledger || page==Page.Ending) Show(Page.List);
+            else if (page==Page.Campaign) hub=hub==Hub.Square ? Hub.Options : Hub.Square;
+            else if (page==Page.Story || page==Page.Homecoming || page==Page.Ledger || page==Page.Ending) Show(Page.List);
             else if (page == Page.Field)
             {
                 if (placing != null) placing = null;
@@ -512,8 +513,13 @@ namespace RuneTD
             if (page==Page.Creation && kb.backspaceKey.wasPressedThisFrame && draftName.Length>0)
                 draftName=draftName.Substring(0,draftName.Length-1);
             if (page==Page.Creation && kb.spaceKey.wasPressedThisFrame) return;
-            if (kb.iKey.wasPressedThisFrame && !talents && page==Page.Campaign) { Visit(); return; }
-            if (kb.iKey.wasPressedThisFrame && page==Page.Town) { Back(); return; }
+            if (TownKeys(kb)) return;
+            if (page==Page.Town && (kb.iKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame))
+            {
+                var requested=kb.iKey.wasPressedThisFrame ? View.Bag : View.Sheet;
+                if (held.HasValue || view==requested) Back(); else SwitchView(requested);
+                return;
+            }
             if (placing!=null && !paused)
             {
                 var delta=new Vector2((kb.rightArrowKey.isPressed ? 1 : 0)-(kb.leftArrowKey.isPressed ? 1 : 0),

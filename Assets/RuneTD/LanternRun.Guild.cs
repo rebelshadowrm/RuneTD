@@ -188,7 +188,6 @@ namespace RuneTD
             var m=Progress;
             if (!m.ClaimRescue(()=>{ Save(); return saved; })) return;
             Show(Page.Campaign);
-            OpenTraining();
         }
 
         Texture2D glowstone,inclusions;
