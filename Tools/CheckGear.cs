@@ -21,10 +21,13 @@ static class CheckGear
         m.ClaimRescue();
         var town=MineDefense.VisitTown(Builder.Mara,m);
         var cannon=m.pack.Add(TowerBase.Cannon);
+        Check(m.InSlot(1)==a && m.Equip(cannon,8,roster.IsValid) && m.InSlot(8)==cannon &&
+            !m.Equip(a,8,()=>false) && m.InSlot(1)==a && m.InSlot(8)==cannon,"kit rollback");
+        Check(m.Equip(a,8,roster.IsValid) && m.InSlot(1)==cannon && m.InSlot(8)==a,"kit swap");
         var fire=m.pack.Add(RuneBase.Fireburst);
         Check(m.pack.Preview(fire.id,a.id).Confirm(),"equip before storage");
         Check(m.Store(a,true,()=>false)!=null && m.pack.towers[0]==a && m.general.towers.Count==0 &&
-            m.pack.Equipped(a.id,Socket.Type)==fire,"failed deposit preserves order");
+            m.InSlot(8)==a && m.pack.Equipped(a.id,Socket.Type)==fire,"failed deposit preserves order");
         Check(m.Store(a,true,roster.IsValid)==null && m.general.Equipped(a.id,Socket.Type)==fire &&
             m.pack.FindTower(a.id)==null && m.Store(cannon,false,roster.IsValid)!=null,"socket bundle and last defense");
         town.Drops.Bank(m.pack,2);
@@ -36,6 +39,11 @@ static class CheckGear
         m.sorted.towers.Clear();
         Check(!m.MoveStack(SupplyKind.Ink,true,()=>false) && m.stock[0]==1 && m.vault[0]==0,"stack rollback");
         Check(m.MoveStack(SupplyKind.Ink,true,roster.IsValid) && m.stock[0]==0,"deposit stack");
+        m.stock[1]=5003;
+        Check(m.MoveStack(SupplyKind.Pin,true,roster.IsValid) && m.stock[1]==3 && m.vault[1]==5000 &&
+              !m.MoveStack(SupplyKind.Pin,true,roster.IsValid) && m.MoveStack(SupplyKind.Pin,false,roster.IsValid) &&
+              m.stock[1]==5003,"vault overflow retained");
+        m.stock[1]=1;
         var field=new MineDefense(Builder.Mara,m);
         Check(field.PreviewCraft(a,SupplyKind.Ink,true)==null && field.PreviewCraft(a,SupplyKind.Ink)==null,
             "no stash access on a map");

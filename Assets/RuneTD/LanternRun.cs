@@ -286,7 +286,7 @@ namespace RuneTD
                 breachAge = 0;
                 speaker.PlayOneShot(thump);
             };
-            candidate = run.Pack.towers[0];
+            candidate = run.Mastery.InSlot(1) ?? run.Pack.towers[0];
             packOpen = true;
             liveStats = true;
             metric = 0;
@@ -562,6 +562,16 @@ namespace RuneTD
             }
             if (page != Page.Field || meterOpen || reviewing || paused || inspecting || swapping || treeItem!=null || transfer != null || run.Phase == Phase.Report) return;
             if (kb.iKey.wasPressedThisFrame) { TogglePack(); return; }
+            if (packOpen && run.Phase==Phase.Plan)
+                for (int slot=1;slot<=Mastery.Slots;slot++)
+                    if (kb[Key.Digit1+(slot-1)].wasPressedThisFrame && run.Mastery.InSlot(slot) is TowerItem equipped)
+                    {
+                        ApplyFilter(Filter.All);
+                        ChooseGear(equipped);
+                        packPage=run.Pack.towers.IndexOf(equipped)/PageSize;
+                        ResetFocus();
+                        return;
+                    }
             for (int i = 0; i < 5; i++)
                 if (kb[Key.Digit1 + i].wasPressedThisFrame && run.At(i) != null)
                 {
