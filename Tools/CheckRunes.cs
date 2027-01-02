@@ -70,6 +70,14 @@ static class CheckRunes
         hp=second.Health;
         g.PulseRunes();
         Check(second.Health==hp-2 && second.Fire==null && c.WaveDamage==2,"flame direct "+second.Health+" "+c.WaveDamage+" "+second.Position.Distance(c.Position));
+        Func<Focus,int> Pick=f=> Atlas.Nodes.FindIndex(n=>n.Stat==f && !n.Notable);
+        m.learned=new[]{Pick(Focus.Flame),Pick(Focus.Ignite),Pick(Focus.Shock),Pick(Focus.BurnTime)};
+        g.PulseRunes();
+        Check(second.Health==hp-5,"Fire and burn increases apply to the aura");
+        g.Resolve(v,second,g.Stats(guard));
+        Check(second.Shock>shock.Rule.Amount,"Storm branch affects Shock");
+        Check(g.Pack.Preview(fire.id,t.id).Confirm(),"Return Ignite to Cadence host");
+        Check(g.Stats(t).BurnCount==9 && g.Stats(t).BurnPeriod==25,"Duration adds ticks without modifying Cadence");
         Console.WriteLine("Rune catalog, spread, timing, conversion, useful damage and assist checks passed");
     }
 }

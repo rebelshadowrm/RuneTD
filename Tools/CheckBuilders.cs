@@ -52,6 +52,7 @@ static class CheckBuilders
     public static void Run()
     {
         int size=Atlas.Nodes.Count;
+        Expect(Atlas.Nodes.All(x=>x.Notable || x.Links.Count>=2),"Only notables may end a path");
         var fresh=new Mastery();
         int bow=Atlas.Nodes.FindIndex(x=>x.Name=="Longbow");
         Expect(fresh.Steps(Builder.Fletch,bow)==6 && fresh.Steps(Builder.Oren,bow)==9,"Longbow follows its limbs");
@@ -67,12 +68,15 @@ static class CheckBuilders
             Expect(Guild.Order.Where(other=>other!=role).All(other=>fresh.Steps(role,Guild.Region(other)*4)>8),"No start shortcuts");
             Expect(fresh.Attribute(role,Aptitude.Command)+fresh.Attribute(role,Aptitude.Precision)+fresh.Attribute(role,Aptitude.Attunement)==40,"Equal budgets");
             var path=new Mastery {xp=size*50};
-            for(int step=0;step<size;step++)
+            var queue=new System.Collections.Generic.Queue<int>(Enumerable.Range(0,24).Where(i=>fresh.Available(role,i)));
+            while(queue.Count>0)
             {
-                int id=Enumerable.Range(0,size).First(i=>path.Available(role,i));
+                int id=queue.Dequeue();
+                if (path.Knows(id)) continue;
                 Expect(path.Learn(role,id),"Reach every region");
+                foreach(int j in Atlas.Nodes[id].Links) queue.Enqueue(j);
             }
-            Expect(path.ValidPath(role) && path.Points==0,"All linked and correctly priced");
+            Expect(path.ValidPath(role) && path.Spent==size && size>=950,"All linked and correctly priced");
             path.learned[1]=path.learned[0];
             Expect(!path.ValidPath(role),"Duplicate node rejected");
         }
@@ -81,6 +85,19 @@ static class CheckBuilders
         Expect(starter.Learn(Builder.Hag,8) && starter.Learn(Builder.Hag,10) &&
             !starter.Learn(Builder.Hag,leaf,()=>false) && starter.Points==1 &&
             starter.Learn(Builder.Hag,leaf) && starter.Increase(Focus.Periodic)==40,"Additive periodic bonus");
+        Expect(starter.Refund(Builder.Hag,10,()=>true)!=null && starter.Refund(Builder.Hag,leaf,()=>false)!=null &&
+            starter.Coins==20 && starter.Knows(leaf) && starter.Refund(Builder.Hag,leaf,()=>true)==null &&
+            starter.Coins==17 && starter.Points==1,"Connected refunds and failed save rollback");
+        var road=new Mastery {xp=150};
+        int start=Atlas.FirstRoad+16;
+        Expect(road.Learn(Builder.Hag,8) && road.Learn(Builder.Hag,start,null,Aptitude.Precision) &&
+            road.Learn(Builder.Hag,start+1,null,Aptitude.Command),"Travel");
+        var cinder=road.pack.AddBase("Cinder",4);
+        cinder.kitSlot=1;
+        Expect(road.CanUse(Builder.Hag,cinder) && road.Refund(Builder.Hag,start+1,()=>true)!=null && road.Coins==20,"Keep equipped bases legal");
+        cinder.kitSlot=0;
+        Expect(road.Refund(Builder.Hag,start+1,()=>true)==null && road.roads.Single()==Aptitude.Precision,"Road refund retains choices");
+        Expect(new Mastery{xp=4950,returnedCargo=true}.Earned==120 && new Mastery{xp=3650,returnedCargo=true}.Earned==88,"Progression budget");
         var local=new StatPool();
         local.Add(Axis.Hit,10,"Base");
         local.Local(Axis.Hit,50);

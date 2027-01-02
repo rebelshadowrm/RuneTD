@@ -20,8 +20,17 @@ static class CheckQuests
                 Check(!m.Specialize(builder,i) && !m.ReturnCargo(),"premature claim");
                 foreach(var id in new[]{Contract.Hoist,Contract.Sluice,Contract.Foundry,Contract.Spillway})
                     m.contracts.Add(new ContractRecord {contract=id,runs=1});
-                Check(m.NeedsTraining && !m.Specialize(builder,2) && m.Specialize(builder,i) &&
-                    !m.Specialize(builder,1-i) && !m.ReturnCargo() && roster.IsValid(),"specialize once");
+                m.discipline=Quests.Path(builder,i);
+                m.MigrateVows(builder);
+                Check(m.readLedger && m.discipline==Discipline.None && roster.IsValid(),"Pre-finale migration");
+                m.readLedger=false;
+                Check(m.NeedsTraining && !m.Specialize(builder,i) && m.AscentPoints==0,"No early vow");
+                m.contracts.Add(new ContractRecord {contract=Contract.Vault,runs=1});
+                Check(m.ReturnCargo() && m.AscentPoints==2 && !m.Specialize(builder,2) && m.Specialize(builder,i) &&
+                    !m.Specialize(builder,i) && !m.Specialize(builder,1-i) && !m.ReturnCargo() && roster.IsValid(),"specialize once");
+                m.ascent=0;
+                m.MigrateVows(builder);
+                Check(m.AscKnown(7*i) && m.AscentPoints==1 && roster.IsValid(),"Preserve completed specialization");
                 var g=new MineDefense(builder,m);
                 var t=g.Pack.towers[0];
                 var bell=g.Pack.Add(TowerBase.Chime);
@@ -77,8 +86,13 @@ static class CheckQuests
                         break;
                 }
                 Check(result,m.discipline+" effect");
-                m.contracts.Add(new ContractRecord {contract=Contract.Vault,runs=1});
-                Check(!m.ExpeditionsUnlocked && m.ReturnCargo() && !m.ReturnCargo() && m.ExpeditionsUnlocked &&
+                int child=i*7+1;
+                var stat=Mastery.AscStat(m.discipline,1);
+                Check(m.Ascend(builder,child,()=>false)!=null && m.AscentPoints==1 &&
+                    m.Ascend(builder,child,()=>true)==null && m.AscentPoints==0 &&
+                    m.Increase(stat)==Mastery.AscAmount(stat,1) && m.Ascend(builder,child+1,()=>true)!=null &&
+                    m.Ascend(builder,i*7,()=>true)!=null && m.Coins==20 && roster.IsValid(),"Separate Ascendancy points");
+                Check(!m.ReturnCargo() && m.ExpeditionsUnlocked &&
                     m.Points==2 && m.Learn(builder,Guild.Region(builder)*4) &&
                     m.Learn(builder,Guild.Region(builder)*4+1) && roster.IsValid(),"bank and spend bonus");
                 m.discipline=Quests.Path((Builder)(((int)builder+1)%6),i);

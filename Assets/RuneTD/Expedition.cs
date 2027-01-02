@@ -16,7 +16,7 @@ namespace RuneTD
         public int force;
         public int insight;
         public int Level => 1 + xp / 50;
-        public int Earned => Level-1+(returnedCargo ? 1 : 0);
+        public int Earned => Level-1+Math.Min(Level/5,20)+(returnedCargo ? 1 : 0);
         public int Points => Earned - force - insight - Spent;
 
         public void Train(bool power)

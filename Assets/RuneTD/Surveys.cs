@@ -83,6 +83,7 @@ namespace RuneTD
         void SettleSurvey()
         {
             if (Mastery.ticket!=ticket) return;
+            BankGold();
             bool final=Wave==LastWave;
             ticket=Mastery.ticket=Snapshot(final ? Wave : Wave+1,final ? Outcome.Victory : Outcome.Ready);
             if (!final) return;

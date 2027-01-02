@@ -11,7 +11,7 @@ namespace RuneTD
         public readonly string RuneId;
         public int ArcRadius => TowerCatalog.Action("Chain").radius;
         public int BurnPeriod => (Effect==Operation.Burn ? Rule.Period : 10)*Period;
-        public int BurnCount => (Effect==Operation.Burn ? Rule.Duration : 30)*10/BurnPeriod;
+        public readonly int BurnCount;
         public int TickDamage(int hit) => Burn+(Effect==Operation.Burn ? Math.Max(1,hit*Rule.Amount/100) : 0);
         public readonly int Health, Armor, Evasion, FireRes, LightningRes, IceRes, MysticRes, Speed, Threat;
         public int Resistance(Element element) => element==Element.Fire ? FireRes :
@@ -69,6 +69,8 @@ namespace RuneTD
                 trace?.Add($"{aug.family}    Tick rate x{aug.Rule.Amount}");
                 Period=Math.Max(1,Period/aug.Rule.Amount);
             }
+            int ticks=(Effect==Operation.Burn ? Rule.Duration : 30)*10/((Effect==Operation.Burn ? Rule.Period : 10)*Period);
+            BurnCount=Defenses.Round(ticks*(100+(skills?.Increase(Focus.BurnTime) ?? 0))/100.0);
             if (mod?.Rule.Attack==Operation.HeavyHit)
             {
                 trace?.Add($"{mod.family}    Hit +{mod.Rule.Amount}%, interval +{mod.Rule.Slower}%");
@@ -312,7 +314,7 @@ namespace RuneTD
             Phase=Phase.Plan;
             Cargo=3;
             Brace=Builder==Builder.Mara;
-            Clock=Spawned=Kills=ratKills=0;
+            WaveGold=Clock=Spawned=Kills=ratKills=0;
             Enemies.Clear();
             Reward="";
             BuilderXP=0;
@@ -332,21 +334,32 @@ namespace RuneTD
             // burn, by contrast, rolls against the recipient's own resistance.
             bool periodic=delivery==Delivery.Ignite || delivery==Delivery.Burn ||
                 delivery==Delivery.Flame || delivery==Delivery.Fateweave;
-            double raw=periodic ? amount*(100+Mastery.Increase(Focus.Periodic))/100.0 : amount;
-            if (e.Habitat!=null && delivery!=Delivery.Fateweave && delivery!=Delivery.Passive)
+            int boost=periodic ? Mastery.Increase(Focus.Periodic) : 0;
+            if (delivery!=Delivery.Fateweave && delivery!=Delivery.Passive)
             {
-                bool dot=delivery==Delivery.Ignite || delivery==Delivery.Flame || delivery==Delivery.Burn;
-                string element=dot ? "Fire" : Pack.Equipped(d.Item.id,Socket.Type)?.Rule.Element;
+                string element=periodic ? "Fire" : Pack.Equipped(d.Item.id,Socket.Type)?.Rule.Element;
                 Element type=element=="Fire" ? Element.Fire : element=="Lightning" ? Element.Lightning :
                     element=="Ice" ? Element.Ice : element=="Mystic" ? Element.Mystic : Element.Physical;
-                double exact=Defenses.Taken(raw,type,0,e.Resistance(type),!dot)+e.damageRemainder;
+                int resistance=e.Habitat==null ? 0 : e.Resistance(type), pen=0;
+                if (type==Element.Fire)
+                {
+                    boost+=Mastery.Increase(Focus.Flame)+Mastery.Increase(periodic ? Focus.Ignite : Focus.FireHit);
+                    if (!periodic) pen=Mastery.Increase(Focus.FirePierce);
+                }
+                if (type==Element.Lightning)
+                {
+                    boost+=Mastery.Increase(Focus.StormHit);
+                    pen=Mastery.Increase(Focus.StormPierce);
+                }
+                double raw=amount*(100+boost)/100.0;
+                double exact=Defenses.Taken(raw,type,0,resistance,!periodic,pen)+e.damageRemainder;
                 amount=Defenses.Round(exact);
                 e.damageRemainder=exact-amount;
                 if (amount==0) return;
             }
             else if (periodic)
             {
-                double exact=raw+e.damageRemainder;
+                double exact=amount*(100+boost)/100.0+e.damageRemainder;
                 amount=Defenses.Round(exact);
                 e.damageRemainder=exact-amount;
             }
