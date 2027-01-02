@@ -157,7 +157,7 @@ namespace RuneTD
                 else Frame(box,Hot(box,click) ? Gold : Edge,Ink);
                 Text(R(box.x+4,box.y+2,19,22),slot.ToString(),15,Gold,false,0,true);
             }
-            Text(R(969,450,576,32),"Tower slots    ·    1–8 with field inventory open",17,Muted);
+            Text(R(969,450,576,32),"Tower Loadout    ·    1–8 on the battlefield",17,Muted);
             Text(R(969,484,340,39),"Inventory",21,Gold,true,-1);
             GridItems(Loose(run.Pack),run.Pack,24,6,BagX,BagY,24,ref bagPage);
             for(int i=0;i<SupplyCount;i++) StockCell(i,R(969+69*i,690,65,58),false,true);

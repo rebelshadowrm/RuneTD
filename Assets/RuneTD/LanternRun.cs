@@ -258,7 +258,7 @@ namespace RuneTD
             hub=Hub.Square;
             filter=Filter.All;
             inspecting = swapping = reviewing = paused = talents = packOpen = false;
-            treeItem = pinned = candidate = placing = null;
+            treeItem = pinned = candidate = placing = socketHost = null;
             rune = null;
             transfer = null;
             packPage = line = 0;
@@ -334,6 +334,7 @@ namespace RuneTD
 
         void Pin(TowerItem item)
         {
+            socketHost=null;
             pinned = item;
             placing = null;
         }
@@ -356,6 +357,7 @@ namespace RuneTD
         void Place()
         {
             if (!run.Place(placing, CursorPoint)) return;
+            if (!run.Drill && !run.Paid) Save();
             Pin(placing);
             speaker.PlayOneShot(glass);
         }
@@ -483,6 +485,10 @@ namespace RuneTD
                 if (run.Phase == Phase.Report)
                 {
                     packOpen = false;
+                    transfer=null;
+                    held=null;
+                    inspecting=showStats=false;
+                    socketHost=null;
                     if (run.Cargo > 0 && !run.Drill) Save();
                     if (run.Cargo>0 && !run.Closed && (!run.Paid || saved)) PlanAfterClear();
                     else ResetFocus();
@@ -565,22 +571,8 @@ namespace RuneTD
             }
             if (page != Page.Field || meterOpen || reviewing || paused || inspecting || swapping || treeItem!=null || transfer != null || run.Phase == Phase.Report) return;
             if (kb.iKey.wasPressedThisFrame) { TogglePack(); return; }
-            if (packOpen && run.Phase==Phase.Plan)
-                for (int slot=1;slot<=Mastery.Slots;slot++)
-                    if (kb[Key.Digit1+(slot-1)].wasPressedThisFrame && run.Mastery.InSlot(slot) is TowerItem equipped)
-                    {
-                        ApplyFilter(Filter.All);
-                        ChooseGear(equipped);
-                        packPage=run.Pack.towers.IndexOf(equipped)/PageSize;
-                        ResetFocus();
-                        return;
-                    }
-            for (int i = 0; i < 5; i++)
-                if (kb[Key.Digit1 + i].wasPressedThisFrame && run.At(i) != null)
-                {
-                    Pin(run.At(i).Item);
-                    ResetFocus();
-                }
+            for (int i=0;i<Mastery.Slots;i++)
+                if (kb[Key.Digit1+i].wasPressedThisFrame) { UseSlot(i+1); return; }
         }
 
         static void Quit()

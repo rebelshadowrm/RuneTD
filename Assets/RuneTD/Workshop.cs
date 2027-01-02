@@ -45,9 +45,22 @@ namespace RuneTD
         public static int Price(SupplyKind mat) => mat==SupplyKind.Scrap ? 2 : 1;
         public static SupplyKind NextStep(Gear item) => (SupplyKind)item.rolls.Length;
 
+        public bool Editable(TowerItem tower) => Phase==Phase.Plan ||
+            Phase==Phase.Fight && (tower==null || tower.kitSlot<=0 && Line.SlotOf(tower.id)<0);
+
+        public bool SocketChange(Inventory.Transfer move,Func<bool> save)
+        {
+            if (move==null || !Pack.runes.Contains(move.Rune) || !Editable(Pack.FindTower(move.From)) ||
+                !Editable(Pack.FindTower(move.To)) || !move.Confirm(save)) return false;
+            RefreshHealth();
+            return true;
+        }
+
         public string CannotCraft(Gear item,SupplyKind mat,bool stored=false)
         {
-            if (Phase!=Phase.Plan || Drill || !Mastery.Workshop) return "Use currency during preparation.";
+            if (Phase==Phase.Report || Drill || !Mastery.Workshop) return "Crafting is unavailable.";
+            if (!Editable(item is RuneItem gem ? Pack.FindTower(gem.towerId) : item as TowerItem))
+                return "Equipped towers and their sockets are locked during combat.";
             if (stored && (!InTown || Mastery.ticket.Active)) return "Storage is closed.";
             if ((uint)mat>=5 || item==null || !(item is TowerItem t ? Pack.towers.Contains(t) : Pack.runes.Contains(item as RuneItem)))
                 return "Choose an owned item.";

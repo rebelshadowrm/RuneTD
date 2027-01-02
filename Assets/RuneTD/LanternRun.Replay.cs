@@ -115,7 +115,7 @@ namespace RuneTD
                 {
                     if (trip==0 && wave==9)
                     {
-                        Tap(120,807); yield return null;
+                        Tap(80+157*(run.At(0).Item.kitSlot-1),807); yield return null;
                         Tap(1430,390); yield return null;
                         Tap(330,302); yield return null;
                         Tap(1210,645); yield return null;
@@ -124,7 +124,7 @@ namespace RuneTD
                         // Strip coverage with the ordinary recall controls. Leave only Chime.
                         for(int slot=0;slot<4;slot++)
                         {
-                            Tap(120+252*slot,807); yield return null;
+                            Tap(80+157*(run.At(slot).Item.kitSlot-1),807); yield return null;
                             Tap(1500,390); yield return null;
                             Tap(1400,740); yield return null;
                         }
@@ -212,6 +212,64 @@ namespace RuneTD
         }
 
         static Mastery Fixture(Characters book,Builder role) => book.entries.Single(c=>c.role==role).progress;
+
+        IEnumerator LiveLoadout()
+        {
+            roster=new Characters();
+            builder=Builder.Oren;
+            Check(roster.Create("Workshop",builder,()=>true),"Loadout fixture");
+            var m=Progress;
+            m.clears=1;
+            m.ClaimRescue();
+            for(int i=1;i<=Mastery.Slots;i++)
+                Check(m.Equip(builder,m.pack.Add(TowerBase.Arrow),i,()=>true),"Fill loadout");
+            EnterMine(false);
+            yield return null;
+            Check(!Loose(run.Pack).Any(),"Empty bag with eight equipped");
+            int[] px={450,976,560,710,356},py={473,510,245,584,469};
+            for(int i=0;i<Expedition.Capacity;i++)
+            {
+                Tap(80+157*i,807); yield return null;
+                Tap(px[i],py[i]); yield return null;
+                Check(run.Count==i+1 && run.At(i).Item==m.InSlot(i+1),"Build bar deploy "+i);
+            }
+            Tap(80+157*7,807); yield return null;
+            Check(swapping && candidate==m.InSlot(8),"Deployment full offers an exchange");
+            Back(); yield return null;
+            Tap(80,807); yield return null;
+            var original=run.At(0).Item;
+            var spare=m.pack.Add(TowerBase.Arrow);
+            var gem=m.pack.Add(RuneBase.Ignite);
+            Tap(1410,801); yield return null;
+            Until(3);
+            Tap(1400,740); yield return null;
+            Check(run.Phase==Phase.Fight && !run.Editable(original) && !run.Editable(m.InSlot(8)) &&
+                run.PreviewCraft(m.InSlot(8),SupplyKind.Ink)==null && !run.Swap(original,spare),"All equipped slots locked");
+            ApplyFilter(Filter.All);
+            ScrollPack(1); yield return null;
+            RightAt(new Vector2(566,124)); yield return null;
+            Tap(150,350); yield return null;
+            Check(candidate==spare && spare.rolls.Length==1,"Craft a loose tower during combat");
+            Tap(186,582); yield return null;
+            Tap(174,630); yield return null;
+            Check(transfer?.To==spare.id,"Socket into loose candidate");
+            Tap(945,563); yield return null;
+            Check(gem.towerId==spare.id && !run.SocketChange(run.Pack.Preview(gem.id,original.id),()=>true),
+                "No indirect edits to deployed tower");
+            ApplyFilter(Filter.All);
+            ScrollPack(1); yield return null;
+            Tap(150,350); yield return null;
+            Tap(369,628); yield return null;
+            int tick=run.Clock;
+            Step(.5f); yield return null;
+            Check(inspecting && candidate==spare && pinned==original && run.Clock>tick &&
+                run.Stats(original).Hit==4 && m.stock[0]==0,"Compare without pausing or changing defense");
+            Back(); yield return null;
+            Until(); yield return null;
+            Check(Cleared(1) && run.Swap(original,spare) && m.InSlot(1)==spare && original.kitSlot<0 &&
+                run.At(0).Item==spare && gem.towerId==spare.id,"Exchange after the wave");
+            Show(Page.List);
+        }
 
         IEnumerator Sequence()
         {
@@ -375,7 +433,7 @@ namespace RuneTD
             Tap(220,632); yield return null;
             Tap(951,563); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).pack.Equipped(cannon.id,Socket.Type)?.id==burst.id,"Transfer saved");
-            Tap(125,810); yield return null;
+            Tap(80+157*(run.At(0).Item.kitSlot-1),807); yield return null;
             Tap(220,632); yield return null;
             Tap(951,563); yield return null;
             Tap(1400,740); yield return null;
@@ -478,7 +536,7 @@ namespace RuneTD
                 Tap(xs[i],ys[i]); yield return null;
                 Check(run.Count==i+1,"Deploy drill "+i);
             }
-            Tap(105,800); yield return null;
+            Tap(80+157*(run.At(0).Item.kitSlot-1),807); yield return null;
             Tap(1410,801); yield return null;
             Until(97); yield return null;
             Check(run.Enemies.Exists(e=>e.Windup>0 && e.Second!=null && e.Attack==Attack.Spit),"Second shot");
@@ -576,7 +634,7 @@ namespace RuneTD
                 }
                 if (wave==3)
                 {
-                    Tap(364,807); yield return null;
+                    Tap(80+157*(run.At(1).Item.kitSlot-1),807); yield return null;
                     Tap(1400,740); yield return null;
                     int index=run.Pack.towers.Count+run.Pack.runes.FindIndex(r=>r.family==RuneBase.Shock);
                     ScrollPack(index/PageSize-packPage); yield return null;
@@ -588,7 +646,7 @@ namespace RuneTD
                 }
                 if (wave==4)
                 {
-                    Tap(120,807); yield return null;
+                    Tap(80+157*(run.At(0).Item.kitSlot-1),807); yield return null;
                     Tap(1400,740); yield return null;
                     int index=run.Pack.towers.Count+run.Pack.runes.FindIndex(r=>r.family==RuneBase.Haste);
                     ScrollPack(index/PageSize-packPage); yield return null;
@@ -661,7 +719,7 @@ namespace RuneTD
                 }
                 if (wave==3)
                 {
-                    Tap(1128,807); yield return null;
+                    Tap(80+157*(run.At(4).Item.kitSlot-1),807); yield return null;
                     Tap(1400,740); yield return null;
                     int index=run.Pack.towers.Count+run.Pack.runes.FindIndex(r=>r.family==RuneBase.Chain);
                     ScrollPack(index/PageSize-packPage); yield return null;
@@ -675,7 +733,7 @@ namespace RuneTD
                 }
                 if (wave==4)
                 {
-                    Tap(120,807); yield return null;
+                    Tap(80+157*(run.At(0).Item.kitSlot-1),807); yield return null;
                     Tap(1400,740); yield return null;
                     int index=run.Pack.towers.FindIndex(t=>t.family==TowerBase.Arrow && t.id!=arrow.id);
                     Check(index>=0,"Reserve guaranteed");
@@ -703,7 +761,7 @@ namespace RuneTD
                 }
                 if (wave==6)
                 {
-                    Tap(120,807); yield return null;
+                    Tap(80+157*(run.At(0).Item.kitSlot-1),807); yield return null;
                     Tap(1400,740); yield return null;
                     Tap(320,162); yield return null;
                     Check(filter==Filter.Mod && rune?.family==RuneBase.Payload && pinned.id==arrow.id,"Filter mods");
@@ -749,7 +807,7 @@ namespace RuneTD
             {
                 if (wave==2)
                 {
-                    Tap(120,807); yield return null;
+                    Tap(80+157*(run.At(0).Item.kitSlot-1),807); yield return null;
                     Tap(1400,740); yield return null;
                     Tap(120,162); yield return null;
                     Check(SupplyCount==5 && candidate==original && run.Mastery.Workshop,"Currency unlocked");
@@ -856,7 +914,7 @@ namespace RuneTD
                     Tap((int)places[i].X,(int)places[i].Y); yield return null;
                     Check(run.Count==i+1,"Zone placement "+i);
                 }
-                Tap(120,807); yield return null;
+                Tap(80+157*(run.At(0).Item.kitSlot-1),807); yield return null;
                 int range=run.Stats(pinned).Radius;
                 Check(terrain && currentMap==run.Map && pinned==run.At(0).Item,"Zone terrain");
                 Capture(flood ? "spillway" : "vault");
@@ -1077,6 +1135,8 @@ namespace RuneTD
             Check(recoveredBackup && Fixture(roster,Builder.Mara).pack.Equipped(first.id, Socket.Type)?.id == fire.id, "Backup recovery");
             Save();
             Check(saved && LoadRoster().IsValid(), "Repair primary");
+            var loadoutTest=LiveLoadout();
+            while(loadoutTest.MoveNext()) yield return loadoutTest.Current;
             const string legacy = "{\"mara\":{\"xp\":50,\"force\":1},\"oren\":{\"xp\":10}}";
             profile = Path.Combine(evidence,"migrated.json");
             File.WriteAllText(legacyProfile,legacy);

@@ -168,6 +168,7 @@ namespace RuneTD
                 Pack.Add(TowerBase.Cannon);
                 Pack.Add(RuneBase.Fireburst);
             }
+            Mastery.PrepareKit(builder);
         }
 
         public Defender At(int slot)
@@ -197,7 +198,10 @@ namespace RuneTD
             if (Phase!=Phase.Plan || item==null || Pack.FindTower(item.id)!=item) return "Select an owned tower";
             if (!Mastery.CanUse(Builder,item)) return "Requires "+item.Requirements;
             if (error != null) return error;
-            if (Count==Expedition.Capacity && Line.SlotOf(item.id)<0) return "All five slots occupied";
+            if (Count==Expedition.Capacity && Line.SlotOf(item.id)<0)
+                return $"{Expedition.Capacity} of {Expedition.Capacity} deployed. Withdraw or replace a tower.";
+            if (item.kitSlot<=0 && Mastery.EmptySlot()==0)
+                return $"All {Mastery.Slots} tower slots occupied. Replace a reserve.";
             return SpaceFor(item,p,item);
         }
 
@@ -237,6 +241,7 @@ namespace RuneTD
                 int i=0;
                 while (Line.At(i)!=null) i++;
                 if (!Line.Deploy(item.id,i)) return false;
+                if (item.kitSlot<=0) item.kitSlot=Mastery.EmptySlot();
                 Count++;
             }
             Station(item,p,surface);
@@ -249,6 +254,11 @@ namespace RuneTD
                 Pack.FindTower(outgoing.id)!=outgoing || Pack.FindTower(reserve.id)!=reserve ||
                 Line.SlotOf(outgoing.id)<0 || SpaceFor(reserve,Record(outgoing.id).Position,outgoing)!=null ||
                 !Line.Replace(outgoing.id,reserve.id)) return false;
+            if (reserve.kitSlot<=0)
+            {
+                reserve.kitSlot=outgoing.kitSlot;
+                outgoing.kitSlot=-1;
+            }
             var prior=Record(outgoing.id);
             Station(reserve,prior.Position,prior.Surface);
             return true;

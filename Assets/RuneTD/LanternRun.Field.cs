@@ -215,10 +215,55 @@ namespace RuneTD
             }
         }
 
+        void UseSlot(int slot)
+        {
+            var t=run.Mastery.InSlot(slot);
+            if (t==null) { packOpen=true; placing=null; return; }
+            if (Slot(t)>0) { Pin(t); return; }
+            ApplyFilter(Filter.All);
+            ChooseGear(t);
+            packPage=run.Pack.towers.IndexOf(t)/PageSize;
+            if (run.Phase==Phase.Fight) { packOpen=true; return; }
+            if (run.Count<Expedition.Capacity) Aim(t);
+            else
+            {
+                packOpen=true;
+                tradeNote=$"{run.Count} of {Expedition.Capacity} deployed. Select a tower to replace.";
+                if (pinned!=null) swapping=true;
+            }
+        }
+
+        void LoadoutButton(int slot)
+        {
+            int width=1260/Mastery.Slots,x=13+(slot-1)*width;
+            Rect box=R(x,752,width-5,135);
+            var t=run.Mastery.InSlot(slot);
+            var d=t!=null && Slot(t)>0 ? run.Record(t.id) : null;
+            bool over=Hot(box,()=>UseSlot(slot));
+            bool selected=t!=null && (t==pinned || t==placing);
+            Frame(box,selected ? Ice : over ? Cream : d!=null ? Copper : Edge,t==null ? Ink : Panel);
+            Text(R(x+6,756,23,25),slot.ToString(),16,Gold);
+            if (t==null) Text(box,"Empty",16,Muted);
+            else
+            {
+                Art(t,new Vector2(box.center.x,790),69);
+                Text(R(x+3,819,width-11,27),t.Name,17,selected ? Ice : Cream,true);
+                string state=d==null ? run.Phase==Phase.Fight ? "Locked" : "Reserve" :
+                    d.HP==0 ? "Fallen" : $"Field {Slot(t)}   ·   Lv {run.Level(t)}";
+                Text(R(x+3,846,width-11,25),state,16,d==null ? Muted : d.HP==0 ? Red : Mint);
+                if (d!=null) Bar(R(x+10,875,width-25,6),run.ProgressXP(t)/(float)MineDefense.Cost(run.Level(t)),Ice);
+            }
+            if (!modal && packOpen && run.Phase==Phase.Plan && d==null && candidate!=null && candidate.kitSlot<=0)
+                rightActions.Add((box,()=>{
+                    tradeNote=run.Mastery.Equip(builder,candidate,slot,()=>run.Drill || SaveTrade()) ?
+                        "Equipped "+candidate.Name+"." : "Check tower requirements and expedition status.";
+                }));
+        }
+
         void Field()
         {
             DrawCliffs();
-            string hint = run.Phase==Phase.Fight ? "Select a tower to inspect it.   •   Gear and placement unlock between waves."
+            string hint = run.Phase==Phase.Fight ? "Inspect deployed towers or prepare loose gear in Inventory.   •   Equipped towers are locked."
                 : run.Count==0 ? "Place a tower on the trail, floor or ridge.   •   Stop the swarm before they reach the cart."
                 : "Protect the cart. Three breaches lose the wave.   •   Select a tower to move it or inspect its gear.";
             if (run.Drill) hint=run.Phase==Phase.Plan
@@ -412,28 +457,11 @@ namespace RuneTD
             Frame(R(1278,64,322,642),Edge,Panel);
             Inspector();
             Fill(R(0,702,1600,198),Ink);
+            if (packOpen && candidate!=null && candidate.kitSlot<=0 && run.Phase==Phase.Plan && run.Mastery.EmptySlot()==0)
+                hint=$"All {Mastery.Slots} slots occupied. Right-click a reserve below to replace it.";
             Text(R(21,705,1240,43),hint,19,placing!=null ? Cream : Gold,false,-1);
-            for (int i=0;i<5;i++)
-            {
-                int x=13+i*252;
-                var d=run.At(i);
-                Rect r=R(x,752,245,135);
-                if (d==null)
-                {
-                    Button(r,$"{i+1}     Empty",()=>{packOpen=true; placing=null;},false,19);
-                    continue;
-                }
-                bool over=Hot(r,()=>Pin(d.Item));
-                bool chosen=d.Item==pinned;
-                Frame(r,chosen ? Ice : over ? Cream : Edge,Panel);
-                Art(d.Item,new Vector2(x+46,809),93);
-                Text(R(x+84,764,150,30),$"{i+1}   {d.Item.Name}",20,chosen ? Ice : Cream,true,-1);
-                int level=run.Level(d.Item);
-                Text(R(x+84,797,150,25),d.HP==0 ? "Fallen" : $"Lv {level}   ·   {d.Surface}",17,Muted,false,-1);
-                Text(R(x+84,824,150,25),run.Pack.Equipped(d.Item.id,Socket.Type)?.family.ToString() ?? "Open Type",17,Gold,false,-1);
-                Bar(R(x+15,858,215,13),run.ProgressXP(d.Item)/(float)MineDefense.Cost(level),Ice);
-            }
-            Button(R(1290,716,295,63),$"Inventory   [ I ]      {run.Count} / 5",TogglePack);
+            for (int slot=1;slot<=Mastery.Slots;slot++) LoadoutButton(slot);
+            Button(R(1290,716,295,63),$"Inventory   [ I ]      {run.Count} / {Expedition.Capacity}",TogglePack);
             bool fight=run.Phase==Phase.Fight;
             Button(R(1290,786,295,101),fight ? "Pause" : placing!=null ? "Cancel" : "Start Wave",
                 placing!=null ? ()=>placing=null : run.Count==0 ? null : Primary,true,25);

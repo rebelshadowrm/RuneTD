@@ -120,7 +120,7 @@ namespace RuneTD
 
         void FieldCurrency()
         {
-            if (run.Drill || !run.Mastery.Workshop || run.Phase!=Phase.Plan || placing!=null) return;
+            if (run.Drill || !run.Mastery.Workshop || run.Phase==Phase.Report || placing!=null) return;
             var area=R(450,81,484,135);
             Hot(area,()=>{});
             Frame(area,Edge,Panel);
