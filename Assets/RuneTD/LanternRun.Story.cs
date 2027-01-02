@@ -42,6 +42,12 @@ namespace RuneTD
             Button(R(1114,727,266,63),"Decide later",Back);
         }
 
+        void StoryCue(float x,float y,string prompt)
+        {
+            Gem(new Vector2(x+8,y),12,Gold);
+            Text(R(x+25,y-20,268,40),prompt,19,Gold,false,-1);
+        }
+
         void FinishStory()
         {
             if (line==0) { line=1; return; }
@@ -63,8 +69,8 @@ namespace RuneTD
                 "Every last cart, right here in his vault. He fed the beetles\nglowstone dust to keep us off the roads. We can light the\nlamps again tonight." :
                 "The crew is home. Trails of dust still draw swarms to the old\ncrossings. Pell has marked the worst stretches on your map.\nGo back when you're ready.",24,Cream,false,-1);
             Text(R(358,767,810,55),"Campaign reward    ·    One passive point and contract access",20,Ice,false,-1,true);
-            Button(R(1220,628,223,74),line==0 ? "Next" : "Claim reward",Primary,true,21);
-            Button(R(1220,721,223,59),"Leave for now",Back,false,17);
+            StoryCue(1200,779,line==0 ? "Click to continue" : "Click to claim reward");
+            Text(R(1225,796,236,38),"Esc to leave",17,Muted,false,-1);
         }
     }
 }

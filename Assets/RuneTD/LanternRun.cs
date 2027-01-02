@@ -397,7 +397,9 @@ namespace RuneTD
                 case Page.Title: Show(Page.List); break;
                 case Page.List: if (pendingDelete==null) PlayCharacter(); break;
                 case Page.League: Show(Page.Arrival); break;
-                case Page.Arrival: Show(Page.Creation); break;
+                case Page.Arrival:
+                    AdvanceArrival(sceneTime<DoorTime ? DoorTime : ArrivalEnd);
+                    break;
                 case Page.Creation: CreateCharacter(); break;
                 case Page.Ending: FinishStory(); break;
                 case Page.Homecoming:
@@ -405,7 +407,7 @@ namespace RuneTD
                     break;
                 case Page.Story:
                     if (sceneTime<WalkEnd) sceneTime=WalkEnd;
-                    else if (++line>2) FinishOpening();
+                    else if (line<2) line++; else Begin();
                     break;
                 case Page.Field:
                     if (run.Phase == Phase.Report) Next();
@@ -456,16 +458,8 @@ namespace RuneTD
         {
             if (paused || meterOpen) return;
             time += delta;
-            if (page==Page.Arrival || page==Page.Story)
-            {
-                float previous=sceneTime;
-                sceneTime+=delta;
-                if (page==Page.Arrival)
-                {
-                    if (previous<DoorTime && sceneTime>=DoorTime) speaker.PlayOneShot(thump);
-                    if (sceneTime>=ArrivalEnd) Show(Page.Creation);
-                }
-            }
+            if (page==Page.Arrival) AdvanceArrival(sceneTime+delta);
+            else if (page==Page.Story) sceneTime+=delta;
             if (page != Page.Field) return;
             breachAge += delta;
             bannerTime=Mathf.Max(0,bannerTime-delta);

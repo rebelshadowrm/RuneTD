@@ -81,7 +81,12 @@ namespace RuneTD
         static Vector2 Seal(int i) => new Vector2(550+100*i,752);
 
         float sceneTime;
-        void FinishOpening() => Begin();
+        void AdvanceArrival(float to)
+        {
+            if (sceneTime<DoorTime && to>=DoorTime) speaker.PlayOneShot(thump);
+            sceneTime=to;
+            if (sceneTime>=ArrivalEnd) Show(Page.Creation);
+        }
 
         const float DoorTime=1.45f, ArrivalEnd=3.05f, WalkEnd=1.95f;
         // Coordinates in the 1600 x 900 room. Anchor seated torsos to the far
@@ -323,7 +328,6 @@ namespace RuneTD
             Actor(6,new Vector2(195+502*approach+115*through,801-118*approach-88*through),
                 approach<1 || through>0 && through<1 ? Stride(sceneTime) : 1,244-48*approach-57*through,false);
             if (sceneTime>2.48f) Fill(Full,Fade(Ink,Mathf.Clamp01((sceneTime-2.48f)*2)));
-            Button(R(1300,805,219,61),"Skip entrance",Primary);
         }
 
         static readonly string[] Answers={
@@ -360,10 +364,8 @@ namespace RuneTD
                     "The cart’s by the old shaft. Beetles everywhere.\nIf I can’t get that glowstone out tonight, the night shift\nwill have to climb back up without lamps." :
                     "There they are! Take my Arrow tower. The crystal inside\nturns it toward the beetles and fires on its own.\nSet it on the trail or the ridge while I dig.";
                 Text(R(x,678,1028,108),words,25,Cream,false,-1);
-                Button(R(x,796,269,60),line==0 ? "Next" : line==1 ? "To the mine" : "Take the Arrow",Primary,true);
+                StoryCue(x,817,line==2 ? "Click to take the Arrow" : "Click to continue");
             }
-            else Button(R(1216,674,205,61),"Skip walk",Primary,true);
-            Button(R(walking ? 1216 : line==0 ? 433 : 692,walking ? 754 : 796,205,walking ? 52 : 60),"Skip story",FinishOpening);
         }
     }
 }

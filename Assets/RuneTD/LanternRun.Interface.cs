@@ -186,6 +186,10 @@ namespace RuneTD
 
         void Tavern()
         {
+            // Register one target per scene. ClickAt consumes the press before
+            // the next page can register its own controls.
+            if (page==Page.Arrival || page==Page.Story || page==Page.Homecoming || page==Page.Ending)
+                Hot(Full,Primary);
             if (page==Page.Arrival) { Arrival(); return; }
             if (page==Page.Story) { Answer(); return; }
             if (page!=Page.Creation) GUI.DrawTexture(Full,tavern,ScaleMode.ScaleAndCrop);
