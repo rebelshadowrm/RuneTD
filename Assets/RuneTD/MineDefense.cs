@@ -34,7 +34,7 @@ namespace RuneTD
             Chains=Math.Min(32,Math.Max(0,pool[Axis.Chains]));
             Burn=Math.Max(0,pool[Axis.Burn]);
             Fourth=pool[Axis.Fourth];
-            Period=skills!=null && skills.Has(Gift.Rhythm) ? 6 : 10;
+            Period=10;
             Health=Math.Max(1,pool[Axis.Health]);
             Armor=Math.Max(0,pool[Axis.Armor]);
             Evasion=Math.Max(0,pool[Axis.Evasion]);
@@ -45,7 +45,6 @@ namespace RuneTD
             Speed=Effect==Operation.Arc ? 0 : Math.Max(0,pool[Axis.ProjectileSpeed]);
             Threat=Math.Max(0,pool[Axis.Threat]);
             if (Speed==0 && Effect==Operation.Arc) trace?.Add("Chain    Instant impact");
-            if (Period==6) trace?.Add("Rhythm    Tick interval -40%");
             if (aug?.Rule.Attack==Operation.FasterShots)
             {
                 trace?.Add($"{aug.family}    Attack interval -{aug.Rule.Amount}%");
@@ -70,6 +69,7 @@ namespace RuneTD
 
     public sealed partial class Defender
     {
+        internal int healingCarry;
         public readonly TowerItem Item;
         public Point Position;
         public Surface Surface;
@@ -302,16 +302,25 @@ namespace RuneTD
             if (e.Health<=0) return;
             // Fateweave repeats a portion of already mitigated damage. A fresh
             // burn, by contrast, rolls against the recipient's own resistance.
+            bool periodic=delivery==Delivery.Ignite || delivery==Delivery.Burn ||
+                delivery==Delivery.Flame || delivery==Delivery.Fateweave;
+            double raw=periodic ? amount*(100+Mastery.Increase(Focus.Periodic))/100.0 : amount;
             if (e.Habitat!=null && delivery!=Delivery.Fateweave && delivery!=Delivery.Passive)
             {
                 bool dot=delivery==Delivery.Ignite || delivery==Delivery.Flame || delivery==Delivery.Burn;
                 string element=dot ? "Fire" : Pack.Equipped(d.Item.id,Socket.Type)?.Rule.Element;
                 Element type=element=="Fire" ? Element.Fire : element=="Lightning" ? Element.Lightning :
                     element=="Ice" ? Element.Ice : element=="Mystic" ? Element.Mystic : Element.Physical;
-                double exact=Defenses.Taken(amount,type,0,e.Resistance(type),!dot)+e.damageRemainder;
+                double exact=Defenses.Taken(raw,type,0,e.Resistance(type),!dot)+e.damageRemainder;
                 amount=Defenses.Round(exact);
                 e.damageRemainder=exact-amount;
                 if (amount==0) return;
+            }
+            else if (periodic)
+            {
+                double exact=raw+e.damageRemainder;
+                amount=Defenses.Round(exact);
+                e.damageRemainder=exact-amount;
             }
             amount=Amplify(d,e,amount);
             e.Health-=amount;
@@ -324,10 +333,8 @@ namespace RuneTD
                 Kills++;
                 if (!Drill && !Paid) Drops.Roll(Wave,e.Number,e.Boss);
             }
-            bool periodic=delivery==Delivery.Ignite || delivery==Delivery.Burn ||
-                delivery==Delivery.Flame || delivery==Delivery.Fateweave;
             if (Builder==Builder.Hag && e.Health>0 && !periodic)
-                Repeat(new Echo { Source=d, Enemy=e, Damage=Math.Max(1,amount/5)+Mastery.Bonus(Gift.Kindle)+(Mastery.Has(Discipline.Blight) ? 2 : 0) });
+                Repeat(new Echo { Source=d, Enemy=e, Damage=Math.Max(1,amount/5)+(Mastery.Has(Discipline.Blight) ? 2 : 0) });
             Hit?.Invoke(d,e.Position,amount,beam);
         }
 

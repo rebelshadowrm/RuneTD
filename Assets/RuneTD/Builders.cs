@@ -33,11 +33,11 @@ namespace RuneTD
     public static class Grid
     {
         public static readonly string[] Names={"Hearth","Salve","Plate","Bastion","Far sight","Volley","Quick draw",
-            "Powder","Kindle","Rhythm","Study","Inscription"};
+            "Powder","Kindle","Restoration","Study","Inscription"};
         public static readonly string[] Effects={"+6 tower health","+2 healing from Chime","+2 tower armor",
             "+10 Vanguard health and +1 hit for all towers","+0.24 m tower range","+2 damage on every fourth shot",
-            "Fire 0.1 seconds sooner","+1 hit damage","+1 Ignite and Hag tick damage",
-            "Periodic effects tick every 0.6 s before Cadence","+1 XP per unit of useful contribution",
+            "Fire 0.1 seconds sooner","+1 hit damage","25% increased damage over time",
+            "25% increased healing","+1 XP per unit of useful contribution",
             "+2 hit damage with a Type rune"};
         public static bool Linked(int a,int b)
         {
@@ -94,18 +94,28 @@ namespace RuneTD
             {
                 int count=0;
                 for(int i=0;i<Grid.Names.Length;i++) if ((passives&(1<<i))!=0) count++;
-                return count;
+                return count+(learned?.Length ?? 0);
             }
         }
         public bool Has(Gift gift) => (passives&(1<<(int)gift))!=0;
         public int Bonus(Gift gift,int amount=1) => Has(gift) ? amount : 0;
         public int Insight => insight+Bonus(Gift.Study);
         public int Fourth => force+Bonus(Gift.Volley,2);
-        public bool Learn(Builder who,int node)
+        public bool Learn(Builder who,int node,Func<bool> save=null)
         {
-            if (Points<=0 || !Grid.Open(who,passives,node)) return false;
-            passives|=1<<node;
-            return true;
+            if (Points<=0 || !Available(who,node)) return false;
+            int previous=passives;
+            int[] old=learned;
+            if (node<12) passives|=1<<node;
+            else
+            {
+                Array.Resize(ref learned,(learned?.Length ?? 0)+1);
+                learned[learned.Length-1]=node;
+            }
+            if (save==null || save()) return true;
+            passives=previous;
+            learned=old;
+            return false;
         }
     }
 }

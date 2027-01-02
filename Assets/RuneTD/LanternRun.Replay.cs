@@ -207,7 +207,7 @@ namespace RuneTD
             Check(tier==3 && Fixture(roster,Builder.Oren).OpenTier==3,"Top tier unlocked");
             Capture("topTier");
             Tap(220,790); yield return null;
-            Tap(778,826); yield return null;
+            Tap(677,826); yield return null;
         }
 
         static Mastery Fixture(Characters book,Builder role) => book.entries.Single(c=>c.role==role).progress;
@@ -425,7 +425,16 @@ namespace RuneTD
             Tap(1295,694); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).stock.SequenceEqual(new[]{1,1,0,0,0}),"Crystal supplies once");
             Check(page==Page.Campaign && talents && Fixture(roster,Builder.Oren).Level==2 && Fixture(roster,Builder.Oren).Points==1,"First point");
-            Tap(800,295); yield return null;
+            Tap(780,63); yield return null;
+            Check(classOpen,"Expand class");
+            Capture("classPath");
+            Tap(780,63); yield return null;
+            Tap(1200,63); yield return null;
+            Check(!classOpen && zoom<.2f,"Whole atlas");
+            Capture("atlas");
+            Tap(1420,63); yield return null;
+            var volley=NodePosition((int)Gift.Volley);
+            Tap((int)volley.x,(int)volley.y); yield return null;
             Capture("training");
             Tap(1092,709); yield return null;
             var trained=Fixture(LoadRoster(),Builder.Oren);
@@ -854,7 +863,7 @@ namespace RuneTD
             Tap(971,458); yield return null;
             Tap(220,790); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).Scrap==scrap && page==Page.Campaign,"Cancel expedition");
-            Tap(778,826); yield return null;
+            Tap(677,826); yield return null;
             Tap(1450,818); yield return null;
             Tap(1270,835); yield return null;
             Tap(780,458); yield return null;

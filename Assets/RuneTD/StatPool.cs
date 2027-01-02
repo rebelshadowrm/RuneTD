@@ -44,18 +44,30 @@ namespace RuneTD
             trace?.Add($"{source}    {Label(axis)} {Format(axis,value)}");
         }
 
+        public void Increase(Axis axis,int percent,string owner)
+        {
+            if (percent==0) return;
+            if (increased==null) increased=new int[flat.Length];
+            increased[(int)axis]+=percent;
+            trace?.Add($"{owner}    {Label(axis)} {percent:+0;-0}%");
+        }
+
+        // Only the base and local flats are in scope when this stage runs.
+        // An item's local percentages must be summed before this single step.
+        public void Local(Axis axis,int percent)
+        {
+            int i=(int)axis;
+            int adjusted=(int)((long)flat[i]*Math.Max(0,100+percent)/100);
+            Add(axis,adjusted-flat[i],"Tower local");
+        }
+
         public void Apply(Modifier[] mods,string owner)
         {
             if (mods==null) return;
             foreach(var mod in mods)
             {
                 if (mod.Mode==Scaling.Add) Add(mod.To,mod.amount,owner);
-                else if (mod.Mode==Scaling.Increase)
-                {
-                    if (increased==null) increased=new int[flat.Length];
-                    increased[(int)mod.To]+=mod.amount;
-                    trace?.Add($"{owner}    {Label(mod.To)} {mod.amount:+0;-0}%");
-                }
+                else if (mod.Mode==Scaling.Increase) Increase(mod.To,mod.amount,owner);
                 else
                 {
                     if (gains==null) gains=new List<Modifier>();
@@ -123,10 +135,10 @@ namespace RuneTD
             Add(Axis.Ice,b.ice,"Base");
             Add(Axis.Mystic,b.mystic,"Base");
             Add(Axis.Threat,100,"Base");
+            GearStats(item,"Tower");
             Apply(b.modifiers,"Base passive");
             Add(Axis.Hit,level-1,"Level");
             Add(Axis.Range,rangeAdjustment,"Map");
-            GearStats(item,"Tower");
             GearStats(type,"Type");
             GearStats(aug,"Augment");
             GearStats(mod,"Mod");
@@ -160,7 +172,18 @@ namespace RuneTD
             Add(Axis.Range,m.Bonus(Gift.Reach,12)+(m.Has(Discipline.Watch) ? 30 : 0),"Builder");
             Add(Axis.Interval,-m.Bonus(Gift.Draw),"Builder");
             Add(Axis.Fourth,m.Fourth+(m.Has(Discipline.Crossfire) ? 8 : 0),"Builder");
-            if (this[Axis.Burn]>0 || rule?.On(item.family)==Operation.Burn) Add(Axis.Burn,m.Bonus(Gift.Kindle),"Builder");
+            Increase(Axis.Health,m.Increase(Focus.Life),"Builder");
+            Increase(Axis.Armor,m.Increase(Focus.Armor),"Builder");
+            Increase(Axis.Hit,m.Increase(Focus.Damage),"Builder");
+            Increase(Axis.Range,m.Increase(Focus.Range),"Builder");
+            Increase(Axis.Area,m.Increase(Focus.Area),"Builder");
+            Add(Axis.Fire,m.Increase(Focus.Fire),"Builder");
+            Add(Axis.Ice,m.Increase(Focus.Cold),"Builder");
+            Add(Axis.Lightning,m.Increase(Focus.Lightning),"Builder");
+            Add(Axis.Mystic,m.Increase(Focus.Mystic),"Builder");
+            if (trace!=null)
+                foreach(var f in new[]{Focus.Periodic,Focus.Healing})
+                    if (m.Increase(f)>0) trace.Add("Builder    "+Atlas.Describe(f,m.Increase(f)));
             if (m.Has(Discipline.Fork) && item.family==TowerBase.Arrow) Add(Axis.Bounces,1,"Fork");
             Add(Axis.Health,m.Bonus(Gift.Hearth,6)+(m.Has(Discipline.Stonework) ? 16 : 0),"Builder");
             if (item.family==TowerBase.Vanguard)
