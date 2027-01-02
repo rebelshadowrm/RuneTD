@@ -11,6 +11,7 @@ import unittest
 import zipfile
 
 import ReleaseCleanup as cleanup
+import RetireOutputs as retire
 
 
 class CleanupTest(unittest.TestCase):
@@ -60,6 +61,83 @@ class CleanupTest(unittest.TestCase):
     def preview(self, token=None, verify=None):
         with redirect_stdout(io.StringIO()):
             return cleanup.audit(self.root, "RC1", token, verify or (lambda sha: self.assertEqual(sha,"a"*40)))
+
+    def published_pair(self):
+        history = set()
+        for number, key in enumerate(("rollback", "package"), 1):
+            tag = f"RC{number}"
+            directory = self.out / "Releases" / tag
+            directory.mkdir(exist_ok=True)
+            path = directory / "RuneTD.zip"
+            (self.out / (key + ".zip")).rename(path)
+            with zipfile.ZipFile(path) as archive:
+                archive.extractall(self.out / (tag + "Player"))
+            commit = str(number) * 40
+            package = {"path": path.relative_to(self.out).as_posix(), "sha256": cleanup.digest(path)}
+            record = {"id": tag, "verified": True, "commit": commit, "build": "b"*32,
+                      "package": package, "evidence": self.proof.name, "disposable": []}
+            if number == 2:
+                record["rollback"] = previous
+            previous = {"tag": tag, "commit": commit, "sha256": package["sha256"]}
+            (directory / "release.json").write_text(json.dumps(record))
+            history.add((tag, commit, package["sha256"]))
+        return history
+
+    def retirement(self, history, exports=(), runs=()):
+        return retire.review(self.out, "RC2", history, exports, runs, lambda sha: None)
+
+    def test_github_retirement_is_repeatable(self):
+        history = self.published_pair()
+        with redirect_stdout(io.StringIO()):
+            plan = self.retirement(history)
+            token = retire.apply_plan(self.out, *plan)
+            self.assertTrue((self.out / "RC1Player").exists())
+            retire.apply_plan(self.out, *self.retirement(history), token)
+        self.assertFalse((self.out / "RC1Player").exists())
+        self.assertFalse((self.release / "RuneTD.zip").exists())
+        self.assertTrue((self.release / "release.json").exists())
+        self.assertTrue((self.out / "RC2Player" / "RuneTD.exe").exists())
+        self.assertTrue(self.pinned.exists())
+        self.assertEqual(self.retirement(history)[1], {})
+
+    def test_github_release_requires_source_and_digest(self):
+        history = self.published_pair()
+        for tag, commit, sha in history:
+            for change in [(tag, "c"*40, sha), (tag, commit, "d"*64)]:
+                with self.assertRaises(ValueError):
+                    self.retirement(history - {(tag, commit, sha)} | {change})
+
+    def test_no_unrecognized_exports_or_current_players(self):
+        history = self.published_pair()
+        extra = self.out / "RC1Player" / "notes.md"
+        extra.touch()
+        with self.assertRaises(ValueError):
+            self.retirement(history)
+        extra.unlink()
+        for export in ("../other", "RC2Player", "rc2player", "Checks"):
+            with self.assertRaises(ValueError):
+                self.retirement(history, [export])
+        for run in (self.proof, self.new, self.pinned):
+            with self.assertRaises(ValueError):
+                self.retirement(history, runs=[run.name])
+
+    def test_explicit_expired_pin_and_changed_export(self):
+        history = self.published_pair()
+        result = "PASS  " + "c"*32
+        (self.pinned / "result.txt").write_text(result)
+        log = self.pinned / "run.json"
+        log.write_text(json.dumps({**json.loads(log.read_text()), "result": result}))
+        folder = self.out / "Dev"
+        with zipfile.ZipFile(self.release / "RuneTD.zip") as archive:
+            archive.extractall(folder)
+        with redirect_stdout(io.StringIO()):
+            plan = self.retirement(history, ["Dev"], [self.pinned.name])
+            token = retire.apply_plan(self.out, *plan)
+            (folder / "RuneTD.exe").write_bytes(b"newer")
+            with self.assertRaises(ValueError):
+                retire.apply_plan(self.out, *self.retirement(history, ["Dev"], [self.pinned.name]), token)
+        self.assertTrue(self.pinned.exists())
+        self.assertTrue((folder / "RuneTD.exe").exists())
 
     def test_only_registered_payload_removed(self):
         token = self.preview()
