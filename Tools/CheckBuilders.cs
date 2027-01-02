@@ -51,13 +51,23 @@ static class CheckBuilders
 
     public static void Run()
     {
-        Expect(Atlas.Nodes.Count==450,"Atlas size");
+        int size=Atlas.Nodes.Count;
+        Expect(size==496,"Atlas size");
+        var fresh=new Mastery();
+        Expect(fresh.Steps(Builder.Fletch,458)==3 && fresh.Steps(Builder.Fletch,464)==7 &&
+            !Atlas.Nodes[458].Links.Contains(464),"Longbow follows its limbs");
+        for(int i=450;i<size;i++)
+            for(int j=0;j<i;j++)
+            {
+                double dx=Atlas.Nodes[i].X-Atlas.Nodes[j].X, dy=Atlas.Nodes[i].Y-Atlas.Nodes[j].Y;
+                Expect(dx*dx+dy*dy>45*45,"Overlapping nodes "+i+" and "+j);
+            }
         foreach(var role in Guild.Order)
         {
-            var path=new Mastery {xp=22500};
-            for(int step=0;step<450;step++)
+            var path=new Mastery {xp=size*50};
+            for(int step=0;step<size;step++)
             {
-                int id=Enumerable.Range(0,450).First(i=>path.Available(role,i));
+                int id=Enumerable.Range(0,size).First(i=>path.Available(role,i));
                 Expect(path.Learn(role,id),"Reach every region");
             }
             Expect(path.ValidPath(role) && path.Points==0,"All linked and correctly priced");

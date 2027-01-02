@@ -81,7 +81,7 @@ namespace RuneTD
             Text(R(584,608,862,78),active ? $"Wave {ticket.wave}    ·    "+(ticket.spent || ticket.state==Outcome.Retry ? "Last attempt" : "One free retry left")+
                 "\nLeaving during combat counts as a loss. No loot before victory." :
                 "One free retry per expedition. Quitting mid-wave counts as a loss.\nOn defeat you lose the entry fee. Loot is paid only on victory.",21,Cream,false,-1);
-            Button(R(105,760,392,63),"‹   Campaign",Back);
+            Button(R(105,760,392,63),"‹   Town",Back);
             if (active)
             {
                 Text(R(550,737,556,101),$"{Survey.Names[(int)site]}    ·    Tier {tier}    ·    Paid\n"+

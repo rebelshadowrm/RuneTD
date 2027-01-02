@@ -53,13 +53,58 @@ namespace RuneTD
             Nodes[j].Links.Add(i);
         }
 
+        // Coordinates are local to the class axis. Only inked edges grant access.
+        static int Branch(int region,int origin,Focus theme,string title,
+            (int,int)[] points,params (int,int)[] links)
+        {
+            int start=Nodes.Count;
+            for(int i=0;i<points.Length;i++)
+            {
+                bool notable=i==points.Length-1;
+                Nodes.Add(new Passive(region,region*120-90,points[i].Item1,points[i].Item2,theme,
+                    small[(int)theme]*(notable ? 2 : 1),notable,notable ? title : null));
+            }
+            Connect(origin,start);
+            foreach(var edge in links) Connect(start+edge.Item1,start+edge.Item2);
+            return Nodes.Count-1;
+        }
+
+        static void StartingPaths()
+        {
+            int shield=Branch(0,2,Focus.Armor,"Iron Rampart",
+                new[]{(314,0),(314,-89),(401,-100),(465,-64),(314,89),(401,100),(465,64),(509,0)},
+                (0,1),(1,2),(2,3),(3,7),(0,4),(4,5),(5,6),(6,7));
+            int bow=Branch(1,6,Focus.Range,"Longbow",
+                new[]{(316,0),(326,-102),(405,-73),(326,102),(405,73),(444,0),(514,0)},
+                (0,1),(1,2),(2,5),(0,3),(3,4),(4,5),(5,6));
+            int leaf=Branch(2,10,Focus.Periodic,"Nightshade",
+                new[]{(307,0),(367,-59),(446,-76),(394,14),(364,88),(439,67),(504,-19)},
+                (0,1),(1,2),(2,6),(0,3),(3,6),(0,4),(4,5),(5,6));
+            // The second path starts on the far rim. Its nearest neighbour is
+            // deliberately not a shortcut into an elemental notable.
+            Branch(0,shield,Focus.Fire,"Kiln Heart",
+                new[]{(575,0),(599,-69),(674,-109),(656,-39),(619,72),(705,89),(774,37),(733,-34),(790,-88)},
+                (0,1),(1,2),(2,3),(3,7),(0,4),(4,5),(5,6),(6,7),(7,8));
+            Branch(1,bow,Focus.Lightning,"Forked Sky",
+                new[]{(583,0),(666,-105),(656,-28),(725,-69),(672,62),(752,13),(802,-94)},
+                (0,1),(1,2),(2,3),(3,4),(4,5),(5,6));
+            Branch(2,leaf,Focus.Cold,"Winter Star",
+                new[]{(571,0),(630,0),(679,-82),(679,82),(745,-82),(745,82),(776,0),(710,0)},
+                (0,1),(1,7),(2,7),(3,7),(4,7),(5,7),(6,7));
+        }
+
         static Atlas()
         {
+            Focus[] gifts={
+                Focus.Life,Focus.Healing,Focus.Armor,Focus.Life,
+                Focus.Range,Focus.Damage,Focus.Damage,Focus.Damage,
+                Focus.Periodic,Focus.Healing,Focus.Mystic,Focus.Damage
+            };
             for(int i=0;i<12;i++)
             {
                 int r=i/4, k=i%4;
                 Nodes.Add(new Passive(r,120*r-90,k<2 ? 152 : 226,k%2==0 ? -46 : 46,
-                    themes[r][k],0,k==3,Grid.Names[i],Grid.Effects[i]));
+                    gifts[i],0,k==3,Grid.Names[i],Grid.Effects[i]));
                 for(int j=0;j<i;j++) if (Grid.Linked(i,j)) Connect(i,j);
             }
             // Two outward paths per origin lead to forks. Outer notables bridge sectors.
@@ -69,7 +114,7 @@ namespace RuneTD
             {
                 var stat=themes[r][side];
                 int id=Nodes.Count;
-                Nodes.Add(new Passive(r,r*120-90+(side==0 ? -1 : 1)*(16+j*7),298+j*76,0,
+                Nodes.Add(new Passive(r,r*120-90+(side==0 ? -1 : 1)*(29+j*2),298+j*76,0,
                     stat,small[(int)stat]*(j==2 ? 2 : 1),j==2));
                 Connect(id,j==0 ? r*4+2+side : id-1);
             }
@@ -110,6 +155,7 @@ namespace RuneTD
                     for(int i=0;i<next.Length;i++) Connect(next[i]-1,next[(i+1)%next.Length]+1);
                 parents=next;
             }
+            StartingPaths();
         }
     }
 
@@ -123,6 +169,27 @@ namespace RuneTD
             if (id<12 && id/4==Guild.Region(role) && id%4<2) return true;
             foreach(int adjacent in Atlas.Nodes[id].Links) if (Knows(adjacent)) return true;
             return false;
+        }
+
+        public int Steps(Builder role,int target)
+        {
+            if (Knows(target)) return 0;
+            var distance=new int[Atlas.Nodes.Count];
+            var pending=new Queue<int>();
+            pending.Enqueue(target);
+            distance[target]=1;
+            while(pending.Count>0)
+            {
+                int i=pending.Dequeue();
+                if (Available(role,i)) return distance[i];
+                foreach(int adjacent in Atlas.Nodes[i].Links)
+                {
+                    if (distance[adjacent]!=0) continue;
+                    pending.Enqueue(adjacent);
+                    distance[adjacent]=distance[i]+1;
+                }
+            }
+            return -1;
         }
 
         public bool ValidPath(Builder role)

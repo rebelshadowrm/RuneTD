@@ -450,6 +450,11 @@ namespace RuneTD
             Check(!classOpen && zoom<.2f,"Whole atlas");
             Capture("atlas");
             Tap(1420,63); yield return null;
+            var bowTip=NodePosition(464);
+            Tap((int)bowTip.x,(int)bowTip.y); yield return null;
+            Check(inspected==464 && !Progress.Available(builder,464),"Scout the distant bow notable");
+            pointer=new Vector2(124,32); yield return null;
+            Capture("paths");
             var volley=NodePosition((int)Gift.Volley);
             Tap((int)volley.x,(int)volley.y); yield return null;
             Capture("training");
