@@ -229,19 +229,15 @@ namespace RuneTD
             if (line==2 || line==3)
             {
                 Frame(R(600,254,400,253),Copper,Ink);
-                if (line==2)
-                {
-                    CrystalReward(0,800,"Raw glowstone");
-                    Hot(R(625,262,350,231),Primary);
-                }
+                if (line==2) CrystalReward(0,800,"Raw glowstone");
                 else
                 {
                     CrystalReward(1,706,SupplyKind.Ink.Name());
                     CrystalReward(2,894,SupplyKind.Pin.Name());
                 }
             }
-            Button(R(1200,658,260,65),line==2 ? "Crack crystal" : line==3 ? "Claim reward" : "Next",Primary,true,21);
-            Button(R(1200,738,260,58),line==3 ? "Leave for now" : "Skip and claim",line==3 ? (System.Action)Back : CloseRescue,false,18);
+            StoryCue(1210,794,line==2 ? "Click to crack crystal" : line==3 ? "Click to claim reward" : "Click to continue");
+            if (line==3) Text(R(1235,811,236,38),"Esc to leave",17,Muted,false,-1);
         }
     }
 }

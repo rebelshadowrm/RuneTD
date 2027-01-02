@@ -236,8 +236,11 @@ namespace RuneTD
             {
                 Tap(1100,819); yield return null;
                 Tap(875,655); yield return null;
-                Tap(1410,835); yield return null;
+                Tap(800,270); yield return null;
+                Check(page==Page.Arrival && sceneTime==DoorTime,"First click stops at the door");
                 var seat=guests[choice];
+                Tap((int)seat.x,(int)seat.y); yield return null;
+                Check(page==Page.Creation && !chosenClass,"Opening the door does not select a guest");
                 Tap((int)seat.x,(int)seat.y); yield return null;
                 Check(builder==Guild.Order[choice],"Tavern character "+choice);
                 Tap((int)Seal((choice+1)%6).x,752); yield return null;
@@ -254,9 +257,10 @@ namespace RuneTD
                 Step(1); yield return null;
                 Check(builder==Guild.Order[choice] && sceneTime>=WalkEnd,"Answer as selected");
                 if (choice==4) Capture("reply");
-                Tap(240,821); yield return null;
+                Tap(800,300); yield return null;
+                Check(page==Page.Story && line==1,"Scene click advances only to Pell");
                 if (choice==4) Capture("request");
-                Tap(526,824); yield return null;
+                Tap(170,688); yield return null;
                 Check(line==2 && page==Page.Story,"Reach mine");
                 if (choice==4) Capture("handoff");
                 Back(); yield return null;
@@ -267,7 +271,14 @@ namespace RuneTD
             Tap(1200,486); yield return null;
             Check(page==Page.Story && builder==Builder.Oren,"Double click Oren");
             Tap(1300,779); yield return null;
-            Check(run.Count==0 && run.Pack.towers.Count==1 && candidate.family==TowerBase.Arrow,"Pell's Arrow");
+            Check(page==Page.Story && sceneTime==WalkEnd && line==0,"Finish the walk without skipping the reply");
+            for (int beat=1;beat<=2;beat++)
+            {
+                Tap(1300,779); yield return null;
+                Check(page==Page.Story && line==beat && Progress.pack.towers.Count==0,"One line per click");
+            }
+            Tap(220,632); yield return null;
+            Check(page==Page.Field && placing==null && run.Count==0 && run.Pack.towers.Count==1 && candidate.family==TowerBase.Arrow,"Pell's Arrow");
             Capture("inventory");
             Tap(220,632); yield return null;
             Tap(1191,363); yield return null;
@@ -836,8 +847,9 @@ namespace RuneTD
             }
             int points=Fixture(roster,Builder.Oren).Points;
             Check(page==Page.Ending && !Fixture(roster,Builder.Oren).ExpeditionsUnlocked,"Cargo pending");
-            Tap(1322,654); yield return null;
-            Tap(1322,746); yield return null;
+            Tap(390,274); yield return null;
+            Check(page==Page.Ending && line==1 && !Progress.ExpeditionsUnlocked,"Show the ending before claiming");
+            Back(); yield return null;
             roster=LoadRoster();
             Tap(1450,818); yield return null;
             Check(page==Page.Ending && line==0 && Fixture(roster,Builder.Oren).Points==points,"Resume ending");
@@ -883,8 +895,8 @@ namespace RuneTD
             for (int attempt=0;attempt<2;attempt++)
             {
                 if (attempt>0) { Tap(290,684); yield return null; }
-                Tap(1300,779); yield return null;
-                Check(run.Count==0 && run.Level(candidate)==1,"No retained field levels");
+                for (int beat=0;beat<4;beat++) { Tap(580,240); yield return null; }
+                Check(page==Page.Field && run.Count==0 && run.Level(candidate)==1,"No retained field levels");
                 Tap(220,632); yield return null;
                 Tap(560,245); yield return null;
                 for(int wave=1;wave<=MineDefense.LastWave;wave++)
@@ -930,8 +942,13 @@ namespace RuneTD
                 }
                 if (attempt==0)
                 {
-                    Tap(1295,758); yield return null;
-                    Check(talents && Fixture(roster,Builder.Hag).Points==1,"Skip and claim");
+                    for (int beat=1;beat<=3;beat++)
+                    {
+                        Tap(1295,758); yield return null;
+                        Check(page==Page.Homecoming && line==beat && Progress.AwaitingPell,"Reveal before claiming");
+                    }
+                    Tap(385,282); yield return null;
+                    Check(talents && Fixture(roster,Builder.Hag).Points==1,"Click to claim once");
                     Tap(1339,714); yield return null;
                 }
                 var again=LoadRoster();
@@ -942,7 +959,9 @@ namespace RuneTD
             string firstHagId=roster.selected;
             Tap(1100,819); yield return null;
             Tap(875,655); yield return null;
+            Step(1.9f); yield return null;
             Tap(1410,835); yield return null;
+            Check(page==Page.Creation && !chosenClass,"Click during door opening");
             Tap(1260,590); yield return null;
             foreach(char c in "Briar") TypeName(c);
             yield return null;
