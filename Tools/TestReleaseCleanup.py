@@ -4,6 +4,7 @@ import io
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -148,10 +149,16 @@ class CleanupTest(unittest.TestCase):
             self.assertTrue((path / "title.png").exists())
         self.preview(self.preview())
 
+    def test_named_replay_frames_are_registered(self):
+        source = cleanup.ROOT / "Assets/RuneTD/LanternRun.Replay.cs"
+        names = re.findall(r'Capture\("([^"]+)"\)', source.read_text(encoding="utf8"))
+        self.assertTrue(names)
+        self.assertEqual({name + ".png" for name in names} - cleanup.CAPTURES, set())
+
     def test_story_and_town_frames_are_registered_and_protected(self):
         manifest = self.proof / "run.json"
         row = json.loads(manifest.read_text())
-        for name in "door approach reply request handoff crystal glowstone market smith cutter hagPath".split():
+        for name in "door approach reply request handoff crystal glowstone market smith cutter hagPath refundPlan".split():
             picture = self.proof / (name + ".png")
             picture.write_bytes(name.encode())
             row["files"][picture.name] = cleanup.digest(picture)
