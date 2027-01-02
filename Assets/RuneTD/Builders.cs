@@ -5,8 +5,11 @@ namespace RuneTD
     public static class Guild
     {
         public static readonly Builder[] Order={Builder.Mara,Builder.Warden,Builder.Oren,Builder.Fletch,Builder.Hag,Builder.Cantor};
-        public static readonly string[] Regions={"Command","Survey","Attunement"};
-        public static int Region(Builder b) => Array.IndexOf(Order,b)/2;
+        // Region IDs keep the original three gift masks in their original order.
+        public static readonly Builder[] Origins={Builder.Mara,Builder.Oren,Builder.Hag,Builder.Warden,Builder.Fletch,Builder.Cantor};
+        public static readonly int[] Angles={90,-30,-90,150,30,210};
+        public static readonly string[] Regions={"Command + Precision","Precision + Attunement","Attunement","Command","Precision","Command + Attunement"};
+        public static int Region(Builder b) => Array.IndexOf(Origins,b);
         public static readonly string[] Classes={"Mason","Surveyor","Warden","Fletcher","Hag","Cantor"};
         public static readonly string[] Titles={"Mara the Mason","Oren the Surveyor","Warden","Fletch","The Hag","Cantor"};
         public static readonly string[] Perks={
@@ -27,7 +30,7 @@ namespace RuneTD
         };
     }
 
-    // Four nodes per region. Two entry choices, a diamond, then links between regions.
+    // The original twelve gift effects retain their save bits.
     public enum Gift { Hearth, Salve, Plate, Bastion, Reach, Volley, Draw, Powder, Kindle, Rhythm, Study, Inscription }
 
     public static class Grid
@@ -42,8 +45,8 @@ namespace RuneTD
         public static bool Linked(int a,int b)
         {
             if (a>b) return Linked(b,a);
-            if (a/4!=b/4) return b==a+1 && a%4==3;
-            return (a%4==0 && (b%4==1 || b%4==2)) || (b%4==3 && (a%4==1 || a%4==2));
+            if (a/4!=b/4) return false;
+            return b==a+2;
         }
 
         public static bool Open(Builder who,int mask,int node)
@@ -101,10 +104,18 @@ namespace RuneTD
         public int Bonus(Gift gift,int amount=1) => Has(gift) ? amount : 0;
         public int Insight => insight+Bonus(Gift.Study);
         public int Fourth => force+Bonus(Gift.Volley,2);
-        public bool Learn(Builder who,int node,Func<bool> save=null)
+        public bool Learn(Builder who,int node,Func<bool> save=null,Aptitude choice=Aptitude.Command)
         {
             if (Points<=0 || !Available(who,node)) return false;
+            bool road=Atlas.Nodes[node].Stat==Focus.Travel;
+            if (road && (uint)choice>2) return false;
             int previous=passives;
+            var previousRoads=roads;
+            if (road)
+            {
+                Array.Resize(ref roads,(roads?.Length ?? 0)+1);
+                roads[roads.Length-1]=choice;
+            }
             int[] old=learned;
             if (node<12) passives|=1<<node;
             else
@@ -112,10 +123,12 @@ namespace RuneTD
                 Array.Resize(ref learned,(learned?.Length ?? 0)+1);
                 learned[learned.Length-1]=node;
             }
-            if (save==null || save()) return true;
-            passives=previous;
-            learned=old;
-            return false;
+            bool ok=false;
+            try { return ok=save==null || save(); }
+            finally
+            {
+                if (!ok) { passives=previous; learned=old; roads=previousRoads; }
+            }
         }
     }
 }

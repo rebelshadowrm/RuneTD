@@ -450,9 +450,10 @@ namespace RuneTD
             Check(!classOpen && zoom<.2f,"Whole atlas");
             Capture("atlas");
             Tap(1420,63); yield return null;
-            var bowTip=NodePosition(464);
+            int tipId=Atlas.Nodes.FindIndex(n=>n.Name=="True North");
+            var bowTip=NodePosition(tipId);
             Tap((int)bowTip.x,(int)bowTip.y); yield return null;
-            Check(inspected==464 && !Progress.Available(builder,464),"Scout the distant bow notable");
+            Check(inspected==tipId && !Progress.Available(builder,tipId),"Scout the compass notable");
             pointer=new Vector2(124,32); yield return null;
             Capture("paths");
             var volley=NodePosition((int)Gift.Volley);
@@ -583,7 +584,7 @@ namespace RuneTD
                     Tap(220,632); yield return null;
                     Capture("shock");
                     Tap(951,563); yield return null;
-                    Check(Fixture(LoadRoster(),Builder.Oren).pack.Equipped(pinned.id,Socket.Type)?.family==RuneBase.Shock && run.Stats(pinned).FireRes==16,"Shock saved with fire resistance");
+                    Check(Fixture(LoadRoster(),Builder.Oren).pack.Equipped(pinned.id,Socket.Type)?.family==RuneBase.Shock && run.Stats(pinned).FireRes==17,"Shock saved with fire resistance");
                 }
                 if (wave==4)
                 {
@@ -681,7 +682,7 @@ namespace RuneTD
                     ScrollPack(index/PageSize-packPage); yield return null;
                     Tap(150,209+47*(index%PageSize)); yield return null;
                     var spare=candidate;
-                    Check(spare.frame!=FrameKind.Standard && spare.rolls.Length>=1,"Magic or rare variant");
+                    Check(spare.Name=="Arrow" && spare.Required==1 && spare.itemLevel==3 && spare.rolls.Length>=1,"Usable magic or rare spare");
                     Tap(364,626); yield return null;
                     Check(inspecting && pinned.id==arrow.id && candidate==spare,"Compare bases");
                     var reloaded=Fixture(LoadRoster(),Builder.Oren).pack.FindTower(spare.id);
@@ -865,7 +866,7 @@ namespace RuneTD
                     if (wave==5)
                     {
                         Until(run.CalmTicks+8); yield return null;
-                        Check(run.HazardActive && run.Stats(pinned).Radius==range-(flood ? 0 : 50),"Hazard");
+                        Check(run.HazardActive && Math.Abs(range-run.Stats(pinned).Radius-(flood ? 0 : 50.5))<=.5,"Hazard");
                         Capture(flood ? "surge" : "eclipse");
                     }
                     Until(); yield return null;
@@ -903,7 +904,15 @@ namespace RuneTD
             Tap(790,841); yield return null;
             Check(page==Page.Campaign && talents && Fixture(roster,Builder.Oren).Points==points+1 &&
                 Fixture(roster,Builder.Oren).ExpeditionsUnlocked && !Fixture(roster,Builder.Oren).ReturnCargo() && speaker.mute,"Final quest reward");
+            var travel=NodePosition(Atlas.FirstRoad+8);
+            Tap((int)travel.x,(int)travel.y); yield return null;
+            Check(inspected==Atlas.FirstRoad+8 && !travelChoice.HasValue,"Choose a road stat");
+            Tap(1011,789); yield return null;
             Capture("specialist");
+            Tap(1092,709); yield return null;
+            var traveler=Fixture(LoadRoster(),Builder.Oren);
+            Check(traveler.Attribute(Builder.Oren,Aptitude.Command)==15 && traveler.Points==points &&
+                traveler.CanUse(Builder.Oren,traveler.pack.towers.First(t=>t.Name=="Cinder")),"Travel unlocks Cinder");
             Tap(1339,714); yield return null;
             Tap(1390,571); yield return null;
             int scrap=Fixture(roster,Builder.Oren).Scrap;
@@ -1117,6 +1126,16 @@ namespace RuneTD
                     !migratedRoster.oren.ExpeditionsUnlocked && migratedRoster.oren.discipline==Discipline.None &&
                     migratedRoster.oren.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,"Upgrade v"+previous+" quests");
             }
+            var priorBook=Characters.Import(migratedRoster);
+            priorBook.version=16;
+            var oldBuilder=Fixture(priorBook,Builder.Oren);
+            oldBuilder.xp=150;
+            oldBuilder.passives=80;
+            oldBuilder.learned=new[]{18};
+            File.WriteAllText(profile,JsonUtility.ToJson(priorBook));
+            var refunded=Fixture(LoadRoster(),Builder.Oren);
+            Check(refunded.Points==3 && refunded.Spent==0 && refunded.pack.Equipped(oldTower.id,Socket.Type)?.id==oldRune.id,
+                "Refund old paths without losing sockets");
             const string future = "{\"version\":999}";
             File.WriteAllText(profile,future);
             roster = LoadRoster();

@@ -96,6 +96,8 @@ namespace RuneTD
                     if (loaded.version>=14 && loaded.version<=Characters.Version)
                     {
                         var book=JsonUtility.FromJson<Characters>(data);
+                        if (loaded.version<17)
+                            foreach(var c in book.entries) c.progress.MigrateTree(c.role);
                         book.version=Characters.Version;
                         if (!book.IsValid()) continue;
                         recoveredBackup=path!=source;
@@ -210,6 +212,7 @@ namespace RuneTD
                         }
                         loaded.version=Roster.Version;
                     }
+                    foreach(var role in Guild.Order) loaded.For(role)?.MigrateTree(role);
                     if (!loaded.IsValid()) continue;
                     recoveredBackup = !migrate && path != source;
                     old=loaded;

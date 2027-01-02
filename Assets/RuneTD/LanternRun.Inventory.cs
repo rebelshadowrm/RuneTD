@@ -226,12 +226,13 @@ namespace RuneTD
                     comparison=pinned==candidate ? "Pinned on the field" :
                         $"vs {Label(pinned)}    {w.Hit-basis.Hit:+0;-0;0} hit    {(w.Interval-basis.Interval)/10f:+0.0;-0.0;0} s    {(w.Radius-basis.Radius)/50f:+0.00;-0.00;0} m";
                 }
+                if (!run.Mastery.CanUse(builder,candidate)) comparison="Requires "+candidate.Requirements;
                 Text(R(38,547,375,36),comparison,17,Gold,false,-1);
                 bool active=Slot(candidate)>0;
                 bool full=!active && run.Count>=5;
-                bool locked=candidate.Required>run.Mastery.Level;
+                bool locked=!run.Mastery.CanUse(builder,candidate);
                 Button(R(231,598,96,65),TreeLabel(candidate),edit ? ()=>OpenTree(candidate) : null,false,16);
-                Button(R(34,598,195,65),!edit ? "Locked" : locked ? "Builder Lv "+candidate.Required : full ? (pinned==null ? "Select a field tower" : "Swap with slot "+Slot(pinned)) :
+                Button(R(34,598,195,65),!edit ? "Locked" : locked ? "Requirements unmet" : full ? (pinned==null ? "Select a field tower" : "Swap with slot "+Slot(pinned)) :
                     active ? "Reposition" : "Place "+candidate.Name,
                     !edit || locked ? null : !full ? ()=>Aim(candidate) : pinned!=null ? ()=>swapping=true : null,true,16);
             }

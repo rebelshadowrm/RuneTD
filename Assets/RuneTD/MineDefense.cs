@@ -18,14 +18,14 @@ namespace RuneTD
             element==Element.Ice ? IceRes : element==Element.Lightning ? LightningRes :
             element==Element.Mystic ? MysticRes : 0;
 
-        public Weapon(TowerItem item, RuneItem type, int level, bool survey, Mastery skills=null, int talents=0, RuneItem aug=null, RuneItem mod=null,int rangeAdjustment=0,int tempo=0,bool warden=false,List<string> trace=null)
+        public Weapon(TowerItem item, RuneItem type, int level, bool survey, Mastery skills=null, int talents=0, RuneItem aug=null, RuneItem mod=null,int rangeAdjustment=0,int tempo=0,bool warden=false,List<string> trace=null,Builder? role=null)
         {
             Rule=type?.Rule;
             RuneId=type?.id;
             Effect=Rule?.On(item.family) ?? Operation.None;
             bool cadence=aug?.Rule.On(item.family)==Operation.IntervalRate;
             var pool=new StatPool(trace);
-            pool.Collect(item,level,skills,talents,type,aug,mod,survey,rangeAdjustment,warden);
+            pool.Collect(item,level,skills,talents,type,aug,mod,survey,rangeAdjustment,warden,role);
             Hit=Math.Max(1,pool[Axis.Hit]);
             Interval=pool[Axis.Interval];
             Radius=Math.Max(0,pool[Axis.Range]);
@@ -188,14 +188,14 @@ namespace RuneTD
             var aug=incoming?.Slot==Socket.Augment ? incoming : Pack.Equipped(item.id,Socket.Augment);
             var mod=incoming?.Slot==Socket.Modification ? incoming : Pack.Equipped(item.id,Socket.Modification);
             return new Weapon(item,type,Level(item),Builder==Builder.Oren,
-                Mastery,mask,aug,mod,RangeAdjustment(item),withAura ? Tempo(item) : 0,Builder==Builder.Warden,trace);
+                Mastery,mask,aug,mod,RangeAdjustment(item),withAura ? Tempo(item) : 0,Builder==Builder.Warden,trace,Builder);
         }
 
         public string CheckPlacement(TowerItem item, Point p, out Surface surface)
         {
             string error = Map.Check(p, out surface, Reversed);
             if (Phase!=Phase.Plan || item==null || Pack.FindTower(item.id)!=item) return "Select an owned tower";
-            if (Mastery.Level<item.Required) return "Requires builder level "+item.Required;
+            if (!Mastery.CanUse(Builder,item)) return "Requires "+item.Requirements;
             if (error != null) return error;
             if (Count==Expedition.Capacity && Line.SlotOf(item.id)<0) return "All five slots occupied";
             return SpaceFor(item,p,item);
@@ -245,7 +245,7 @@ namespace RuneTD
 
         public bool Swap(TowerItem outgoing,TowerItem reserve)
         {
-            if (Phase!=Phase.Plan || outgoing==null || reserve==null || Mastery.Level<reserve.Required ||
+            if (Phase!=Phase.Plan || outgoing==null || reserve==null || !Mastery.CanUse(Builder,reserve) ||
                 Pack.FindTower(outgoing.id)!=outgoing || Pack.FindTower(reserve.id)!=reserve ||
                 Line.SlotOf(outgoing.id)<0 || SpaceFor(reserve,Record(outgoing.id).Position,outgoing)!=null ||
                 !Line.Replace(outgoing.id,reserve.id)) return false;

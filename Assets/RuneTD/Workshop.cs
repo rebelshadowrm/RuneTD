@@ -38,7 +38,7 @@ namespace RuneTD
         public static MineDefense VisitTown(Builder builder,Mastery m)
         {
             if (!m.rescued || m.pack.towers.Count==0 || m.ticket.Active) return null;
-            m.PrepareKit();
+            m.PrepareKit(builder);
             return new MineDefense(builder,m) { InTown=true };
         }
 

@@ -66,7 +66,7 @@ static class CheckTrees
         g.Prepare();
         Check(g.Chosen(t)==1 && g.At(0).HP==hp+8 && g.Unspent(t)==2,"retry");
         Check(g.Recall(t.id) && !g.Allocate(t,2) && g.Place(t,new Point(450,473)),"reserve");
-        Check(g.Allocate(t,2) && g.Allocate(t,4) && !g.Allocate(t,1) && g.At(0).HP==hp+24,"stacking");
+        Check(g.Allocate(t,2) && g.Allocate(t,4) && !g.Allocate(t,1) && g.At(0).HP==hp+25,"stacking");
         Check(g.Stats(t).Hit+7==g.Project(t,40).Hit && g.Stats(t).Interval-1==g.Project(t,2).Interval,"preview");
         var next=new MineDefense(Builder.Oren,m);
         Check(next.Chosen(t)==0 && next.Level(t)==1 && next.Unspent(t)==0 &&

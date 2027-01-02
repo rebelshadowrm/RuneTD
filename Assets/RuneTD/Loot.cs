@@ -96,6 +96,10 @@ namespace RuneTD
             {
                 int level=1+(int)mission;
                 Gear drop=Tower(item) ? (Gear)pack.Add(Base(item),level) : pack.Add(Rune(item),level);
+                // Keep the first Sluice spare and Foundry rare usable by every origin.
+                if (item==Find.Arrow && (rare || mission==Contract.Sluice &&
+                    !pack.towers.Exists(t=>t!=drop && t.family==TowerBase.Arrow && t.itemLevel>=3)))
+                    ((TowerItem)drop).baseKey="Arrow";
                 if (mission==Contract.Hoist && wave==2 && item==Find.Shock)
                     drop.rolls=new[]{new Affix {stat=Stat.FireWard,tier=1,value=16}};
                 else if (mission>=Contract.Foundry)

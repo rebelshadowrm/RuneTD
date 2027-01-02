@@ -118,7 +118,7 @@ namespace RuneTD
         }
 
         public void Collect(TowerItem item,int level,Mastery m,int mask,RuneItem type,RuneItem aug,RuneItem mod,
-            bool survey,int rangeAdjustment,bool warden)
+            bool survey,int rangeAdjustment,bool warden,Builder? role=null)
         {
             var b=item.Base;
             Add(Axis.Hit,b.attack,"Base");
@@ -180,6 +180,15 @@ namespace RuneTD
             Add(Axis.Range,m.Bonus(Gift.Reach,12)+(m.Has(Discipline.Watch) ? 30 : 0),"Builder");
             Add(Axis.Interval,-m.Bonus(Gift.Draw),"Builder");
             Add(Axis.Fourth,m.Fourth+(m.Has(Discipline.Crossfire) ? 8 : 0),"Builder");
+            if (role.HasValue)
+            {
+                Increase(Axis.Health,m.Attribute(role.Value,Aptitude.Command)/5,"Command");
+                Increase(Axis.Range,m.Attribute(role.Value,Aptitude.Precision)/10,"Precision");
+                int resist=m.Attribute(role.Value,Aptitude.Attunement)/10;
+                Add(Axis.Fire,resist,"Attunement");
+                Add(Axis.Ice,resist,"Attunement");
+                Add(Axis.Lightning,resist,"Attunement");
+            }
             Increase(Axis.Health,m.Increase(Focus.Life),"Builder");
             Increase(Axis.Armor,m.Increase(Focus.Armor),"Builder");
             Increase(Axis.Hit,m.Increase(Focus.Damage),"Builder");

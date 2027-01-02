@@ -21,18 +21,18 @@ static class CheckGear
         m.ClaimRescue();
         var town=MineDefense.VisitTown(Builder.Mara,m);
         var cannon=m.pack.Add(TowerBase.Cannon);
-        Check(m.InSlot(1)==a && m.Equip(cannon,8,roster.IsValid) && m.InSlot(8)==cannon &&
-            !m.Equip(a,8,()=>false) && m.InSlot(1)==a && m.InSlot(8)==cannon,"kit rollback");
-        Check(m.Equip(a,8,roster.IsValid) && m.InSlot(1)==cannon && m.InSlot(8)==a,"kit swap");
+        Check(m.InSlot(1)==a && m.Equip(Builder.Mara,cannon,8,roster.IsValid) && m.InSlot(8)==cannon &&
+            !m.Equip(Builder.Mara,a,8,()=>false) && m.InSlot(1)==a && m.InSlot(8)==cannon,"kit rollback");
+        Check(m.Equip(Builder.Mara,a,8,roster.IsValid) && m.InSlot(1)==cannon && m.InSlot(8)==a,"kit swap");
         var fire=m.pack.Add(RuneBase.Fireburst);
         Check(m.pack.Preview(fire.id,a.id).Confirm(),"equip before storage");
-        Check(m.Store(a,true,()=>false)!=null && m.pack.towers[0]==a && m.general.towers.Count==0 &&
+        Check(m.Store(Builder.Mara,a,true,()=>false)!=null && m.pack.towers[0]==a && m.general.towers.Count==0 &&
             m.InSlot(8)==a && m.pack.Equipped(a.id,Socket.Type)==fire,"failed deposit preserves order");
-        Check(m.Store(a,true,roster.IsValid)==null && m.general.Equipped(a.id,Socket.Type)==fire &&
-            m.pack.FindTower(a.id)==null && m.Store(cannon,false,roster.IsValid)!=null,"socket bundle and last defense");
+        Check(m.Store(Builder.Mara,a,true,roster.IsValid)==null && m.general.Equipped(a.id,Socket.Type)==fire &&
+            m.pack.FindTower(a.id)==null && m.Store(Builder.Mara,cannon,false,roster.IsValid)!=null,"socket bundle and last defense");
         town.Drops.Bank(m.pack,2);
         Check(m.pack.runes.Count==0,"stored guarantee counts as owned");
-        Check(m.Store(fire,false,roster.IsValid)!=null && m.Store(a,false,roster.IsValid)==null &&
+        Check(m.Store(Builder.Mara,fire,false,roster.IsValid)!=null && m.Store(Builder.Mara,a,false,roster.IsValid)==null &&
             m.pack.Equipped(a.id,Socket.Type)==fire,"withdraw intact");
         m.sorted.towers.Add(a);
         Check(!roster.IsValid(),"duplicate ID rejected across tabs");
@@ -59,7 +59,7 @@ static class CheckGear
     public static void Run()
     {
         Storage();
-        int impact=0,speed=0,longbows=0,repeaters=0,rare=0,high=0;
+        int basic=0,impact=0,speed=0,longbows=0,repeaters=0,rare=0,high=0;
         for (int i=0;i<1800;i++)
         {
             var pack=new Inventory();
@@ -74,13 +74,14 @@ static class CheckGear
             Check(a.rolls.Concat(j.rolls).All(r=>r.tier<=(level+1)/2),"tier ceiling");
             if (a.rolls.Length>0 && a.rolls[0].stat==Stat.Impact) impact++;
             if (a.rolls.Length>0 && a.rolls[0].stat==Stat.Speed) speed++;
+            if (level==5 && a.frame==FrameKind.Standard && a.Required==1 && a.Base.precision==10) basic++;
             if (a.frame==FrameKind.Longbow) longbows++;
             if (a.frame==FrameKind.Repeater) repeaters++;
             if (a.Rarity==Quality.Rare) rare++;
             if (j.rolls.Any(r=>r.tier==3)) high++;
             Check(Forge.Draw(j,new Random(15))==null,"full item");
         }
-        Check(impact>speed*1.5 && speed>0 && rare>0 && high>0 && longbows>0 && repeaters>0,"weighted variety");
+        Check(impact>speed*1.5 && speed>0 && rare>0 && high>0 && basic>0 && longbows>0 && repeaters>0,"weighted variety");
         var m=new Mastery();
         var g=new MineDefense(Builder.Mara,m);
         var starter=m.pack.towers[0];
@@ -91,6 +92,11 @@ static class CheckGear
         var spot=new Point(450,473);
         Check(g.Place(starter,spot) && !g.Swap(starter,fast) && !g.Place(heavy,new Point(356,469)),"level requirement");
         m.xp=100;
+        Check(m.CanUse(Builder.Mara,fast) && !m.CanUse(Builder.Mara,heavy) &&
+            !g.Swap(starter,heavy) && !m.Equip(Builder.Mara,heavy,1,()=>true),"independent base restrictions");
+        Check(m.Learn(Builder.Mara,0) && !m.Learn(Builder.Mara,Atlas.FirstRoad,()=>false,Aptitude.Precision) &&
+            m.roads.Length==0 && m.Learn(Builder.Mara,Atlas.FirstRoad,null,Aptitude.Precision) &&
+            m.ValidPath(Builder.Mara) && m.CanUse(Builder.Mara,heavy),"selectable travel and rollback");
         Check(g.Stats(fast).Interval<g.Stats(starter).Interval && g.Stats(heavy).Hit>g.Stats(starter).Hit &&
             g.Stats(heavy).Radius>g.Stats(fast).Radius && g.Swap(starter,heavy),"base choice");
         var fire=m.pack.Add(RuneBase.Fireburst,3);
@@ -107,7 +113,7 @@ static class CheckGear
         Check(m.pack.IsValid() && heavy.Rarity==Quality.Magic && fire.Rarity==Quality.Rare,"legal rolls");
         var raw=g.Stats(heavy,true);
         var preview=g.Project(heavy,0,fire);
-        Check(preview.Hit==raw.Hit+2 && preview.Splash==155 && preview.Radius==raw.Radius+10 &&
+        Check(preview.Hit==raw.Hit+2 && preview.Splash==155 && preview.Radius==(raw.Radius+10)*102/100 &&
             preview.Fourth==4 && g.Stats(heavy).Hit==raw.Hit,"gear projection");
         Check(m.pack.Preview(fire.id,heavy.id).Confirm() && g.Stats(heavy).Hit==preview.Hit,"confirmed");
         Console.WriteLine("Gear rolls, weight, tier, socket and requirement checks passed");

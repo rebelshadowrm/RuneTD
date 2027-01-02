@@ -35,8 +35,8 @@ namespace RuneTD
             Frame(card,trim,Ink);
             Fill(R(x+6,y+6,482,60),Color.Lerp(Panel,trim,.13f));
             Text(R(x+10,y+6,474,36),ItemName(item),25,trim,true);
-            string kind=tower!=null ? tower.family+" tower    ·    Requires Lv "+tower.Required : jewel.Slot+" rune";
-            Text(R(x+12,y+39,470,24),item.Rarity+"    ·    "+kind,16,Cream);
+            string kind=tower!=null ? "Requires "+tower.Requirements : jewel.Slot+" rune";
+            Text(R(x+12,y+39,470,24),item.Rarity+"    ·    "+kind,16,tower!=null && !run.Mastery.CanUse(builder,tower) ? RGB(0xff8369) : Cream);
             float row=y+70;
             if (alt)
             {
