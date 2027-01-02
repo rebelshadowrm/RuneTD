@@ -127,6 +127,8 @@ static class CheckContracts
             if (wave==4)
             {
                 var rare=m.pack.towers.First(t=>t.family==TowerBase.Arrow && t.Rarity==Quality.Rare);
+                // Prove the route at the gear floor independently of random affix rolls.
+                rare.rolls=Array.Empty<Affix>();
                 Check(g.Place(rare,new Point(356,469)),"Fifth tower from the Foundry");
             }
             g.Start();
