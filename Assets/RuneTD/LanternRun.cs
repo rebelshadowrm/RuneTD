@@ -438,6 +438,7 @@ namespace RuneTD
             else if (treeItem!=null) treeItem=null;
             else if (reviewing) reviewing=false;
             else if (transfer != null) transfer = null;
+            else if (talents && (inspected!=NoNode || refunds.Count>0)) ClearSelection();
             else if (talents) talents = false;
             else if (paused) paused = false;
             else if (pendingDelete!=null) pendingDelete=null;

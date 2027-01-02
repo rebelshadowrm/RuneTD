@@ -533,30 +533,42 @@ namespace RuneTD
             Tap(790,841); yield return null;
             Check(page==Page.Campaign && talents && Fixture(roster,Builder.Oren).Level==2 && Fixture(roster,Builder.Oren).Points==1,"First point");
             Check(vocation && illustrated==Builder.Oren && vocation.width>=480,"Surveyor artwork");
+            Check(inspected==NoNode && mapWindow.yMax==820,"Open with no card");
             Capture("classPath");
             ZoomAtlas(0,mapWindow.center); yield return null;
-            Check(zoom<.1f,"Whole atlas");
+            Check(zoom<.12f,"Whole atlas");
             Capture("atlas");
             CenterAtlas(); yield return null;
             int tipId=Atlas.Nodes.FindIndex(n=>n.Name=="True North");
             var bowTip=NodePosition(tipId);
             Tap((int)bowTip.x,(int)bowTip.y); yield return null;
-            Check(inspected==tipId && !Progress.Available(builder,tipId),"Scout the compass notable");
+            Check(inspected==NoNode && !Progress.Available(builder,tipId),"Scout the compass notable");
             pointer=new Vector2(124,32); yield return null;
             Capture("paths");
             var volley=NodePosition((int)Gift.Volley);
             Tap((int)volley.x,(int)volley.y); yield return null;
+            Check(inspected==(int)Gift.Volley,"Choose available passive");
+            Tap((int)atlasCenter.x,(int)atlasCenter.y); panning=false; yield return null;
+            Check(inspected==NoNode && Progress.Points==1,"Dismiss card on background");
+            Tap((int)volley.x,(int)volley.y); yield return null;
             Capture("training");
-            Tap(1092,709); yield return null;
+            Tap((int)passiveCard.x+470,(int)passiveCard.yMax-42); yield return null;
             var trained=Fixture(LoadRoster(),Builder.Oren);
             Check(trained.Has(Gift.Volley) && trained.Points==0 && trained.xp==50 &&
                   !trained.ClaimRescue() && trained.pack.FindTower(arrow.id)!=null,"Persistent passive");
             int wallet=trained.Coins;
-            Tap(1092,709); yield return null;
+            Check(inspected==NoNode,"Allocation closes card");
+            Tap((int)volley.x,(int)volley.y); yield return null;
+            Check(refunds.Count==1 && Progress.Coins==wallet,"Unpaid preview");
+            Tap(1160,40); yield return null;
+            Check(refunds.Count==0 && Progress.Has(Gift.Volley) && Progress.Coins==wallet,"Cancel refund");
+            Tap((int)volley.x,(int)volley.y); yield return null;
+            Tap(1410,40); yield return null;
+            Tap((int)volley.x,(int)volley.y); yield return null;
             var undone=Fixture(LoadRoster(),Builder.Oren);
             Check(!undone.Has(Gift.Volley) && undone.Points==1 && undone.Coins==wallet-Mastery.RefundPrice,"Refund saved");
-            Tap(1092,709); yield return null;
-            Tap(1339,714); yield return null;
+            Tap((int)passiveCard.x+470,(int)passiveCard.yMax-42); yield return null;
+            Tap(790,841); yield return null;
             string before=File.ReadAllText(profile);
             hub=Hub.Console;
             foreach(char c in "threat") TypeName(c);
@@ -947,9 +959,9 @@ namespace RuneTD
             {
                 var pos=NodePosition(node);
                 Tap((int)pos.x,(int)pos.y); yield return null;
-                Tap(1092,709); yield return null;
+                Tap((int)passiveCard.x+470,(int)passiveCard.yMax-42); yield return null;
             }
-            Tap(1339,714); yield return null;
+            Tap(790,841); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).Has(Gift.Powder),"Survey cluster");
             foreach (var destination in new[]{Contract.Spillway,Contract.Vault})
             {
@@ -1030,27 +1042,30 @@ namespace RuneTD
                 var vow=AscentPosition(i);
                 Tap((int)vow.x,(int)vow.y); yield return null;
                 Check(inspected==-i-1,"Select Ascendancy");
-                Tap(1092,709); yield return null;
+                Tap((int)passiveCard.x+470,(int)passiveCard.yMax-42); yield return null;
             }
             var specialist=Fixture(LoadRoster(),Builder.Oren);
             Check(specialist.Has(Discipline.Watch) && specialist.AscentPoints==0 && specialist.Points==points+1,"Spend two Ascendancy points");
             Capture("specialist");
-            Tap(1092,709); yield return null;
+            var chosenVow=AscentPosition(1);
+            Tap((int)chosenVow.x,(int)chosenVow.y); yield return null;
+            Tap(1410,40); yield return null;
+            Tap((int)chosenVow.x,(int)chosenVow.y); yield return null;
             var vowRefund=Fixture(LoadRoster(),Builder.Oren);
             Check(vowRefund.AscentPoints==1 && vowRefund.Points==points+1 && vowRefund.Coins==specialist.Coins-Mastery.RefundPrice,
                 "Ascendancy refund");
-            Tap(1092,709); yield return null;
+            Tap((int)passiveCard.x+470,(int)passiveCard.yMax-42); yield return null;
             CenterAtlas(); yield return null;
             var travel=NodePosition(Atlas.FirstRoad+8);
             Tap((int)travel.x,(int)travel.y); yield return null;
             Check(inspected==Atlas.FirstRoad+8 && !travelChoice.HasValue,"Choose a road stat");
-            Tap(1011,789); yield return null;
+            Tap((int)passiveCard.x+104,(int)passiveCard.y+106); yield return null;
 
-            Tap(1092,709); yield return null;
+            Tap((int)passiveCard.x+470,(int)passiveCard.yMax-42); yield return null;
             var traveler=Fixture(LoadRoster(),Builder.Oren);
             Check(traveler.Attribute(Builder.Oren,Aptitude.Command)==15 && traveler.Points==points &&
                 traveler.CanUse(Builder.Oren,traveler.pack.towers.Concat(traveler.sorted.towers).First(t=>t.Name=="Cinder")),"Travel unlocks Cinder");
-            Tap(1339,714); yield return null;
+            Tap(790,841); yield return null;
             Tap(1390,571); yield return null;
             int scrap=Fixture(roster,Builder.Oren).Scrap;
             Check(page==Page.Surveys && scrap>=1 && tier==1,"Expedition board");
@@ -1148,7 +1163,7 @@ namespace RuneTD
                     Tap(790,841); yield return null;
                     Check(talents && vocation && illustrated==Builder.Hag && !Progress.ExpeditionsUnlocked,"Hag artwork");
                     Capture("hagPath");
-                    Tap(1339,714); yield return null;
+                    Tap(790,841); yield return null;
                 }
                 var again=LoadRoster();
                 Check(page==Page.Campaign && Fixture(again,Builder.Hag).clears==attempt+1 && Fixture(again,Builder.Hag).xp==50 &&

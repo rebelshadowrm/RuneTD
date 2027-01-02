@@ -134,14 +134,12 @@ namespace RuneTD
         public string Ascend(Builder who,int id,Func<bool> save)
         {
             if ((uint)who>=Guild.Classes.Length || ticket.Active || (uint)id>=14 || !ExpeditionsUnlocked) return "Unavailable";
-            bool refund=AscKnown(id);
-            if (refund && Coins<RefundPrice) return "Not enough gold";
-            if (!refund && (!AscOpen(id) || AscentPoints<1)) return "Unavailable";
+            if (AscKnown(id)) return RefundSelection(who,new[]{-1-id},save);
+            if (!AscOpen(id) || AscentPoints<1) return "Unavailable";
             var old=discipline;
-            int before=ascent, balance=tradeBalance;
-            if (refund) tradeBalance-=RefundPrice;
-            ascent^=1<<id;
-            if (id%7==0) discipline=refund ? Discipline.None : Quests.Path(who,id/7);
+            int before=ascent;
+            ascent|=1<<id;
+            if (id%7==0) discipline=Quests.Path(who,id/7);
             bool saved=false;
             try
             {
@@ -151,7 +149,7 @@ namespace RuneTD
             }
             finally
             {
-                if (!saved) { discipline=old; ascent=before; tradeBalance=balance; }
+                if (!saved) { discipline=old; ascent=before; }
             }
         }
 
