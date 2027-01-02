@@ -48,8 +48,11 @@ namespace RuneTD
             towers<=width/towerWidth*(height/towerHeight) && towers*towerWidth*towerHeight+runes<=width*height;
         public int LooseTowers => towers.FindAll(t=>t.kitSlot<=0).Count;
         public int LooseRunes => runes.FindAll(r=>string.IsNullOrEmpty(r.towerId)).Count;
-        public int FreeCells => Capacity-LooseTowers*TowerWidth*TowerHeight-LooseRunes;
-        public bool RoomFor(Gear item) => Fits(LooseTowers+(item is TowerItem ? 1 : 0),LooseRunes+(item is RuneItem ? 1 : 0));
+        [NonSerialized] internal int[] supplies;
+        public int[] supplyCells=new int[5];
+        public int Stacks => supplies==null ? 0 : Array.FindAll(supplies,n=>n>0).Length;
+        public int FreeCells => Capacity-LooseTowers*TowerWidth*TowerHeight-LooseRunes-Stacks;
+        public bool RoomFor(Gear item) => Fits(LooseTowers+(item is TowerItem ? 1 : 0),LooseRunes+Stacks+(item is RuneItem ? 1 : 0));
 
         public List<TowerItem> towers = new List<TowerItem>();
         public List<RuneItem> runes = new List<RuneItem>();

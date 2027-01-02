@@ -2,6 +2,10 @@
 
 The repository root is the Unity project. Keep the playable scene and version in sync with ProjectSettings. Restore Git LFS before opening a fresh checkout. Place builds, logs, test saves, captures and temporary work under ignored Out. Keep private design, reference material, decisions and handoffs in ignored docs/internal. If available, begin with docs/internal/NOW.md. A fresh checkout can use the PR description and the procedures below independently.
 
+## Player-facing UI
+
+Show what an action does through layout, item art, state and feedback. Remove redundant headings, visible-space counts, permanent key legends and instructions that repeat obvious controls. Keep shortcuts in contextual tooltips or optional help. A small Alt hint in an item tooltip is fine. Preserve meaningful choices, failure reasons and necessary tutorial beats. Check the rendered screen before adding more text.
+
 ## One player outcome at a time
 
 1. Establish the current branch, integrated revision, open work and known failures. Keep existing local edits separate. State the observable outcome and the smallest check that can disprove it.

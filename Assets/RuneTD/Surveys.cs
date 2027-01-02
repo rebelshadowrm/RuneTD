@@ -86,10 +86,10 @@ namespace RuneTD
             bool final=Wave==LastWave;
             ticket=Mastery.ticket=Snapshot(final ? Wave : Wave+1,final ? Outcome.Victory : Outcome.Ready);
             if (!final) return;
-            Mastery.stock[(int)SupplyKind.Scrap]+=Route.Prize;
+            Mastery.GrantSupply((int)SupplyKind.Scrap,Route.Prize);
             Mastery.xp+=Route.Experience;
             Mastery.highestTier=Math.Max(Mastery.highestTier,Route.Tier);
-            bool full=!Inventory.Fits(Pack.LooseTowers+1,Pack.LooseRunes);
+            bool full=!Inventory.Fits(Pack.LooseTowers+1,Pack.LooseRunes+Pack.Stacks);
             var item=(full ? Mastery.sorted : Pack).Add(TowerBase.Arrow,Route.ItemLevel);
             Forge.RollDrop(item,3);
             Reward=$"Tier {Route.Tier} clear    ·    +{Route.Experience} XP    ·    +{Route.Prize} Grit    ·    Rare {item.Name}{(full ? " to stash" : "")}\n"+

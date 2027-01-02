@@ -170,6 +170,7 @@ namespace RuneTD
                 else if (reviewing) ReviewFight();
                 else Report();
             }
+            Dock();
             if (hovered!=null) ItemTip();
             CurrencyCursor();
             if (!saved) Text(R(0,0,1600,26),"Profile unavailable  •  progress may be temporary",18,Red);

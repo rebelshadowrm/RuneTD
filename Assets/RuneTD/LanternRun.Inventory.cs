@@ -162,13 +162,12 @@ namespace RuneTD
         {
             int count=run.Drops.Ground.Count;
             if (run.Mastery.Workshop && !run.Drill)
-                Button(R(451,223,482,42),$"Bag    ·    {Space(run.Pack)}    ·    {count} on ground",()=>bagVisible=!bagVisible,bagVisible,17);
+                Button(R(451,223,482,42),count>0 ? $"Bag    ·    {count} on ground" : "Bag",()=>bagVisible=!bagVisible,bagVisible,17);
             if (!bagVisible) return;
             var area=R(451,271,482,count>0 ? 399 : 259);
             Hot(area,()=>{});
             Frame(area,Copper,Panel);
-            int first=0;
-            GridItems(Loose(run.Pack),run.Pack,Inventory.Columns,Inventory.Rows,476,291,BagUnit,ref first);
+            BagGrid(476,291,36,false);
             if (count==0) return;
             groundIndex=Mathf.Clamp(groundIndex,0,count-1);
             var item=run.Drops.Ground[groundIndex];

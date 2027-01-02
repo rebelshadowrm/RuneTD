@@ -224,7 +224,7 @@ namespace RuneTD
                 Check(m.Equip(builder,m.pack.Add(TowerBase.Arrow),i,()=>true),"Fill loadout");
             EnterMine(false);
             yield return null;
-            Check(!Loose(run.Pack).Any(),"Empty bag with eight equipped");
+            Check(!Loose(run.Pack).Any(),"No loose gear with eight equipped");
             int[] px={450,976,560,710,356},py={473,510,245,584,469};
             for(int i=0;i<Expedition.Capacity;i++)
             {
@@ -243,7 +243,7 @@ namespace RuneTD
             Until(3);
             Tap(1400,740); yield return null;
             Tap(592,244); yield return null;
-            Check(bagVisible && m.pack.FreeCells==65,"One frame and one rune occupy seven cells");
+            Check(bagVisible && m.pack.FreeCells==63,"A frame, a rune and two stacks occupy nine cells");
             Tap(500,324); yield return null;
             Check(candidate==spare,"Select the loose tower from its grid footprint");
             Check(run.Phase==Phase.Fight && !run.Editable(original) && !run.Editable(m.InSlot(8)) &&
@@ -562,7 +562,7 @@ namespace RuneTD
             roster=LoadRoster();
             Check(page==Page.Campaign && Fixture(roster,Builder.Oren).Has(Gift.Volley),"Return from rescued profile");
             Capture("contracts");
-            Tap(164,844); yield return null;
+            Tap(350,850); yield return null;
             Check(page==Page.Town && view==View.Bag,"Open inventory");
             Capture("loadout");
             Tap(1002,263); yield return null;
@@ -570,7 +570,7 @@ namespace RuneTD
             Check(Fixture(LoadRoster(),Builder.Oren).InSlot(8)?.id==arrow.id,"Equip eighth slot");
             Tap(1500,383); yield return null;
             Tap(1002,263); yield return null;
-            Tap(1430,73); yield return null;
+            Tap(573,850); yield return null;
             Check(view==View.Sheet,"Character with inventory");
             Capture("builderSheet");
             Back(); yield return null;
@@ -582,7 +582,18 @@ namespace RuneTD
             Back(); yield return null;
             Tap(201,482); yield return null;
             Check(page==Page.Town && run.InTown,"Enter town");
-            Tap(1440,563); yield return null;
+            Check(BeginGrab(new Vector2(1230,118)),"Grab nameplate");
+            MoveGrab(new Vector2(1150,96),true); yield return null;
+            Check(rightShift==new Vector2(-80,-22) && RightAt(new Vector2(922,241)),"Moved right-click target");
+            yield return null;
+            Check(view==View.Bag && centerpiece==Progress.InSlot(1),"Open equipped item menu");
+            rightShift=Vector2.zero;
+            Tap(138,855); yield return null;
+            var material=EntryRect(layout.Items.Single(e=>e.Supply==0)).center;
+            Check(BeginGrab(material),"Grab stack");
+            MoveGrab(new Vector2(1521,726),true); yield return null;
+            Check(Fixture(LoadRoster(),Builder.Oren).pack.supplyCells[0]==72,"Save moved material");
+            Tap(1521,726); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).vault[0]==1 && run.Mastery.stock[0]==0,"Store currency");
             Tap(1002,263); yield return null;
             Check(centerpiece.id==arrow.id,"Place in crafting slot");
@@ -598,14 +609,14 @@ namespace RuneTD
             var loose=Loose(run.Pack).ToList();
             int free=loose.FindIndex(i=>i is RuneItem);
             Check(free>=0 && free<18,"Loose rune");
-            var freeCell=Cells(Loose(run.Pack),Inventory.Columns,Inventory.Rows,BagX,BagY,BagUnit).ElementAt(free).rect.center;
+            var freeCell=EntryRect(layout.Items[free]).center;
             Tap((int)freeCell.x,(int)freeCell.y); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).sorted.runes.Single().id==loose[free].id,"Rune stored");
             Tap(200,711); yield return null;
             Capture("runeStash");
             Tap(72,253); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).sorted.runes.Count==0,"Withdraw rune");
-            Tap(1420,823); yield return null;
+            Tap(741,415); yield return null;
             Tap(1050,520); yield return null;
             Tap(596,318); yield return null;
             Check(hub==Hub.Map && !Progress.CanEnter(destination),"Locked landmark");
@@ -682,22 +693,22 @@ namespace RuneTD
             roster=LoadRoster();
             Check(page==Page.Campaign && Fixture(roster,Builder.Oren).Progress(Contract.Hoist).runs==1 &&
                 Fixture(roster,Builder.Oren).Level==3 && Fixture(roster,Builder.Oren).Points==1 && Fixture(roster,Builder.Oren).Has(Gift.Volley),"Hoist persisted");
+            Check(Progress.crystals==1,"Contract yields glowstone");
+            Tap(222,721); yield return null;
             Tap(201,482); yield return null;
-            Check(run.Mastery.crystals==1,"Contract yields glowstone");
-            Tap(222,823); yield return null;
             Check(Fixture(LoadRoster(),Builder.Oren).crystals==0 && run.Mastery.stock[0]==2,"Crack in town");
             var looseRune=Loose(run.Pack).ToList().FindIndex(i=>i is RuneItem);
-            var looseRuneCell=Cells(Loose(run.Pack),Inventory.Columns,Inventory.Rows,BagX,BagY,BagUnit).ElementAt(looseRune).rect.center;
+            var looseRuneCell=EntryRect(layout.Items[looseRune]).center;
             Tap((int)looseRuneCell.x,(int)looseRuneCell.y); yield return null;
             var recipient=centerpiece as RuneItem;
             Check(recipient!=null,"Select rune for crafting");
             for(int i=0;i<2;i++)
             {
-                Check(RightAt(new Vector2(1440+i*67,563)),"Arm carried currency"); yield return null;
+                Check(RightAt(EntryRect(layout.Items.Single(e=>e.Supply==i)).center),"Arm carried currency"); yield return null;
                 Tap(285,522); yield return null;
                 Check(Fixture(LoadRoster(),Builder.Oren).pack.runes.Single(r=>r.id==recipient.id).rolls.Length==i+1,"Craft at center");
             }
-            Tap(1420,823); yield return null;
+            Tap(741,415); yield return null;
             Tap(1050,520); yield return null;
             Tap(545,709); yield return null;
             Tap(1310,730); yield return null;

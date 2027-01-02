@@ -65,11 +65,20 @@ static class CheckGear
         var m=new Mastery();
         var host=m.pack.Add(TowerBase.Arrow);
         var rune=m.pack.Add(RuneBase.Ignite);
+        m.stock[0]=5;
+        var layout=new BagLayout(m.pack);
+        Check(m.pack.FreeCells==64 && !layout.Move(layout.Items[0],11,()=>true) &&
+            !layout.Move(layout.Items[0],2,()=>true) && layout.Move(layout.Items[0],46,()=>true) &&
+            !layout.Move(layout.Items[2],20,()=>false) && new BagLayout(m.pack).Items[0].Cell==46 &&
+            new BagLayout(m.pack).Items[2].Cell==3,"drag tower and stack rollback");
+        m.stock[0]=0;
         Check(m.Equip(Builder.Mara,host,1,()=>true) && m.pack.Preview(rune.id,host.id).Confirm(),"bundle");
         for(int i=0;i<3;i++) m.pack.Add(TowerBase.Cannon);
         Check(m.pack.FreeCells==54,"three packed backups");
         for(int i=0;i<9;i++) m.pack.Add(TowerBase.Cannon);
         var stored=m.sorted.Add(TowerBase.Arrow);
+        m.vault[2]=1;
+        Check(!m.MoveStack(SupplyKind.Seal,false,()=>true) && m.vault[2]==1,"no stack space");
         Check(m.pack.FreeCells==0 && !m.Equip(Builder.Mara,host,1,()=>true) && m.InSlot(1)==host &&
             m.Store(Builder.Mara,stored,false,()=>true)!=null && !m.pack.Preview(rune.id,"").Confirm() &&
             m.pack.Equipped(host.id,Socket.Type)==rune,"full bag prevents stow, withdraw and unlink");
