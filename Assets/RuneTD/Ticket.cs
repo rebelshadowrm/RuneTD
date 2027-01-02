@@ -42,12 +42,12 @@ namespace RuneTD
             foreach(var mark in marks)
             {
                 if (mark==null || !ids.Add(mark.id) || mark.slot< -1 || mark.slot>=Expedition.Capacity ||
-                    mark.xp<0 || mark.xp>10000000 || (uint)mark.mask>=64 || mark.damage<0 ||
+                    mark.xp<0 || mark.xp>10000000 || mark.damage<0 ||
                     mark.kills<0 || mark.aid<0 || mark.taken<0) return false;
                 var item=m.pack.FindTower(mark.id);
-                if (item==null || item.Required>m.Level) return false;
-                int points=Math.Min(3,MineDefense.Rank(mark.xp)/2);
-                for(int i=0;i<6;i++)
+                if (item==null || item.Required>m.Level || (uint)mark.mask>=(1<<item.tree.nodes.Length)) return false;
+                int points=Math.Min(item.tree.Budget,MineDefense.Rank(mark.xp)/2);
+                for(int i=0;i<item.tree.nodes.Length;i++)
                     if ((mark.mask&(1<<i))!=0 && (--points<0 || !item.tree.Connected(mark.mask,i))) return false;
                 if (mark.slot<0) continue;
                 if (!slots.Add(mark.slot) || !MineDefense.Fits(map,item,mark.Position,reverse)) return false;

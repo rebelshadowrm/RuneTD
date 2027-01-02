@@ -162,6 +162,14 @@ namespace RuneTD
                 Add(Axis.Bounces,tree.Value(mask,Knack.Skip),"Tree");
                 Add(Axis.Chains,tree.Value(mask,Knack.Spark),"Tree");
                 Add(Axis.Health,tree.Life(mask),"Tree");
+                Increase(Axis.Health,18*tree.Value(mask,Knack.Reinforce)+25*tree.Value(mask,Knack.BastionPlate),"Tree");
+                Increase(Axis.Hit,16*tree.Value(mask,Knack.Calibration),"Tree");
+                Add(Axis.Armor,3*tree.Value(mask,Knack.Rampart)+6*tree.Value(mask,Knack.BastionPlate)+4*tree.Value(mask,Knack.HeatSink),"Tree");
+                Add(Axis.Fire,15*tree.Value(mask,Knack.HeatSink),"Tree");
+                Add(Axis.Fourth,6*tree.Value(mask,Knack.VolleyFire),"Tree");
+                Add(Axis.Burn,2*tree.Value(mask,Knack.Scorch),"Tree");
+                Increase(Axis.Range,20*tree.Value(mask,Knack.Overwatch),"Tree");
+                Add(Axis.Bounces,tree.Value(mask,Knack.Overwatch),"Tree");
             }
             foreach(var link in TowerCatalog.Grants)
                 for(int n=link.Copies(item,m,mask,type,aug,mod);n>0;n--) Apply(link.modifiers,link.name);

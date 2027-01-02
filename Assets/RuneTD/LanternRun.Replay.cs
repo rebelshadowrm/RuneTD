@@ -117,7 +117,7 @@ namespace RuneTD
                     {
                         Tap(120,807); yield return null;
                         Tap(1430,390); yield return null;
-                        Tap(390,320); yield return null;
+                        Tap(330,302); yield return null;
                         Tap(1210,645); yield return null;
                         Tap(1240,765); yield return null;
                         Check(run.Chosen(run.At(0).Item)==1,"Allocated tower point");
@@ -305,7 +305,7 @@ namespace RuneTD
             Tap(1430,390); yield return null;
             Check(treeItem==arrow && bannerTime>0 && run.Unspent(arrow)==1,"Open first tower point during banner");
             Capture("tree");
-            Tap(390,320); yield return null;
+            Tap(330,302); yield return null;
             Tap(1210,645); yield return null;
             Check(run.Chosen(arrow)==1 && run.Unspent(arrow)==0,"Tower talent spent");
             Tap(1240,765); yield return null;

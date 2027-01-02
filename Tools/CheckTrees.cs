@@ -14,6 +14,7 @@ static class CheckTrees
         foreach (TowerBase family in Enum.GetValues(typeof(TowerBase)))
         {
             bool duplicate=false;
+            int early=0,late=0;
             Knack[] previous=null;
             bool different=false;
             var item=new TowerItem {family=family,itemLevel=1};
@@ -24,14 +25,18 @@ static class CheckTrees
                 var b=TowerTree.Generate(item);
                 Check(a.Valid(item.Tags) && a.wild==b.wild && a.nodes.SequenceEqual(b.nodes) &&
                     a.links.SequenceEqual(b.links),"stable migration and eligibility");
-                var matched=Enumerable.Range(0,6).Where(k=>!a.Wild(k)).Select(k=>a.nodes[k]);
-                Check(matched.Distinct().Count()==4,"four unique matches");
+                var matched=Enumerable.Range(0,12).Where(k=>!a.Wild(k)).Select(k=>a.nodes[k]);
+                Check(matched.Distinct().Count()==8,"eight unique matches");
                 different|=previous!=null && !previous.SequenceEqual(a.nodes);
                 previous=a.nodes;
-                duplicate|=a.nodes.Distinct().Count()<6;
+                duplicate|=a.nodes.Distinct().Count()<a.nodes.Length;
+                Check(a.nodes.Length==12 && a.Budget==4 && Enumerable.Range(9,3).All(k=>a.Info(k).Depth==3),"capstone pool");
+                early+=Enumerable.Range(0,3).Count(k=>a.Info(k).Depth>0);
+                late+=Enumerable.Range(6,3).Count(k=>a.Info(k).Depth>0);
                 a.links[3]=32;
                 Check(!a.Valid(item.Tags),"future link accepted");
             }
+            Check(early>0 && late>early*2,"Weighted depth");
             Check(different,"different copies");
             Check(duplicate,"wild draws must be able to repeat");
         }
@@ -39,6 +44,9 @@ static class CheckTrees
         var m=new Mastery();
         var g=new MineDefense(Builder.Oren,m);
         var t=g.Pack.towers[0];
+        var preview=g.Project(t,0);
+        t.tree.nodes[9]=Knack.Precision;
+        Check(g.Project(t,1<<9).Hit==Defenses.Round(preview.Hit*1.3),"Late multiplier");
         t.tree=new TowerTree {
             nodes=new[]{Knack.Bracing,Knack.Spring,Knack.Bracing,Knack.Punch,Knack.Bracing,Knack.Volley},
             links=new[]{0,0,1,3,4,12},wild=20
