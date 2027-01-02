@@ -3,9 +3,10 @@ using System.Collections.Generic;
 
 namespace RuneTD
 {
-    // The first twelve ids are the original save bits. Keep the remaining ids
-    // stable too. Positions are in world units independent of the viewport.
-    public enum Focus { Life, Armor, Damage, Range, Area, Periodic, Healing, Fire, Cold, Lightning, Mystic }
+    // The first twelve ids are the original save bits.
+    // Positions are in world units independent of the viewport.
+    public enum Focus { Life, Armor, Damage, Range, Area, Periodic, Healing, Fire, Cold, Lightning, Mystic, Travel, Command, Precision, Attunement }
+    public enum Aptitude { Command, Precision, Attunement }
 
     public sealed class Passive
     {
@@ -38,12 +39,6 @@ namespace RuneTD
         static readonly string[] stats={"tower health","armor","hit damage","range","area radius","damage over time",
             "healing","fire resistance","cold resistance","lightning resistance","mystic resistance"};
         static readonly int[] small={8,15,12,4,8,15,15,3,3,3,2};
-        static readonly Focus[][] themes={
-            new[]{Focus.Life,Focus.Armor,Focus.Damage,Focus.Fire,Focus.Life,Focus.Cold,Focus.Armor,Focus.Healing},
-            new[]{Focus.Damage,Focus.Range,Focus.Area,Focus.Lightning,Focus.Damage,Focus.Area,Focus.Life,Focus.Range},
-            new[]{Focus.Periodic,Focus.Healing,Focus.Mystic,Focus.Periodic,Focus.Fire,Focus.Healing,Focus.Area,Focus.Life}
-        };
-        static readonly string[] ranks={"First","Deep","Ancient","Eternal","Sovereign"};
         public static readonly List<Passive> Nodes=new List<Passive>();
         public static string Describe(Focus f,int amount) =>
             (int)f>=(int)Focus.Fire ? $"+{amount}% {stats[(int)f]}" : $"{amount}% increased {stats[(int)f]}";
@@ -53,126 +48,198 @@ namespace RuneTD
             Nodes[j].Links.Add(i);
         }
 
-        // Coordinates are local to the class axis. Only inked edges grant access.
-        static int Branch(int region,int origin,Focus theme,string title,
-            (int,int)[] points,params (int,int)[] links)
+        public const int FirstRoad=24;
+        static int Add(int r,int radius,int side,Focus f,string name=null,int amount=0,string effect=null)
         {
-            int start=Nodes.Count;
-            for(int i=0;i<points.Length;i++)
-            {
-                bool notable=i==points.Length-1;
-                Nodes.Add(new Passive(region,region*120-90,points[i].Item1,points[i].Item2,theme,
-                    small[(int)theme]*(notable ? 2 : 1),notable,notable ? title : null));
-            }
-            Connect(origin,start);
-            foreach(var edge in links) Connect(start+edge.Item1,start+edge.Item2);
+            bool notable=name!=null && f!=Focus.Travel;
+            if (amount==0 && (int)f<small.Length) amount=small[(int)f]*(notable ? 2 : 1);
+            Nodes.Add(new Passive(r,Guild.Angles[r],radius,side,f,amount,notable,name,effect));
             return Nodes.Count-1;
         }
 
-        static void StartingPaths()
+        // Paths reference local points, never a nearby node in another origin.
+        static void Figure(int r,Focus stat,string title,(int,int)[] points,params int[][] routes)
         {
-            int shield=Branch(0,2,Focus.Armor,"Iron Rampart",
-                new[]{(314,0),(314,-89),(401,-100),(465,-64),(314,89),(401,100),(465,64),(509,0)},
-                (0,1),(1,2),(2,3),(3,7),(0,4),(4,5),(5,6),(6,7));
-            int bow=Branch(1,6,Focus.Range,"Longbow",
-                new[]{(316,0),(326,-102),(405,-73),(326,102),(405,73),(444,0),(514,0)},
-                (0,1),(1,2),(2,5),(0,3),(3,4),(4,5),(5,6));
-            int leaf=Branch(2,10,Focus.Periodic,"Nightshade",
-                new[]{(307,0),(367,-59),(446,-76),(394,14),(364,88),(439,67),(504,-19)},
-                (0,1),(1,2),(2,6),(0,3),(3,6),(0,4),(4,5),(5,6));
-            // The second path starts on the far rim. Its nearest neighbour is
-            // deliberately not a shortcut into an elemental notable.
-            Branch(0,shield,Focus.Fire,"Kiln Heart",
-                new[]{(575,0),(599,-69),(674,-109),(656,-39),(619,72),(705,89),(774,37),(733,-34),(790,-88)},
-                (0,1),(1,2),(2,3),(3,7),(0,4),(4,5),(5,6),(6,7),(7,8));
-            Branch(1,bow,Focus.Lightning,"Forked Sky",
-                new[]{(583,0),(666,-105),(656,-28),(725,-69),(672,62),(752,13),(802,-94)},
-                (0,1),(1,2),(2,3),(3,4),(4,5),(5,6));
-            Branch(2,leaf,Focus.Cold,"Winter Star",
-                new[]{(571,0),(630,0),(679,-82),(679,82),(745,-82),(745,82),(776,0),(710,0)},
-                (0,1),(1,7),(2,7),(3,7),(4,7),(5,7),(6,7));
+            int first=Nodes.Count;
+            for(int i=0;i<points.Length;i++)
+                Add(r,points[i].Item1,points[i].Item2,stat,i==points.Length-1 ? title : null);
+            foreach (var route in routes)
+                for(int i=1;i<route.Length;i++)
+                    Connect(first+route[i-1],first+route[i]);
         }
+
+        static int Road(int region,int radius,int side)
+            => Add(region,radius,side,Focus.Travel,"Crossroads",5,"Choose +5 Command, Precision or Attunement");
 
         static Atlas()
         {
             Focus[] gifts={
                 Focus.Life,Focus.Healing,Focus.Armor,Focus.Life,
                 Focus.Range,Focus.Damage,Focus.Damage,Focus.Damage,
-                Focus.Periodic,Focus.Healing,Focus.Mystic,Focus.Damage
+                Focus.Periodic,Focus.Healing,Focus.Mystic,Focus.Damage,
+                Focus.Life,Focus.Armor,Focus.Armor,Focus.Life,
+                Focus.Damage,Focus.Range,Focus.Range,Focus.Damage,
+                Focus.Healing,Focus.Life,Focus.Life,Focus.Healing
             };
-            for(int i=0;i<12;i++)
+            string[] titles={"Iron Oath","Hold the Line","Eagle Eye","Broadheads","Sanctuary","Dawn Chorus"};
+            for(int i=0;i<24;i++)
             {
-                int r=i/4, k=i%4;
-                Nodes.Add(new Passive(r,120*r-90,k<2 ? 152 : 226,k%2==0 ? -46 : 46,
-                    gifts[i],0,k==3,Grid.Names[i],Grid.Effects[i]));
-                for(int j=0;j<i;j++) if (Grid.Linked(i,j)) Connect(i,j);
+                int r=i/4,k=i%4;
+                bool major=k>=2;
+                Nodes.Add(new Passive(r,Guild.Angles[r],major ? 479 : 403,(k%2==0 ? -1 : 1)*(major ? 94 : 49),
+                    gifts[i],i<12 ? 0 : small[(int)gifts[i]]*(major ? 2 : 1),major,
+                    i<12 ? Grid.Names[i] : major ? titles[(r-3)*2+k-2] : null,i<12 ? Grid.Effects[i] : null));
+                if (major) Connect(i-2,i);
             }
-            // Two outward paths per origin lead to forks. Outer notables bridge sectors.
-            for(int r=0;r<3;r++)
-            for(int side=0;side<2;side++)
-            for(int j=0;j<3;j++)
-            {
-                var stat=themes[r][side];
-                int id=Nodes.Count;
-                Nodes.Add(new Passive(r,r*120-90+(side==0 ? -1 : 1)*(29+j*2),298+j*76,0,
-                    stat,small[(int)stat]*(j==2 ? 2 : 1),j==2));
-                Connect(id,j==0 ? r*4+2+side : id-1);
-            }
-            int[] parents={14,17,20,23,26,29};
-            for(int ring=0;ring<5;ring++)
-            {
-                int count=ring+2;
-                var next=new int[3*count];
-                for(int r=0;r<3;r++)
-                for(int j=0;j<count;j++)
+
+            // Two routes from each start, with a low-cost detour to fix a requirement.
+            for(int r=0;r<6;r++)
+                for(int side=0;side<2;side++)
                 {
-                    double angle=r*120-150+(j+.5)*120/count;
-                    int radius=647+ring*277;
-                    var theme=themes[r];
-                    var main=theme[(ring*3+j)%theme.Length];
-                    var other=theme[(ring*3+j+2)%theme.Length];
-                    int id=Nodes.Count;
-                    for(int k=0;k<7;k++)
-                    {
-                        double a=k*Math.PI/3;
-                        bool major=k==3;
-                        var f=k>3 ? other : main;
-                        int amount=small[(int)f]*(major ? 2 : 1);
-                        Nodes.Add(new Passive(r,angle,k==6 ? radius : radius-93*Math.Cos(a),
-                            k==6 ? 0 : 93*Math.Sin(a),f,amount,major,
-                            major ? ranks[ring]+" "+Labels[(int)f] : null));
-                        if (k>0 && k<6) Connect(id+k-1,id+k);
-                    }
-                    Connect(id+5,id);
-                    Connect(id+6,id+1);
-                    Connect(id+6,id+4);
-                    int prev=parents.Length/3;
-                    int parent=r*prev+(int)((j+.5)*prev/count);
-                    Connect(parents[parent],id);
-                    next[r*count+j]=id+3;
+                    int sign=side*2-1;
+                    int road=Road(r,390,sign*144);
+                    Connect(road,r*4+side);
+                    Connect(road,Road(r,497,sign*207));
+                    Connect(road+1,Road(r,628,sign*272));
+                    Connect(road+2,Road(r,770,sign*317));
                 }
-                if (ring==1 || ring==4)
-                    for(int i=0;i<next.Length;i++) Connect(next[i]-1,next[(i+1)%next.Length]+1);
-                parents=next;
+
+            // Hammer, compass rose, crescent, shield, drawn bow, chapel.
+            int[] tips=new int[6];
+            for(int r=0;r<6;r++)
+            {
+                int first=Nodes.Count;
+                switch (r)
+                {
+                    case 0:
+                        Figure(r,Focus.Area,"Siege Works",new[]{(551,-107),(551,107),(630,-107),(630,107),(551,0),(630,0),(700,0),(769,0)},
+                            new[]{0,2,5,3,1,4,0},new[]{4,5,6,7});
+                        break;
+                    case 1:
+                        Figure(r,Focus.Range,"True North",new[]{(544,-62),(544,62),(615,-173),(615,173),(615,0),(690,-62),(690,62),(780,0)},
+                            new[]{0,2,5,7,6,3,1},new[]{0,4,6},new[]{1,4,5});
+                        break;
+                    case 2:
+                        Figure(r,Focus.Periodic,"Nightshade",new[]{(555,-144),(547,131),(660,-103),(691,-25),(668,66),(601,-40),(603,44),(748,54)},
+                            new[]{0,2,3,4,1,6,5,0},new[]{3,7});
+                        break;
+                    case 3:
+                        Figure(r,Focus.Armor,"Iron Rampart",new[]{(555,-130),(555,130),(555,0),(652,-117),(652,117),(714,-78),(714,78),(775,0)},
+                            new[]{0,2,1,4,6,7,5,3,0});
+                        break;
+                    case 4:
+                        Figure(r,Focus.Damage,"Longbow",new[]{(549,-164),(549,164),(640,-95),(640,95),(549,0),(683,0),(776,0)},
+                            new[]{0,2,5,3,1,4,0},new[]{4,5,6});
+                        break;
+                    default:
+                        Figure(r,Focus.Healing,"Bell Tower",new[]{(555,-109),(555,109),(635,-109),(635,109),(635,0),(718,0),(790,0)},
+                            new[]{0,2,5,3,1},new[]{2,4,3},new[]{5,6});
+                        break;
+                }
+                Connect(r*4+2,first);
+                Connect(r*4+3,first+1);
+                tips[r]=Nodes.Count-1;
             }
-            StartingPaths();
+            // No shared edge until the outer roads. Place the six specialist
+            // constellations beyond them, with a separate attribute spur.
+            int[] clockwise={2,1,4,0,3,5};
+            Focus[] specialties={Focus.Fire,Focus.Lightning,Focus.Mystic,Focus.Life,Focus.Damage,Focus.Cold};
+            string[] names={"Kiln Heart","Forked Sky","Unseen Eye","Cornerstone","Bodkin","Winter Star"};
+            for(int a=0;a<6;a++)
+            {
+                int r=clockwise[a],next=clockwise[(a+1)%6];
+                int hub=Road(r,875,0);
+                Connect(tips[r],hub);
+                for(int side=0;side<2;side++)
+                {
+                    int end=FirstRoad+r*8+side*4+3;
+                    int turn=Road(r,850,side==0 ? -170 : 170);
+                    Connect(hub,turn);
+                    Connect(turn,end);
+                    var type=(Aptitude)new[]{0,1,2,0,1,2}[r];
+                    Connect(turn,Add(r,984,side==0 ? -242 : 242,Focus.Command+(int)type,type+" mastery",20,"+20 "+type));
+                }
+                Connect(FirstRoad+r*8+7,FirstRoad+next*8+3);
+                int first=Nodes.Count;
+                var f=specialties[r];
+                var name=names[r];
+                switch(r)
+                {
+                    case 0: Figure(r,f,name,new[]{(953,0),(998,-94),(1108,-118),(1075,-38),(997,81),(1105,127),(1188,48),(1171,-33),(1250,-97)},
+                        new[]{0,1,2,3,7,8},new[]{0,4,5,6,7}); break;
+                    case 1: Figure(r,f,name,new[]{(960,0),(1050,-108),(1033,-12),(1121,-73),(1073,79),(1160,12),(1245,-104)},
+                        new[]{0,1,2,3,4,5,6}); break;
+                    case 2: Figure(r,f,name,new[]{(975,0),(1051,-92),(1151,-92),(1051,92),(1151,92),(1100,0),(1240,0)},
+                        new[]{0,1,2,6,4,3,0},new[]{0,5,6}); break;
+                    case 3: Figure(r,f,name,new[]{(956,0),(982,-117),(982,117),(1110,-117),(1110,117),(1180,-61),(1180,61),(1244,0)},
+                        new[]{0,1,3,5,7,6,4,2,0},new[]{3,4}); break;
+                    case 4: Figure(r,f,name,new[]{(960,0),(1033,0),(1106,0),(1106,-114),(1106,114),(1172,-57),(1172,57),(1240,0)},
+                        new[]{0,1,2,7},new[]{2,3,5,7,6,4,2}); break;
+                    default: Figure(r,f,name,new[]{(960,0),(1023,-104),(1023,104),(1161,-104),(1161,104),(1230,0),(1092,0)},
+                        new[]{0,6,5},new[]{1,6,4},new[]{2,6,3},new[]{1,3},new[]{2,4}); break;
+                }
+                Connect(hub,first);
+            }
         }
     }
 
     public sealed partial class Mastery
     {
+        public Aptitude[] roads=Array.Empty<Aptitude>();
+        public int Attribute(Builder role,Aptitude trait)
+        {
+            int value=10;
+            switch (trait)
+            {
+                case Aptitude.Command: value+=role==Builder.Warden ? 10 : role==Builder.Mara || role==Builder.Cantor ? 5 : 0; break;
+                case Aptitude.Precision: value+=role==Builder.Fletch ? 10 : role==Builder.Mara || role==Builder.Oren ? 5 : 0; break;
+                case Aptitude.Attunement: value+=role==Builder.Hag ? 10 : role==Builder.Cantor || role==Builder.Oren ? 5 : 0; break;
+            }
+            if (roads!=null) foreach(var step in roads) if (step==trait) value+=5;
+            return value+Increase(Focus.Command+(int)trait);
+        }
+
+        public string TravelEffect(int id)
+        {
+            int road=0;
+            foreach(int i in learned)
+                if (Atlas.Nodes[i].Stat==Focus.Travel)
+                {
+                    if (i==id) return "+5 "+roads[road];
+                    road++;
+                }
+            return Atlas.Nodes[id].Effect;
+        }
+
+        public bool CanUse(Builder role,TowerItem t) =>
+            Level>=t.Required && Attribute(role,Aptitude.Command)>=t.Base.command &&
+            Attribute(role,Aptitude.Precision)>=t.Base.precision && Attribute(role,Aptitude.Attunement)>=t.Base.attunement;
+
+        // Pre-v17 paths reference a different graph. Return spent points through
+        // the existing Earned - Spent calculation without modifying XP or items.
+        public void MigrateTree(Builder role)
+        {
+            roads=Array.Empty<Aptitude>();
+            if (learned?.Length>0 || !Grid.Connected(role,passives))
+            {
+                learned=Array.Empty<int>();
+                passives=0;
+            }
+        }
+
         public int[] learned=Array.Empty<int>();
         public bool Knows(int id) => id<12 ? Has((Gift)id) : learned!=null && Array.IndexOf(learned,id)>=0;
         public bool Available(Builder role,int id)
         {
             if ((uint)id>=Atlas.Nodes.Count || Knows(id)) return false;
-            if (id<12 && id/4==Guild.Region(role) && id%4<2) return true;
+            if (id<24 && id/4==Guild.Region(role) && id%4<2) return true;
             foreach(int adjacent in Atlas.Nodes[id].Links) if (Knows(adjacent)) return true;
             return false;
         }
 
         public int Steps(Builder role,int target)
         {
+            if ((uint)target>=Atlas.Nodes.Count) return -1;
             if (Knows(target)) return 0;
             var distance=new int[Atlas.Nodes.Count];
             var pending=new Queue<int>();
@@ -195,9 +262,11 @@ namespace RuneTD
         public bool ValidPath(Builder role)
         {
             if ((passives & ~4095)!=0) return false;
-            if (learned==null || learned.Length==0) return Grid.Connected(role,passives);
+            if (learned==null || learned.Length==0) return (roads?.Length ?? 0)==0 && Grid.Connected(role,passives);
             var unique=new HashSet<int>();
             foreach(int i in learned) if (i<12 || i>=Atlas.Nodes.Count || !unique.Add(i)) return false;
+            if (Array.FindAll(learned,i=>Atlas.Nodes[i].Stat==Focus.Travel).Length!=(roads?.Length ?? 0) ||
+                roads!=null && Array.Exists(roads,t=>(uint)t>2)) return false;
             var seen=new HashSet<int>();
             var queue=new Queue<int>();
             int start=Guild.Region(role)*4;

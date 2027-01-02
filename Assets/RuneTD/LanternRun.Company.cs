@@ -271,7 +271,7 @@ namespace RuneTD
                 Frame(R(248,12,1028,157),Copper,Ink);
                 Portrait(preview,R(258,21,139,139));
                 Text(R(420,26,340,44),Guild.Classes[(int)who],30,color,true,-1);
-                Text(R(757,32,492,35),Guild.Regions[preview/2]+"    /    "+Themes[preview],18,Gold,false,1);
+                Text(R(757,32,492,35),Guild.Regions[Guild.Region(Guild.Order[preview])]+"    /    "+Themes[preview],18,Gold,false,1);
                 Fill(R(421,78,822,1),Edge);
                 Text(R(420,83,832,72),Passives[preview],21,Cream,false,-1);
             }

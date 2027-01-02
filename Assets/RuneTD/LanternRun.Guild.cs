@@ -9,34 +9,40 @@ namespace RuneTD
         static Color Banner(int region) => region==0 ? Gold : region==1 ? Ice : RGB(0xdda0ff);
 
         Vector2 atlasCenter,panStart,panOrigin;
-        float zoom,rotation;
+        float zoom;
+        Aptitude? travelChoice;
         bool classOpen,panning;
         Texture2D disc;
         readonly Vector2[] positions=new Vector2[Atlas.Nodes.Count];
         static readonly Rect mapWindow=R(22,116,1556,534);
-        static readonly string[] glyphs={"+","A","◆","R","◎","∿","+","F","C","L","M"};
+        static readonly string[] glyphs={"+","A","◆","R","◎","∿","+","F","C","L","M","✦","C","P","A"};
 
         void OpenTraining()
         {
             talents=true;
             classOpen=panning=false;
             inspected=Guild.Region(builder)*4;
-            rotation=(90-120*Guild.Region(builder))*Mathf.Deg2Rad;
+            travelChoice=null;
             CenterAtlas();
             ResetFocus();
         }
 
         void CenterAtlas()
         {
-            atlasCenter=new Vector2(408,380);
-            zoom=1.04f;
+            zoom=.84f;
+            atlasCenter=mapWindow.center-AxisVector(Guild.Region(builder))*536*zoom;
+        }
+
+        static Vector2 AxisVector(int region)
+        {
+            float a=Guild.Angles[region]*Mathf.Deg2Rad;
+            return new Vector2(Mathf.Cos(a),Mathf.Sin(a));
         }
 
         Vector2 NodePosition(int id)
         {
             var n=Atlas.Nodes[id];
-            float x=(float)n.X,y=(float)n.Y, c=Mathf.Cos(rotation),s=Mathf.Sin(rotation);
-            return atlasCenter+new Vector2(x*c-y*s,x*s+y*c)*zoom;
+            return atlasCenter+new Vector2((float)n.X,(float)n.Y)*zoom;
         }
 
         void ZoomAtlas(float next,Vector2 pivot)
@@ -77,6 +83,7 @@ namespace RuneTD
 
         static Color Affinity(Focus stat) => stat switch
         {
+            Focus.Travel=>RGB(0xc5d6ee), Focus.Precision=>Mint, Focus.Attunement=>RGB(0xd8a4ff),
             Focus.Fire=>RGB(0xff7243), Focus.Cold=>RGB(0x62dfff), Focus.Lightning=>RGB(0xb4a0ff),
             Focus.Mystic=>RGB(0xe388fa), Focus.Periodic=>RGB(0x96de69), Focus.Healing=>Mint,
             Focus.Armor=>RGB(0xd8c7a2), Focus.Life=>RGB(0xf58276), Focus.Range=>RGB(0x65d8ac),
@@ -102,15 +109,21 @@ namespace RuneTD
                     if (themed && zoom>.45f) Beam(p,positions[j],9,Fade(ink,.16f));
                     Beam(p,positions[j],active ? 4 : themed && zoom>.45f ? 3 : 2,active ? Gold : ink);
                 }
-                if (i/4==Guild.Region(builder) && i%4<2)
-                    Beam(atlasCenter,p,4,m.Knows(i) ? Gold : Banner(node.Region));
+                if (i<24 && i%4<2)
+                    Beam(atlasCenter+AxisVector(node.Region)*300*zoom,p,3,m.Knows(i) ? Gold :
+                        node.Region==Guild.Region(builder) ? Banner(node.Region) : Edge);
             }
             float crest=Mathf.Clamp(61*zoom,10,88);
-            if (mapWindow.Contains(atlasCenter))
+            for(int r=0;r<6;r++)
             {
-                Disc(atlasCenter,crest+9,Copper);
-                Disc(atlasCenter,crest+6,Ink);
-                Emblem(builder,Square(atlasCenter,crest*2));
+                var origin=atlasCenter+AxisVector(r)*300*zoom;
+                if (!mapWindow.Contains(origin)) continue;
+                bool active=Guild.Origins[r]==builder;
+                Disc(origin,crest+7,active ? Gold : Edge);
+                Disc(origin,crest+4,Ink);
+                Emblem(Guild.Origins[r],Square(origin,crest*2));
+                if (zoom>.55f)
+                    Text(R(origin.x-89,origin.y+crest+6,178,27),Guild.Classes[(int)Guild.Origins[r]],16,active ? Gold : Muted);
             }
             int tip=-1;
             for(int i=0;i<positions.Length;i++)
@@ -129,7 +142,7 @@ namespace RuneTD
                     Ring(p,radius+6,Fade(tint,.65f));
                 }
                 int id=i;
-                bool over=!classOpen && Hot(Square(p,2*radius+4),()=>{inspected=id;});
+                bool over=!classOpen && Hot(Square(p,2*radius+4),()=>{inspected=id; travelChoice=null;});
                 if (over) tip=i;
                 if (known || over || i==inspected || available)
                     Disc(p,radius+Mathf.Min(9,radius*.45f),Fade(known ? Gold : tint,.18f));
@@ -137,7 +150,7 @@ namespace RuneTD
                 Disc(p,radius,over ? Cream : known ? Gold : available ? tint : Color.Lerp(Edge,tint,.32f));
                 if (radius<6) continue;
                 Disc(p,radius-2,known ? RGB(0x774020) : RGB(0x101420));
-                if (radius>=13)
+                if (radius>=12)
                     Text(Square(p,2*radius),known ? "✓" : glyphs[(int)node.Stat],(int)radius,
                         known ? Cream : available ? tint : Fade(tint,.7f),false,0,true);
                 else Disc(p,radius*.42f,known ? Gold : tint);
@@ -149,7 +162,7 @@ namespace RuneTD
             float x=pos.x>1100 ? pos.x-491 : pos.x+41,y=Mathf.Clamp(pos.y-66,119,522);
             Frame(R(x,y,450,124),Copper,Ink);
             Text(R(x+10,y+9,430,40),hover.Name,24,Gold,true);
-            Text(R(x+10,y+46,430,37),hover.Effect,18,Cream);
+            Text(R(x+10,y+46,430,37),m.TravelEffect(tip),18,Cream);
             Text(R(x+10,y+81,430,33),(hover.Notable ? "Notable   ·   " : "")+(m.Knows(tip) ? "Allocated" : m.Available(builder,tip) ? "1 point to reach" : m.Steps(builder,tip)+" points to reach"),17,Banner(hover.Region));
         }
 
@@ -183,19 +196,31 @@ namespace RuneTD
             Button(R(655,35,261,54),classOpen ? "Class   ▴" : "Class   ▾",()=>{classOpen=!classOpen;panning=false;});
             Button(R(939,35,74,54),"−",()=>ZoomAtlas(zoom/1.35f,mapWindow.center));
             Button(R(1023,35,74,54),"+",()=>ZoomAtlas(zoom*1.35f,mapWindow.center));
-            Button(R(1108,35,197,54),"Whole tree",()=>{zoom=.128f; atlasCenter=mapWindow.center; classOpen=false;});
+            Button(R(1108,35,197,54),"Whole tree",()=>{zoom=.195f; atlasCenter=mapWindow.center; classOpen=false;});
             Button(R(1318,35,224,54),"Starting area",()=>{CenterAtlas();classOpen=false;});
             if (classOpen) ClassPanel();
             Fill(R(0,650,1600,250),Ink);
             var n=Atlas.Nodes[inspected];
             Frame(R(25,656,1550,167),Edge,Panel);
             Text(R(63,663,850,50),n.Name+"    /    "+Guild.Regions[n.Region],26,Gold,true,-1);
-            Text(R(63,712,850,46),n.Effect,23,Cream,false,-1);
+            Text(R(63,712,850,46),m.TravelEffect(inspected),23,Cream,false,-1);
             bool known=m.Knows(inspected), open=m.Available(builder,inspected);
             Text(R(63,766,850,40),known ? "Allocated" : !open ? $"Follow the connected paths   ·   {m.Steps(builder,inspected)} points to reach" :
                 m.Points>0 ? "Costs 1 passive point. This choice is permanent." : "Gain a level to earn another point.",18,Muted,false,-1);
-            Button(R(950,680,284,70),known ? "Allocated" : "Allocate",
-                open && m.Points>0 && !classOpen ? ()=>m.Learn(builder,inspected,SaveTrade) : null,true,22);
+            bool travel=n.Stat==Focus.Travel;
+            for(int i=0;i<3;i++)
+            {
+                var stat=(Aptitude)i;
+                var box=R(918+204*i,765,201,44);
+                int total=m.Attribute(builder,stat);
+                if (travel && open && m.Points>0 && !classOpen)
+                    Button(box,stat+"  "+total+" +5",()=>travelChoice=stat,travelChoice==stat,16);
+                else Text(box,stat+"  "+total,17,Gold);
+            }
+            bool ready=!travel || travelChoice.HasValue;
+            Button(R(950,680,284,70),known ? "Allocated" : !ready && open ? "Choose a stat" : "Allocate",
+                open && ready && m.Points>0 && !classOpen ?
+                    ()=>m.Learn(builder,inspected,SaveTrade,travelChoice ?? Aptitude.Command) : null,true,22);
             Button(R(1249,680,218,70),"Done",Back);
             Text(R(0,835,1600,44),"Drag to pan     ·     Scroll to zoom     ·     Select a node to inspect it     ·     Gold paths are learned",19,Muted);
         }

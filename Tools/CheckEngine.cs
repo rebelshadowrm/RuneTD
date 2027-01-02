@@ -76,6 +76,9 @@ static class CheckEngine
         foreach (string key in new[]{"Arrow","Cannon","Knight","Monk","Oakheart","Barricade"})
         {
             var g=new MineDefense(Builder.Mara,new Mastery{xp=350});
+            if (key=="Oakheart" || key=="Barricade")
+                Check(g.Mastery.Learn(Builder.Mara,1) && g.Mastery.Learn(Builder.Mara,28,null,
+                    key=="Oakheart" ? Aptitude.Attunement : Aptitude.Command),"Meet tank requirement");
             var t=g.Pack.AddBase(key,5);
             Check(g.Place(t,MineMap.Trail(3)),"Deploy "+key);
             var d=g.At(0);
@@ -94,13 +97,13 @@ static class CheckEngine
             for(int i=0;i<hits;i++) g.Strike(enemy,d,false);
             switch(key)
             {
-                case "Arrow": Check(d.HP==12,"Arrow baseline"); break;
-                case "Cannon": Check(d.HP==32 && g.Stats(t).Interval==16,"Off-tank"); break;
-                case "Knight": Check(d.HP==62-Defense.Round((4-g.Trace.Count(l=>l.Contains("Blocked by")))*Defense.Armoured(10,24)),"Block"); break;
-                case "Monk": Check(d.HP==53 && d.Debt==9,"Evasion and innate stagger"); break;
-                case "Oakheart": Check(d.HP==76,"Life tank"); break;
+                case "Arrow": Check(d.HP==g.Stats(t).Health-20,"Arrow baseline"); break;
+                case "Cannon": Check(d.HP==g.Stats(t).Health-14 && g.Stats(t).Interval==16,"Off-tank"); break;
+                case "Knight": Check(d.HP==g.Stats(t).Health-Defense.Round((4-g.Trace.Count(l=>l.Contains("Blocked by")))*Defense.Armoured(10,24)),"Block"); break;
+                case "Monk": Check(d.HP==g.Stats(t).Health-21 && d.Debt==9,"Evasion and innate stagger"); break;
+                case "Oakheart": Check(d.HP==g.Stats(t).Health-40,"Life tank"); break;
                 case "Barricade":
-                    Check(d.HP==71 && enemy.Health==95 && d.Cooldown==6,"One counter per swarm");
+                    Check(d.HP==g.Stats(t).Health-15 && enemy.Health==95 && d.Cooldown==6,"One counter per swarm");
                     for(int i=0;i<6;i++) g.Tick();
                     g.Strike(enemy,d,false);
                     Check(enemy.Health==90,"Counter ready");
@@ -129,10 +132,12 @@ static class CheckEngine
         var trace=new System.Collections.Generic.List<string>();
         Check(g.Project(cannon,1,null,false,trace).Splash==101+115+20+35+70+60 &&
             trace.Count(l=>l.Contains("Area"))==6,"base, implicit, two rolls, tree and builder");
+        Check(m.Learn(Builder.Mara,1) && m.Learn(Builder.Mara,28,null,Aptitude.Attunement) &&
+            m.Learn(Builder.Mara,29,null,Aptitude.Precision),"Meet Cinder and Longbow requirements");
         var guard=g.Pack.AddBase("Cinder",4);
         Check(g.Place(guard,new Point(510,222)),"new variant");
         var d=g.At(0);
-        Check(g.Stats(guard).Hit==3 && g.Mitigate(d,Element.Fire,10)==8 &&
+        Check(g.Stats(guard).Hit==3 && g.Stats(guard).FireRes==26 && g.Mitigate(d,Element.Fire,10)==7 &&
             g.Mitigate(d,Element.Physical,10)==8,"resistance, armor and conversion");
         guard.rolls=new[]{new Affix{stat=Stat.FireWard,tier=1,value=15}};
         Check(g.Stats(guard).Hit==5 && g.Mitigate(d,Element.Fire,10)==6,"affix double duty");
@@ -141,7 +146,7 @@ static class CheckEngine
         g.RunPassives(d,Trigger.Pulse,null,0);
         Check(foe.Threat(d)>0 && foe.Threat(d)==Crawler.Pulse(foe.Position.Distance(d.Position)),"challenge");
         for(int i=0;i<10;i++) g.Strike(foe,d,false);
-        Check(d.HP==6 && foe.Health==182,"mitigation, evasion, retaliation");
+        Check(d.HP==g.Stats(guard).Health-53 && foe.Health==182,"mitigation, evasion, retaliation");
         var bow=m.pack.AddBase("Longbow",3);
         Check(g.Place(bow,new Point(450,473)),"longbow");
         g.Shoot(g.At(1),foe,g.Stats(bow));
@@ -185,7 +190,7 @@ static class CheckEngine
         m.passives=1<<(int)Gift.Powder;
         Check(g.Stats(cannon).Splash==298 && g.Passives(cannon).Count()==2,"percentage and rolled grants");
         g.RefreshHealth();
-        Check(g.At(1).MaxHP==42 && g.At(1).HP==42,"rune maximum health");
+        Check(g.At(1).MaxHP==43 && g.At(1).HP==43,"rune maximum health");
         TowerCatalog.Install(loader.Deserialize<TowerCatalog>(json));
         Console.WriteLine("Composable area, guard defenses, retaliation, projectiles and three acquisition policies passed");
     }

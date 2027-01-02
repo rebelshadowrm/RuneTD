@@ -146,6 +146,15 @@ static class CheckExpedition
         {
             var test=new MineDefense(builder,new Mastery { xp=350 });
             var item=test.Pack.AddBase(b.key,b.level);
+            int home=Guild.Region(builder);
+            int travel=Atlas.FirstRoad+home*8;
+            if (!test.Mastery.CanUse(builder,item))
+            {
+                Assert(test.Mastery.Learn(builder,home*4),"origin");
+                foreach(Aptitude stat in Enum.GetValues(typeof(Aptitude)))
+                    while (test.Mastery.Attribute(builder,stat)<new[]{b.command,b.precision,b.attunement}[(int)stat])
+                        Assert(test.Mastery.Learn(builder,travel++,null,stat),"travel");
+            }
             foreach (var p in b.span>0 ? new[]{MineMap.Trail(3),new Point(360,360),new Point(360,404)}
                 : new[]{MineMap.Trail(3),new Point(360,360),new Point(360,391),new Point(360,394)})
             {

@@ -55,7 +55,7 @@ static class CheckZones
                     if (tick==0)
                         Check(g.Enemies.Single().Map==g.Map && g.Enemies[0].Reverse==!flood,"spawn");
                     if (g.Clock==g.CalmTicks && g.Phase==Phase.Fight)
-                        Check(g.HazardActive && g.Stats(g.At(0).Item).Radius==reach-(flood ? 0 : 50) &&
+                        Check(g.HazardActive && Math.Abs(reach-g.Stats(g.At(0).Item).Radius-(flood ? 0 : 50+(m.Attribute(who,Aptitude.Precision)/10+m.Increase(Focus.Range))/2.0))<=0.5 &&
                             g.Stats(g.At(2).Item).Radius==floor,"hazard range");
                     if (g.Clock==g.CycleTicks && g.Phase==Phase.Fight)
                         Check(!g.HazardActive && g.Stats(g.At(0).Item).Radius==reach,"hazard ends");

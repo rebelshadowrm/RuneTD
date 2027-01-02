@@ -149,7 +149,7 @@ namespace RuneTD
             if (item.rolls.Length!=0 || minimum<0 || minimum>Slots) throw new ArgumentException("Invalid drop");
             var rng=new Random(Convert.ToInt32(item.id.Substring(8,7),16));
             if (item is TowerItem t && t.family==TowerBase.Arrow && string.IsNullOrEmpty(t.baseKey) && t.itemLevel>=3)
-                t.frame=rng.Next(2)==0 ? FrameKind.Longbow : FrameKind.Repeater;
+                t.frame=(FrameKind)rng.Next(3);
             int chance=rng.Next(100);
             int count=Math.Max(minimum,chance<7 ? 3 : chance<20 ? 2 : chance<50 ? 1 : 0);
             for (int i=0;i<count;i++)

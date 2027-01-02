@@ -43,7 +43,7 @@ namespace RuneTD
             Text(R(x+157,237,446,54),name,29,GradeColor(item),true,-1);
             string requirement=t==null ? "" : $"    ·    Builder Lv {t.Required}";
             Text(R(x+159,294,445,30),$"{item.Rarity}    ·    iLvl {item.itemLevel}"+requirement,18,Cream,false,-1);
-            Text(R(x+159,325,445,31),item.Tags.ToString(),17,Muted,false,-1);
+            Text(R(x+159,325,445,31),t==null ? item.Tags.ToString() : "Requires "+t.Requirements,17,t==null || run.Mastery.CanUse(builder,t) ? Muted : RGB(0xff8369),false,-1);
             Flourish(x+314,373,536);
             if (t!=null)
             {

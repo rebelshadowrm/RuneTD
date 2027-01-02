@@ -18,6 +18,10 @@ namespace RuneTD
             frame==FrameKind.Standard ? family.ToString() : frame.ToString();
         public Blueprint Base => TowerCatalog.Get(Name);
         public int Required => Base.level;
+        public string Requirements => "Lv "+Required+
+            (Base.command>0 ? "   "+Base.command+" Command" : "")+
+            (Base.precision>0 ? "   "+Base.precision+" Precision" : "")+
+            (Base.attunement>0 ? "   "+Base.attunement+" Attunement" : "");
         public int kitSlot; // 0 new, -1 reserve, 1..8 paper doll
         public TowerTree tree;
         public override Tags Tags => TowerTree.Family(family);

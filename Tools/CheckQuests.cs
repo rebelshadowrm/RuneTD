@@ -33,9 +33,9 @@ static class CheckQuests
                 bool result=false;
                 switch(m.discipline)
                 {
-                    case Discipline.Stonework: result=d.MaxHP==48; break;
+                    case Discipline.Stonework: result=d.MaxHP==49; break;
                     case Discipline.Shatter: result=g.Stats(g.Pack.Add(TowerBase.Cannon)).Splash==161; break;
-                    case Discipline.Watch: result=w.Radius==230; break;
+                    case Discipline.Watch: result=w.Radius==232; break;
                     case Discipline.Crossfire:
                         d.Shots=3;
                         g.Resolve(d,e,w);
@@ -46,7 +46,7 @@ static class CheckQuests
                         result=d.HP==d.MaxHP-7;
                         break;
                     case Discipline.Rally:
-                        result=g.PulseTicks==4 && g.ExtraHealth(g.Pack.Add(TowerBase.Vanguard),0)==40;
+                        result=g.PulseTicks==4 && g.ExtraHealth(g.Pack.Add(TowerBase.Vanguard),0)==44;
                         break;
                     case Discipline.FirstFlight:
                         g.Resolve(d,e,w);

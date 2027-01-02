@@ -34,7 +34,7 @@ namespace RuneTD
         void Deposit(Gear item,bool general)
         {
             bool leaving=run.Mastery.OwnerOf(item)==run.Pack;
-            string error=run.Mastery.Store(item,general,SaveTrade);
+            string error=run.Mastery.Store(builder,item,general,SaveTrade);
             tradeNote=error ?? ItemName(item)+(leaving ? " stored." : " withdrawn.");
             if (error!=null) return;
             if (centerpiece==item) centerpiece=null;
@@ -127,7 +127,7 @@ namespace RuneTD
 
         void Assign(TowerItem t,int slot)
         {
-            if (!Progress.Equip(t,slot,SaveTrade)) { tradeNote="Could not equip "+t.Name+"."; return; }
+            if (!Progress.Equip(builder,t,slot,SaveTrade)) { tradeNote=Progress.CanUse(builder,t) ? "Could not save." : "Requires "+t.Requirements; return; }
             tradeNote=t.Name+(t.kitSlot<0 ? " returned to inventory." : " equipped in slot "+slot+".");
             centerpiece=null;
         }
@@ -245,7 +245,8 @@ namespace RuneTD
             Tile(gearItem,run.Pack,R(199,212,170,170),()=>{});
             if (gearItem is TowerItem tower)
             {
-                Text(R(56,402,456,54),ShotLine(run.Stats(tower)),20,Cream);
+                Text(R(56,392,456,45),ShotLine(run.Stats(tower)),17,Cream);
+                Text(R(56,441,456,33),"Requires "+tower.Requirements,17,Progress.CanUse(builder,tower) ? Mint : RGB(0xff8369));
                 for(int i=0;i<3;i++)
                 {
                     int x=58+153*i;
@@ -269,15 +270,19 @@ namespace RuneTD
         void BuilderSheet()
         {
             var m=Progress;
-            Text(R(56,153,456,50),Guild.Regions[Guild.Region(builder)]+"    ·    "+Guild.Classes[(int)builder],27,Gold,true);
-            Text(R(66,219,628,75),Guild.Perks[(int)builder],22,Cream);
-            if (m.discipline!=Discipline.None) Text(R(66,307,628,58),Quests.Lesson(m.discipline),19,Mint);
-            Flourish(284,378,397);
-            Text(R(66,390,628,58),$"{m.Spent} passives learned    ·    {m.Points} available",22,Gold);
-            var learned=Atlas.Nodes.Where((n,id)=>m.Knows(id)).ToList();
-            if (learned.Count==0) Text(R(56,485,456,60),"Choose a path in Passives to strengthen your towers.",19,Muted);
+            Text(R(56,126,456,42),Guild.Classes[(int)builder],25,Gold,true);
+            Text(R(56,171,456,65),Guild.Perks[(int)builder],18,Cream);
+            if (m.discipline!=Discipline.None) Text(R(56,237,456,55),Quests.Lesson(m.discipline),17,Mint);
+            int c=m.Attribute(builder,Aptitude.Command),p=m.Attribute(builder,Aptitude.Precision),a=m.Attribute(builder,Aptitude.Attunement);
+            Text(R(62,299,443,32),$"Command   {c}     ·     {c/5}% increased health",18,Gold);
+            Text(R(62,335,443,32),$"Precision   {p}     ·     {p/10}% increased range",18,Mint);
+            Text(R(62,371,443,32),$"Attunement   {a}     ·     +{a/10}% elemental resistance",18,Ice);
+            Flourish(284,425,397);
+            Text(R(56,439,456,45),$"{m.Spent} passive{(m.Spent==1 ? "" : "s")} learned    ·    {m.Points} available",20,Gold);
+            var learned=Enumerable.Range(0,Atlas.Nodes.Count).Where(m.Knows).ToList();
+            if (learned.Count==0) Text(R(56,485,456,60),"Choose a path in Passives to strengthen your towers.",17,Muted);
             for(int j=0;j<6 && sheetPage*6+j<learned.Count;j++)
-                Text(R(58,457+36*j,450,34),learned[sheetPage*6+j].Effect,18,Mint,false,-1);
+                Text(R(58,488+33*j,450,32),m.TravelEffect(learned[sheetPage*6+j]),17,Mint,false,-1);
             if (learned.Count>6) Pager(198,697,sheetPage,(learned.Count+5)/6,n=>sheetPage=n);
         }
 

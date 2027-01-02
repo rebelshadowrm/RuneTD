@@ -12,20 +12,21 @@ namespace RuneTD
         public const int Slots=8, VaultLimit=5000;
         public TowerItem InSlot(int slot) => pack.towers.Find(t=>t.kitSlot==slot);
 
-        public void PrepareKit()
+        public void PrepareKit(Builder role)
         {
             foreach (var t in pack.towers)
             {
-                if (t.kitSlot!=0 || t.Required>Level) continue;
+                if (!CanUse(role,t)) { t.kitSlot=-1; continue; }
+                if (t.kitSlot!=0) continue;
                 for(int i=1;i<=Slots;i++)
                     if (InSlot(i)==null) { t.kitSlot=i; break; }
                 if (t.kitSlot==0) t.kitSlot=-1;
             }
         }
 
-        public bool Equip(TowerItem item,int slot,Func<bool> persist)
+        public bool Equip(Builder role,TowerItem item,int slot,Func<bool> persist)
         {
-            if (ticket.Active || !pack.towers.Contains(item) || slot<1 || slot>Slots || item.Required>Level) return false;
+            if (ticket.Active || !pack.towers.Contains(item) || slot<1 || slot>Slots || !CanUse(role,item)) return false;
             int prior=item.kitSlot;
             var other=InSlot(slot);
             item.kitSlot=other==item ? -1 : slot;
@@ -67,7 +68,7 @@ namespace RuneTD
             return null;
         }
 
-        public string Store(Gear item,bool useGeneral,Func<bool> persist)
+        public string Store(Builder role,Gear item,bool useGeneral,Func<bool> persist)
         {
             if (ticket.Active) return "Finish the expedition before moving equipment.";
             var src=OwnerOf(item);
@@ -76,7 +77,7 @@ namespace RuneTD
             var tower=item as TowerItem;
             var rune=item as RuneItem;
             if (rune!=null && !string.IsNullOrEmpty(rune.towerId)) return "Move the tower with its sockets.";
-            if (tower!=null && src==pack && !pack.towers.Exists(t=>t!=tower && t.Required<=Level))
+            if (tower!=null && src==pack && !pack.towers.Exists(t=>t!=tower && CanUse(role,t)))
                 return "Keep one usable tower for the next chapter.";
             int index=src.towers.IndexOf(tower);
             var original=new List<RuneItem>(src.runes);

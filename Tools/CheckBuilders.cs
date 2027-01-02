@@ -52,11 +52,10 @@ static class CheckBuilders
     public static void Run()
     {
         int size=Atlas.Nodes.Count;
-        Expect(size==496,"Atlas size");
         var fresh=new Mastery();
-        Expect(fresh.Steps(Builder.Fletch,458)==3 && fresh.Steps(Builder.Fletch,464)==7 &&
-            !Atlas.Nodes[458].Links.Contains(464),"Longbow follows its limbs");
-        for(int i=450;i<size;i++)
+        int bow=Atlas.Nodes.FindIndex(x=>x.Name=="Longbow");
+        Expect(fresh.Steps(Builder.Fletch,bow)==6 && fresh.Steps(Builder.Oren,bow)==9,"Longbow follows its limbs");
+        for(int i=0;i<size;i++)
             for(int j=0;j<i;j++)
             {
                 double dx=Atlas.Nodes[i].X-Atlas.Nodes[j].X, dy=Atlas.Nodes[i].Y-Atlas.Nodes[j].Y;
@@ -64,6 +63,9 @@ static class CheckBuilders
             }
         foreach(var role in Guild.Order)
         {
+            Expect(Enumerable.Range(0,size).Count(i=>fresh.Available(role,i))==2,"Two exits");
+            Expect(Guild.Order.Where(other=>other!=role).All(other=>fresh.Steps(role,Guild.Region(other)*4)>8),"No start shortcuts");
+            Expect(fresh.Attribute(role,Aptitude.Command)+fresh.Attribute(role,Aptitude.Precision)+fresh.Attribute(role,Aptitude.Attunement)==40,"Equal budgets");
             var path=new Mastery {xp=size*50};
             for(int step=0;step<size;step++)
             {
@@ -74,10 +76,11 @@ static class CheckBuilders
             path.learned[1]=path.learned[0];
             Expect(!path.ValidPath(role),"Duplicate node rejected");
         }
+        int leaf=Atlas.Nodes[10].Links.First(i=>i>=24);
         var starter=new Mastery {xp=150};
         Expect(starter.Learn(Builder.Hag,8) && starter.Learn(Builder.Hag,10) &&
-            !starter.Learn(Builder.Hag,24,()=>false) && starter.Points==1 &&
-            starter.Learn(Builder.Hag,24) && starter.Increase(Focus.Periodic)==40,"Additive periodic bonus");
+            !starter.Learn(Builder.Hag,leaf,()=>false) && starter.Points==1 &&
+            starter.Learn(Builder.Hag,leaf) && starter.Increase(Focus.Periodic)==40,"Additive periodic bonus");
         var local=new StatPool();
         local.Add(Axis.Hit,10,"Base");
         local.Local(Axis.Hit,50);

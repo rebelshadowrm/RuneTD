@@ -60,6 +60,7 @@ namespace RuneTD
     public sealed class Blueprint
     {
         public string key, family, contract, targeting;
+        public int command, precision, attunement;
         public int level, attack, interval, range, area, health, bounces, projectileSpeed;
         public int armor, evasion, fire, lightning, ice, mystic, wave;
         public int block, stagger, span;
@@ -77,7 +78,7 @@ namespace RuneTD
             RoleFamily=TowerCatalog.Name<TowerBase>(family);
             Aim=string.IsNullOrEmpty(targeting) ? Target.FurthestAlong : TowerCatalog.Name<Target>(targeting);
             if (!string.IsNullOrEmpty(contract)) Mission=TowerCatalog.Name<Contract>(contract);
-            if (string.IsNullOrEmpty(key) || key.Length>16 || level<1 || level>100 ||
+            if (string.IsNullOrEmpty(key) || key.Length>16 || command<0 || precision<0 || attunement<0 || level<1 || level>100 ||
                 attack<1 || attack>1000 || interval<2 || interval>600 || range<1 || range>2000 ||
                 area<0 || area>2000 || health<1 || health>100000 || bounces<0 || bounces>16 ||
                 block<0 || block>90 || stagger<0 || stagger>90 || span<0 || span>80 ||
