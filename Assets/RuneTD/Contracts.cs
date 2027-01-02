@@ -136,7 +136,8 @@ namespace RuneTD
                     // A party arriving straight from the Hoist has neither the
                     // guaranteed Chime nor the Sluice's Payload support.
                     bool early=!Paid && !Mastery.Cleared(Contract.Sluice);
-                    hp+=early ? (boss ? 12 : 3) : (boss ? 40 : 8);
+                    if (early && boss) hp=Wave==5 ? 48 : 90;
+                    else if (!early) hp+=boss ? 40 : 8;
                 }
                 if (Mission==Contract.Spillway) hp+=boss ? 45 : 10;
                 if (Mission==Contract.Vault) hp+=boss ? 62 : 13;
