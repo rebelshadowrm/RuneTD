@@ -10,7 +10,7 @@ namespace RuneTD
         int listPage;
         string pendingDelete,lastRow,draftName="";
         bool chosenClass;
-        float lastClick,pickedAt;
+        float lastClick;
         Keyboard typing;
 
         void BindKeyboard(Keyboard device)
@@ -32,7 +32,6 @@ namespace RuneTD
         {
             builder=Guild.Order[index];
             chosenClass=true;
-            pickedAt=Time.unscaledTime;
         }
 
         void PlayCharacter()
@@ -71,13 +70,8 @@ namespace RuneTD
         void Backdrop()
         {
             PrepareCompany();
-            GUI.DrawTexture(Full,room,ScaleMode.ScaleAndCrop);
-            foreach (var who in Guild.Order)
-            {
-                int i=Array.IndexOf(Guild.Order,who);
-                Actor(i,Seats[i]+new Vector2(0,109),0,134,i>=3);
-            }
-            Fill(Full,Fade(Ink,.24f));
+            Tavern(0);
+            Fill(Full,Fade(Ink,.1f));
         }
 
         void Standard()

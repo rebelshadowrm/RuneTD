@@ -229,13 +229,16 @@ namespace RuneTD
             Step(2); yield return null;
             Check(page==Page.Creation,"Reach tavern");
             Back(); yield return null;
+            // Tap painted heads independently of the production hit rectangles.
+            Vector2[] guests={new Vector2(205,337),new Vector2(380,546),new Vector2(450,359),
+                new Vector2(1242,371),new Vector2(1250,586),new Vector2(1326,184)};
             for(int choice=0;choice<6;choice++)
             {
                 Tap(1100,819); yield return null;
                 Tap(875,655); yield return null;
                 Tap(1410,835); yield return null;
-                var seat=Seats[choice];
-                Tap((int)seat.x,(int)seat.y-60); yield return null;
+                var seat=guests[choice];
+                Tap((int)seat.x,(int)seat.y); yield return null;
                 Check(builder==Guild.Order[choice],"Tavern character "+choice);
                 Tap((int)Seal((choice+1)%6).x,752); yield return null;
                 Check(builder==Guild.Order[(choice+1)%6],"Alternate portrait");
@@ -940,7 +943,7 @@ namespace RuneTD
             Tap(1100,819); yield return null;
             Tap(875,655); yield return null;
             Tap(1410,835); yield return null;
-            Tap(1215,582); yield return null;
+            Tap(1260,590); yield return null;
             foreach(char c in "Briar") TypeName(c);
             yield return null;
             Tap(1200,834); yield return null;
