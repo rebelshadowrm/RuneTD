@@ -68,6 +68,7 @@ namespace RuneTD
         public bool ValidStorage()
         {
             BindBag();
+            if (tradeBalance < -20 || marketLevel<0 || marketLevel>Level || (uint)purchased>=4096) return false;
             if (general==null || sorted==null || !general.IsValid() || !sorted.IsValid() ||
                 vault==null || vault.Length!=5 || crystals<0 ||
                 Array.Exists(vault,n=>n<0 || n>=1000000000)) return false;

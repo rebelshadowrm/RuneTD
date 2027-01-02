@@ -178,7 +178,7 @@ namespace RuneTD
             Button(take,"Take "+ItemName(item),run.Pack.RoomFor(item) ? ()=>{
                 if (run.Drops.Take(run.Pack,item,SaveTrade)) ChooseGear(item);
             } : null,false,16);
-            Text(R(461,610,460,44),run.Pack.RoomFor(item) ? "Hold Alt over the item to inspect rolls." :
+            Text(R(461,610,460,44),run.Pack.RoomFor(item) ? "" :
                 "Make space by equipping towers or socketing runes.",16,Muted);
         }
 
@@ -261,7 +261,7 @@ namespace RuneTD
                 bool locked=!run.Mastery.CanUse(builder,candidate);
                 if (candidate.kitSlot<=0)
                 {
-                    Button(R(34,569,382,27),edit ? "Socket here    ·    Right-click a reserve to equip" : "Socket a rune into this tower",()=>{
+                    Button(R(34,569,382,27),"Socket a rune",()=>{
                         socketHost=candidate;
                         ApplyFilter(Filter.Type);
                     },false,14);

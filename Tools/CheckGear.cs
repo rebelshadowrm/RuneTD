@@ -93,9 +93,37 @@ static class CheckGear
             "ground pickup once after making space");
     }
 
+    static void Trading()
+    {
+        var m=new Mastery{clears=1};
+        m.ClaimRescue();
+        var guard=m.pack.Add(TowerBase.Vanguard);
+        m.PrepareKit(Builder.Mara);
+        const string id="Test";
+        var preview=(TowerItem)m.Offer(id,4);
+        Check(preview.Required==3 && m.Offer(id,4).id==preview.id && m.Offer("Other",4).id!=preview.id,"stock identity");
+        Check(m.Buy(id,4,()=>false)!=null && m.Coins==20 && !m.Sold(4) && m.pack.towers.Count==1,"purchase rollback");
+        Check(m.Buy(id,4,m.ValidStorage)==null && m.Sold(4) && m.Buy(id,4,()=>true)!=null,"buy only once");
+        var t=m.pack.FindTower(preview.id);
+        int wallet=m.Coins;
+        Check(t!=null && t.kitSlot<0 && !m.CanUse(Builder.Mara,t) && m.Sell(Builder.Mara,guard,()=>true)!=null,"future gear");
+        Check(m.Sell(Builder.Mara,t,()=>false)!=null && m.Coins==wallet && m.pack.towers[1]==t &&
+            m.Sell(Builder.Mara,t,m.ValidStorage)==null && m.Coins==wallet+Mastery.Resale(t),"sale and rollback");
+        m.xp+=50;
+        Check(!m.Sold(4) && m.Offer(id,4).id!=t.id && m.Buy(id,11,m.ValidStorage)==null,"refresh and gamble");
+        m.xp+=1000;
+        for(int i=0;i<12;i++) Check(m.Offer(id,i).itemLevel<=Mastery.ValleyCap,"zone ceiling");
+        while(m.pack.FreeCells>0) m.pack.Add(RuneBase.Haste);
+        Check(m.Buy(id,5,()=>true)!=null && !m.Sold(5),"full bag");
+        m.pack.runes.Clear();
+        m.tradeBalance=-20;
+        Check(m.Buy(id,5,()=>true)!=null && !m.Sold(5),"no gold");
+    }
+
     public static void Run()
     {
         Storage();
+        Trading();
         Bag();
         int basic=0,impact=0,speed=0,longbows=0,repeaters=0,rare=0,high=0;
         for (int i=0;i<1800;i++)

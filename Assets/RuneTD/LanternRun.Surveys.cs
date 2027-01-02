@@ -44,7 +44,7 @@ namespace RuneTD
             var ticket=m.ticket;
             bool active=ticket.Active;
             var route=new Survey(site,tier,risks);
-            Frame(R(54,41,1492,820),Copper,Ink);
+            Frame(R(54,41,1492,772),Copper,Ink);
             Emblem(builder,R(103,70,100,100));
             Text(R(230,66,820,65),"Pell’s contracts",43,Cream,true,-1);
             var native=Habitat.For(site);
@@ -81,18 +81,18 @@ namespace RuneTD
             Text(R(584,608,862,78),active ? $"Wave {ticket.wave}    ·    "+(ticket.spent || ticket.state==Outcome.Retry ? "Last attempt" : "One free retry left")+
                 "\nLeaving during combat counts as a loss. No loot before victory." :
                 "One free retry per expedition. Quitting mid-wave counts as a loss.\nOn defeat you lose the entry fee. Loot is paid only on victory.",21,Cream,false,-1);
-            Button(R(105,760,392,63),"‹   Town",Back);
+            Button(R(105,741,392,63),"‹   Town",Back);
             if (active)
             {
-                Text(R(550,737,556,101),$"{Survey.Names[(int)site]}    ·    Tier {tier}    ·    Paid\n"+
+                Text(R(550,713,556,98),$"{Survey.Names[(int)site]}    ·    Tier {tier}    ·    Paid\n"+
                     (ticket.state==Outcome.Retry ? "Move towers before your last try." : "Your formation and tower XP are saved."),19,Ice,false,-1);
-                Button(R(1114,751,375,77),(ticket.state==Outcome.Retry ? "Retry wave " : "Resume wave ")+ticket.wave,ContinueSurvey,true,23);
+                Button(R(1114,730,375,77),(ticket.state==Outcome.Retry ? "Retry wave " : "Resume wave ")+ticket.wave,ContinueSurvey,true,23);
                 return;
             }
             var error=m.Refusal(route);
-            Text(R(550,737,556,101),error ?? (ticket.state==Outcome.None ? "Earn more Grit in Ash Foundry." :
+            Text(R(550,713,556,98),error ?? (ticket.state==Outcome.None ? "Earn more Grit in Ash Foundry." :
                 $"Last trip    ·    Tier {ticket.tier}    ·    {ticket.state} on wave {ticket.wave}")+"\nEntry is charged immediately.",19,error==null ? Muted : Red,false,-1);
-            Button(R(1114,751,375,77),$"Enter for {tier} Grit",error==null ? ()=>Buy(route) : null,true,23);
+            Button(R(1114,730,375,77),$"Enter for {tier} Grit",error==null ? ()=>Buy(route) : null,true,23);
         }
     }
 }

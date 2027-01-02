@@ -40,7 +40,7 @@ namespace RuneTD
         public enum Job { Unclaimed, Accepted, Ready, Paid }
         public const int RatGoal=15;
         public Job hunt, salvage;
-        public int rats;
+        public int rats, trackedQuest;
 
         // Only called when a campaign wave banks its rewards for the first time.
         internal void CreditBounties(Contract site,int kills,bool final)
