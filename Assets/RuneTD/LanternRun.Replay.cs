@@ -1197,9 +1197,10 @@ namespace RuneTD
                                 Check(sample.Learn(role,id),"Reach first notable");
                             var choices=Atlas.Nodes[goal].Links.Where(i=>i>=Atlas.FirstNearby).ToArray();
                             Check(choices.Length==3 && choices.All(i=>sample.Available(role,i)),"Three forward choices");
-                            yield return null;
                             foreach(int choice in choices)
                             {
+                                // Clicking clears the control list until the next repaint.
+                                yield return null;
                                 var location=NodePosition(choice);
                                 Tap((int)location.x,(int)location.y);
                                 Check(inspected==choice,"Select point six for "+role);
