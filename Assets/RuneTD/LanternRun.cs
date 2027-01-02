@@ -246,6 +246,8 @@ namespace RuneTD
         void Show(Page next)
         {
             page = next;
+            bagVisible=false;
+            groundIndex=0;
             pendingDelete=null;
             lastRow=null;
             if (next==Page.List) listPage=Math.Max(0,roster.entries.IndexOf(roster.Current))/Rows;

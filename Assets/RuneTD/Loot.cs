@@ -8,6 +8,37 @@ namespace RuneTD
     // Roll per slain monster. Pending loot is never in the saved collection.
     public sealed class Loot
     {
+        // Unclaimed ordinary drops live only on this map. A guaranteed
+        // reward goes to sorted storage when it cannot fit.
+        public readonly List<Gear> Ground=new List<Gear>();
+        public int SentToStash {get; private set;}
+
+        public bool Take(Inventory pack,Gear item,Func<bool> save)
+        {
+            int index=Ground.IndexOf(item);
+            if (index<0 || !pack.RoomFor(item)) return false;
+            var t=item as TowerItem;
+            if (t!=null) pack.towers.Add(t); else pack.runes.Add((RuneItem)item);
+            bool ok=false;
+            try { return ok=save(); }
+            finally
+            {
+                if (ok) Ground.RemoveAt(index);
+                else if (t!=null) pack.towers.Remove(t);
+                else pack.runes.Remove((RuneItem)item);
+            }
+        }
+
+        void Collect(Inventory pack,Gear item,bool protectedDrop)
+        {
+            if (owner==null || owner.pack!=pack || pack.FreeCells>=0) return;
+            var t=item as TowerItem;
+            if (t!=null) pack.towers.Remove(t); else pack.runes.Remove((RuneItem)item);
+            if (!protectedDrop) { Ground.Add(item); return; }
+            if (t!=null) owner.sorted.towers.Add(t); else owner.sorted.runes.Add((RuneItem)item);
+            SentToStash++;
+        }
+
         public readonly List<Find> Pending=new List<Find>();
         public int Rolls { get; private set; }
         public readonly List<Find> Guarantees=new List<Find>();
@@ -92,8 +123,13 @@ namespace RuneTD
                 Pending.Add(Find.Arrow);
                 Guarantees.Add(Find.Arrow);
             }
+            SentToStash=0;
+            var received=new List<string>();
             foreach (var item in Pending)
             {
+                bool first=Tower(item) ? !pack.towers.Exists(t=>t.family==Base(item) && (item!=Find.Arrow || t.itemLevel>=3))
+                    : !pack.runes.Exists(r=>r.family==Rune(item));
+                bool prize=first || rare && item==Find.Arrow;
                 int level=1+(int)mission;
                 Gear drop=Tower(item) ? (Gear)pack.Add(Base(item),level) : pack.Add(Rune(item),level);
                 // Keep the first Sluice spare and Foundry rare usable by every origin.
@@ -109,16 +145,21 @@ namespace RuneTD
                 }
                 else if (mission==Contract.Sluice && item!=Find.Payload)
                     Forge.RollDrop(drop,item==Find.Arrow ? 1 : 0);
+                Collect(pack,drop,prize || wave==MineDefense.LastWave || mission==Contract.Rescue);
+                if (!Ground.Contains(drop)) received.Add(item.ToString());
             }
-            string result=string.Join("   ·   ",Pending);
+            string result=string.Join("   ·   ",received);
             foreach(var b in TowerCatalog.All)
             {
                 if (b.wave==0 || b.Mission!=mission || wave!=b.wave || AlreadyOwn(pack,bag=>bag.towers.Exists(t=>t.Name==b.key))) continue;
                 var bonus=pack.AddBase(b.key,1+(int)mission);
                 Forge.RollDrop(bonus);
+                Collect(pack,bonus,true);
                 result=b.key+(result.Length==0 ? "" : "   ·   "+result);
             }
             Pending.Clear();
+            if (SentToStash>0) result+="   ·   "+SentToStash+" to stash";
+            if (Ground.Count>0) result+="   ·   "+Ground.Count+" on ground";
             return result;
         }
 

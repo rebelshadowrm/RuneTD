@@ -244,7 +244,7 @@ static class CheckContracts
                 var order=g.PreviewCraft(fire,SupplyKind.Ink);
                 Check(order!=null && order.Confirm(roster.IsValid) && fire.rolls.Length==1 && fire.towerId==id,"Rune craft");
             }
-            if(wave==4) Check(m.pack.towers.Any(t=>t.family==TowerBase.Arrow && t.itemLevel>=4 &&
+            if(wave==4) Check(m.pack.towers.Concat(m.sorted.towers).Any(t=>t.family==TowerBase.Arrow && t.itemLevel>=4 &&
                 t.Rarity==Quality.Rare),"Dropped rare");
             g.Start();
             Check(g.PreviewCraft(fire,SupplyKind.Pin)==null,"Combat lock");

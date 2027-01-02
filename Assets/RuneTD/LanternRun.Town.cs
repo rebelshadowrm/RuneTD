@@ -110,23 +110,29 @@ namespace RuneTD
             }
         }
 
-        const int BagX=969,BagY=533;
+        const int BagX=969,BagY=533,BagUnit=36;
+        static string Space(Inventory pack) => pack.FreeCells<0 ? $"Over capacity by {-pack.FreeCells}" :
+            $"{pack.FreeCells} / {Inventory.Capacity} free";
         void GridItems(IEnumerable<Gear> items,Inventory owner,int cols,int rows,int x,int y,int unit,ref int page)
         {
             var cells=Cells(items,cols,rows,x,y,unit).ToList();
             int count=cells.Count==0 ? 1 : cells.Last().page+1;
             page=Mathf.Clamp(page,0,count-1);
             bool pack=owner==run.Pack;
-            if (count>1) Pager(pack ? 1375 : 342,pack ? 484 : 700,page,count,
+            if (count>1 && this.page==Page.Town) Pager(pack ? 1375 : 342,pack ? 484 : 700,page,count,
                 n=>{ if (pack) bagPage=n; else stashPage=n; });
             for(int i=0;i<cols*rows;i++)
                 Frame(R(x+i%cols*unit,y+i/cols*unit,unit-1,unit-1),RGB(0x292d39),Ink);
             foreach(var entry in cells)
-                if (entry.page==page) Tile(entry.item,owner,entry.rect,()=>SelectItem(entry.item));
+                if (entry.page==page) Tile(entry.item,owner,entry.rect,()=>{
+                    if (this.page==Page.Field) ChooseGear(entry.item);
+                    else SelectItem(entry.item);
+                });
         }
 
         void Assign(TowerItem t,int slot)
         {
+            if (t.kitSlot==slot && !Progress.pack.RoomFor(t)) { tradeNote="Make space for a 2 × 3 tower first."; return; }
             if (!Progress.Equip(builder,t,slot,SaveTrade)) { tradeNote=Progress.CanUse(builder,t) ? "Could not save." : "Requires "+t.Requirements; return; }
             tradeNote=t.Name+(t.kitSlot<0 ? " returned to inventory." : " equipped in slot "+slot+".");
             centerpiece=null;
@@ -158,10 +164,9 @@ namespace RuneTD
                 Text(R(box.x+4,box.y+2,19,22),slot.ToString(),15,Gold,false,0,true);
             }
             Text(R(969,450,576,32),"Tower Loadout    ·    1–8 on the battlefield",17,Muted);
-            Text(R(969,484,340,39),"Inventory",21,Gold,true,-1);
-            GridItems(Loose(run.Pack),run.Pack,24,6,BagX,BagY,24,ref bagPage);
-            for(int i=0;i<SupplyCount;i++) StockCell(i,R(969+69*i,690,65,58),false,true);
-            Text(R(1320,690,225,58),"Right-click currency\nto craft",16,Muted);
+            Text(R(969,484,397,39),"Inventory    ·    "+Space(run.Pack),19,Gold,true,-1);
+            GridItems(Loose(run.Pack),run.Pack,Inventory.Columns,Inventory.Rows,BagX,BagY,BagUnit,ref bagPage);
+            for(int i=0;i<SupplyCount;i++) StockCell(i,R(1414+i%2*67,533+i/2*69,64,66),false,true);
         }
 
         string Group(Gear item) => groupBy==0 ? "Item level "+item.itemLevel :

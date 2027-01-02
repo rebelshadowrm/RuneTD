@@ -475,7 +475,7 @@ namespace RuneTD
                 Text(R(392,83,496,46),$"Wave {clearedWave} clear    ·    {clearTicks/10f:0.0} s",25,Fade(Gold,a),true);
                 if (loot) Text(R(394,126,492,31),lootNotice,17,Fade(Cream,a),false,0,true);
             }
-            if (packOpen) { PackPanel(); FieldCurrency(); }
+            if (packOpen) { PackPanel(); FieldCurrency(); FieldBag(); }
         }
 
         void Telegraph(Crawler e,Defender target,bool hateful)
