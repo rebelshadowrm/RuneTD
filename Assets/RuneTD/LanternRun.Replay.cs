@@ -1035,8 +1035,8 @@ namespace RuneTD
             Check(specialist.Has(Discipline.Watch) && specialist.AscentPoints==0 && specialist.Points==points+1,"Spend two Ascendancy points");
             Capture("specialist");
             Tap(1092,709); yield return null;
-            var refunded=Fixture(LoadRoster(),Builder.Oren);
-            Check(refunded.AscentPoints==1 && refunded.Points==points+1 && refunded.Coins==specialist.Coins-Mastery.RefundPrice,
+            var vowRefund=Fixture(LoadRoster(),Builder.Oren);
+            Check(vowRefund.AscentPoints==1 && vowRefund.Points==points+1 && vowRefund.Coins==specialist.Coins-Mastery.RefundPrice,
                 "Ascendancy refund");
             Tap(1092,709); yield return null;
             CenterAtlas(); yield return null;
